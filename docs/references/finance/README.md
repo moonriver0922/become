@@ -15,3 +15,5 @@ The three core nodes use U.S. investor education and explicitly labeled IFRS rep
 ## Maintenance
 
 Change a source, passage or curriculum/rubric only through a reviewed version update, recalculate the exact text SHA256 and run the pack/retrieval/flow checks. Existing session/task snapshots retain their original source text and standards. No automatic web ingestion or index refresh occurs. Additional remote uploads require approval for the exact file and target base; only pe-source-probe.txt has that approval. This local pack has not been uploaded to Zhihu.
+
+Review correction: packv2 uses conjunctive passage requirements (a formula cannot be replaced by a denominator definition). Snapshot and frozen-task checksums validate persisted source/version/rubric/reference consistency before model calls and assessment. Pre-release QA originals without these checksums are preserved, not rewritten into certified records. Normal pre-V2 generic user records remain compatible.

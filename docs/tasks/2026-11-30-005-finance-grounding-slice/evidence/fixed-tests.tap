@@ -1,0 +1,670 @@
+
+> become@0.1.0 test
+> node --import tsx --test tests/*.test.ts
+
+TAP version 13
+# (node:95932) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: application rejects foreign origins before mutations and preserves originals on absent provider config
+ok 1 - application rejects foreign origins before mutations and preserves originals on absent provider config
+  ---
+  duration_ms: 8.020625
+  type: 'test'
+  ...
+# Subtest: numeric contradictions block evidence despite a positive model judgment
+ok 2 - numeric contradictions block evidence despite a positive model judgment
+  ---
+  duration_ms: 0.651833
+  type: 'test'
+  ...
+# Subtest: a supported original response can pass; assistance cannot grant independent evidence
+ok 3 - a supported original response can pass; assistance cannot grant independent evidence
+  ---
+  duration_ms: 0.147875
+  type: 'test'
+  ...
+# Subtest: fabricated quotations and undetermined criteria fail closed
+ok 4 - fabricated quotations and undetermined criteria fail closed
+  ---
+  duration_ms: 0.178334
+  type: 'test'
+  ...
+# Subtest: missing share count must remain unknown and expression alone cannot fail a correct answer
+ok 5 - missing share count must remain unknown and expression alone cannot fail a correct answer
+  ---
+  duration_ms: 0.065875
+  type: 'test'
+  ...
+# Subtest: public independent tasks omit solutions and fresh contexts never recycle
+ok 6 - public independent tasks omit solutions and fresh contexts never recycle
+  ---
+  duration_ms: 0.176125
+  type: 'test'
+  ...
+# Subtest: unsupported interests have an explicit boundary; broad economics gets one offered goal
+ok 7 - unsupported interests have an explicit boundary; broad economics gets one offered goal
+  ---
+  duration_ms: 0.176125
+  type: 'test'
+  ...
+# Subtest: invalid sources and prerequisite gaps are never presented as ready matches
+ok 8 - invalid sources and prerequisite gaps are never presented as ready matches
+  ---
+  duration_ms: 5.45725
+  type: 'test'
+  ...
+# Subtest: independent DTO omits answer-revealing family metadata
+ok 9 - independent DTO omits answer-revealing family metadata
+  ---
+  duration_ms: 0.086458
+  type: 'test'
+  ...
+# Subtest: incomplete or invalidly dated source metadata never becomes a verified recommendation
+ok 10 - incomplete or invalidly dated source metadata never becomes a verified recommendation
+  ---
+  duration_ms: 0.551875
+  type: 'test'
+  ...
+# Subtest: cancellation notice requires a confirmed pending attempt and distinguishes an already committed result
+ok 11 - cancellation notice requires a confirmed pending attempt and distinguishes an already committed result
+  ---
+  duration_ms: 20.040625
+  type: 'test'
+  ...
+# Subtest: final feedback cannot claim all criteria passed when deterministic arithmetic vetoes the model
+ok 12 - final feedback cannot claim all criteria passed when deterministic arithmetic vetoes the model
+  ---
+  duration_ms: 0.225125
+  type: 'test'
+  ...
+# Subtest: legacy provider summaries are normalized for display using the final committed verdict
+ok 13 - legacy provider summaries are normalized for display using the final committed verdict
+  ---
+  duration_ms: 0.27125
+  type: 'test'
+  ...
+# (node:95934) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: explicit Finance selection freezes real resources/rubric, feeds all stages and isolates original assessment
+ok 14 - explicit Finance selection freezes real resources/rubric, feeds all stages and isolates original assessment
+  ---
+  duration_ms: 37.953208
+  type: 'test'
+  ...
+# Subtest: invalid node selection spends nothing; a free topic is never silently classified
+ok 15 - invalid node selection spends nothing; a free topic is never silently classified
+  ---
+  duration_ms: 1.002
+  type: 'test'
+  ...
+# Subtest: incomplete/fabricated generated citation preserves stage and grants no evidence: 
+ok 16 - incomplete/fabricated generated citation preserves stage and grants no evidence: 
+  ---
+  duration_ms: 4.606416
+  type: 'test'
+  ...
+# Subtest: incomplete/fabricated generated citation preserves stage and grants no evidence: FAKE
+ok 17 - incomplete/fabricated generated citation preserves stage and grants no evidence: FAKE
+  ---
+  duration_ms: 3.182958
+  type: 'test'
+  ...
+# Subtest: incomplete/fabricated generated citation preserves stage and grants no evidence: P-PROFIT
+ok 18 - incomplete/fabricated generated citation preserves stage and grants no evidence: P-PROFIT
+  ---
+  duration_ms: 3.552333
+  type: 'test'
+  ...
+# Subtest: public curriculum and sources expose metadata only, never canonical passages/rubrics/private references
+ok 19 - public curriculum and sources expose metadata only, never canonical passages/rubrics/private references
+  ---
+  duration_ms: 1.61625
+  type: 'test'
+  ...
+# Subtest: assessment after store restart uses frozen task resources even when session knowledge changes
+ok 20 - assessment after store restart uses frozen task resources even when session knowledge changes
+  ---
+  duration_ms: 43.676541
+  type: 'test'
+  ...
+# Subtest: published Finance core has a continuous source-backed profit/EPS/PE chain
+ok 21 - published Finance core has a continuous source-backed profit/EPS/PE chain
+  ---
+  duration_ms: 1.687667
+  type: 'test'
+  ...
+# Subtest: pack rejects duplicate nodes, cycles, missing passage/objective bindings and altered text hashes
+ok 22 - pack rejects duplicate nodes, cycles, missing passage/objective bindings and altered text hashes
+  ---
+  duration_ms: 2.751084
+  type: 'test'
+  ...
+# Subtest: Chinese and English retrieval preserves canonical sources and complete objective coverage
+ok 23 - Chinese and English retrieval preserves canonical sources and complete objective coverage
+  ---
+  duration_ms: 4.076083
+  type: 'test'
+  ...
+# Subtest: missing query, partial objective coverage and unknown nodes never pretend sufficient grounding
+ok 24 - missing query, partial objective coverage and unknown nodes never pretend sufficient grounding
+  ---
+  duration_ms: 1.443542
+  type: 'test'
+  ...
+# Subtest: generation cannot cite an invented passage or omit objective support
+ok 25 - generation cannot cite an invented passage or omit objective support
+  ---
+  duration_ms: 2.9205
+  type: 'test'
+  ...
+# (node:95937) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: review: EPS and low-multiple caution cannot replace the required P/E formula source
+ok 26 - review: EPS and low-multiple caution cannot replace the required P/E formula source
+  ---
+  duration_ms: 5.013
+  type: 'test'
+  ...
+# Subtest: review: changed stored text, source version and node rubric cannot pass a source declaration
+ok 27 - review: changed stored text, source version and node rubric cannot pass a source declaration
+  ---
+  duration_ms: 1.397208
+  type: 'test'
+  ...
+# Subtest: review: broken current pack isolates unavailable curriculum and preserves free exploration
+ok 28 - review: broken current pack isolates unavailable curriculum and preserves free exploration
+  ---
+  duration_ms: 521.494666
+  type: 'test'
+  ...
+# Subtest: review: Finance public materials never trust model provenance, including old stored task notes
+ok 29 - review: Finance public materials never trust model provenance, including old stored task notes
+  ---
+  duration_ms: 4.866584
+  type: 'test'
+  ...
+# Subtest: review: corrupted stored grounding is rejected before provider spend or evidence
+ok 30 - review: corrupted stored grounding is rejected before provider spend or evidence
+  ---
+  duration_ms: 43.563958
+  type: 'test'
+  ...
+# Subtest: review: altered frozen assessment source or task never spends a call or grants evidence
+ok 31 - review: altered frozen assessment source or task never spends a call or grants evidence
+  ---
+  duration_ms: 70.092083
+  type: 'test'
+  ...
+# Subtest: review: new committed Finance material provenance is server-owned for practice and transfer
+ok 32 - review: new committed Finance material provenance is server-owned for practice and transfer
+  ---
+  duration_ms: 4.234834
+  type: 'test'
+  ...
+# Subtest: review: a cold process can evaluate a valid old original while the current pack is invalid
+ok 33 - review: a cold process can evaluate a valid old original while the current pack is invalid
+  ---
+  duration_ms: 807.696166
+  type: 'test'
+  ...
+# Subtest: Finance entries preserve arbitrary topic input and identify prerequisite previews without fake mastery
+ok 34 - Finance entries preserve arbitrary topic input and identify prerequisite previews without fake mastery
+  ---
+  duration_ms: 8.725583
+  type: 'test'
+  ...
+# Subtest: optional provenance disclosure labels canonical local sources and escapes external metadata
+ok 35 - optional provenance disclosure labels canonical local sources and escapes external metadata
+  ---
+  duration_ms: 0.510584
+  type: 'test'
+  ...
+# Subtest: unconfigured evaluation cannot masquerade as a live result
+ok 36 - unconfigured evaluation cannot masquerade as a live result
+  ---
+  duration_ms: 0.704375
+  type: 'test'
+  ...
+# Subtest: configuration never exposes the key and user selected Sol/high defaults are carried through
+ok 37 - configuration never exposes the key and user selected Sol/high defaults are carried through
+  ---
+  duration_ms: 0.094708
+  type: 'test'
+  ...
+# Subtest: off-origin and nonlocal requests are rejected before private data or secrets are used
+ok 38 - off-origin and nonlocal requests are rejected before private data or secrets are used
+  ---
+  duration_ms: 1.160709
+  type: 'test'
+  ...
+# Subtest: Responses requests use strict schema, store:false, high effort and treat incomplete output as failure
+ok 39 - Responses requests use strict schema, store:false, high effort and treat incomplete output as failure
+  ---
+  duration_ms: 9.431042
+  type: 'test'
+  ...
+# Subtest: same-origin loopback posts remain valid when Next internally normalizes request URL to localhost
+ok 40 - same-origin loopback posts remain valid when Next internally normalizes request URL to localhost
+  ---
+  duration_ms: 0.488375
+  type: 'test'
+  ...
+# Subtest: an inherited model environment variable cannot override the user-selected model while UI claims Sol
+ok 41 - an inherited model environment variable cannot override the user-selected model while UI claims Sol
+  ---
+  duration_ms: 0.065959
+  type: 'test'
+  ...
+# (node:95940) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: plans and free-form tasks work for arbitrary subjects without stock-specific fields
+ok 42 - plans and free-form tasks work for arbitrary subjects without stock-specific fields
+  ---
+  duration_ms: 4.105791
+  type: 'test'
+  ...
+# Subtest: public tasks omit private references and independent criteria but retain the actual question
+ok 43 - public tasks omit private references and independent criteria but retain the actual question
+  ---
+  duration_ms: 0.132334
+  type: 'test'
+  ...
+# Subtest: transfer vetoes changed names/numbers and reviewer-detected equivalent solutions
+ok 44 - transfer vetoes changed names/numbers and reviewer-detected equivalent solutions
+  ---
+  duration_ms: 2.044333
+  type: 'test'
+  ...
+# Subtest: criterion quotes, complete coverage and critical failures control evidence instead of model confidence
+ok 45 - criterion quotes, complete coverage and critical failures control evidence instead of model confidence
+  ---
+  duration_ms: 0.812916
+  type: 'test'
+  ...
+# Subtest: expired generation is presented as retryable rather than a permanent spinner
+ok 46 - expired generation is presented as retryable rather than a permanent spinner
+  ---
+  duration_ms: 48.753334
+  type: 'test'
+  ...
+# Subtest: assisted passes do not describe themselves as independent evidence
+ok 47 - assisted passes do not describe themselves as independent evidence
+  ---
+  duration_ms: 0.195333
+  type: 'test'
+  ...
+# Subtest: review fixes: cosmetic context and purpose changes alone cannot validate transfer
+ok 48 - review fixes: cosmetic context and purpose changes alone cannot validate transfer
+  ---
+  duration_ms: 0.527541
+  type: 'test'
+  ...
+# Subtest: live regression: same create-email task with relabeled reasoning is vetoed even if the semantic reviewer approves
+ok 49 - live regression: same create-email task with relabeled reasoning is vetoed even if the semantic reviewer approves
+  ---
+  duration_ms: 0.187208
+  type: 'test'
+  ...
+# Subtest: transfer requires a concrete application blueprint and a self-contained aligned task
+ok 50 - transfer requires a concrete application blueprint and a self-contained aligned task
+  ---
+  duration_ms: 1.158208
+  type: 'test'
+  ...
+# (node:95942) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: actual orchestration uses shared context, private transfer review, free answers and retry-safe evaluation
+ok 51 - actual orchestration uses shared context, private transfer review, free answers and retry-safe evaluation
+  ---
+  duration_ms: 26.401417
+  type: 'test'
+  ...
+# Subtest: provider failure retains original and can retry without exposing raw provider errors
+ok 52 - provider failure retains original and can retry without exposing raw provider errors
+  ---
+  duration_ms: 1.486958
+  type: 'test'
+  ...
+# Subtest: review fixes: shared usage never returns primary legacy originals to isolated QA
+ok 53 - review fixes: shared usage never returns primary legacy originals to isolated QA
+  ---
+  duration_ms: 1.046542
+  type: 'test'
+  ...
+# Subtest: general gateway actually sends configured model, omits automatic reasoning, and includes the universal policy
+ok 54 - general gateway actually sends configured model, omits automatic reasoning, and includes the universal policy
+  ---
+  duration_ms: 19.335583
+  type: 'test'
+  ...
+# (node:95945) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: generic sessions preserve originals and idempotency without a fixed answer schema
+ok 55 - generic sessions preserve originals and idempotency without a fixed answer schema
+  ---
+  duration_ms: 9.023875
+  type: 'test'
+  ...
+# Subtest: help and cancellation invalidate active work, fresh exposure is retained and stale submissions are refused
+ok 56 - help and cancellation invalidate active work, fresh exposure is retained and stale submissions are refused
+  ---
+  duration_ms: 1.634334
+  type: 'test'
+  ...
+# Subtest: assessment/evidence/recall commit once, unknown evidence does not promote and early recall is refused
+ok 57 - assessment/evidence/recall commit once, unknown evidence does not promote and early recall is refused
+  ---
+  duration_ms: 3.174583
+  type: 'test'
+  ...
+# Subtest: failed atomic persistence cannot partially create evidence and invalid task equivalence cannot advance
+ok 58 - failed atomic persistence cannot partially create evidence and invalid task equivalence cannot advance
+  ---
+  duration_ms: 6.029708
+  type: 'test'
+  ...
+# Subtest: changed operations cannot overwrite an original and expired work exposes an honest retry state
+ok 59 - changed operations cannot overwrite an original and expired work exposes an honest retry state
+  ---
+  duration_ms: 1.9975
+  type: 'test'
+  ...
+# Subtest: transfer lease covers two separately bounded provider calls
+ok 60 - transfer lease covers two separately bounded provider calls
+  ---
+  duration_ms: 1.723959
+  type: 'test'
+  ...
+# Subtest: review fixes: fresh recall cannot receive unmarked guidance; helper work requires current practice identity
+ok 61 - review fixes: fresh recall cannot receive unmarked guidance; helper work requires current practice identity
+  ---
+  duration_ms: 2.320916
+  type: 'test'
+  ...
+# Subtest: review fixes: an exposed task plus a suffix is not a new independent task
+ok 62 - review fixes: an exposed task plus a suffix is not a new independent task
+  ---
+  duration_ms: 1.552208
+  type: 'test'
+  ...
+# Subtest: recall origin binds source attempt and recent exposure history is chronological
+ok 63 - recall origin binds source attempt and recent exposure history is chronological
+  ---
+  duration_ms: 7.567416
+  type: 'test'
+  ...
+# Subtest: dictated and typed interests survive navigation/refresh; clearing happens only after successful create
+ok 64 - dictated and typed interests survive navigation/refresh; clearing happens only after successful create
+  ---
+  duration_ms: 0.495833
+  type: 'test'
+  ...
+# Subtest: model and effort are configurable; invalid values cannot inject environment lines
+ok 65 - model and effort are configurable; invalid values cannot inject environment lines
+  ---
+  duration_ms: 1.093834
+  type: 'test'
+  ...
+# Subtest: compatibility is checked before atomic settings save and a blank key preserves the existing secret
+ok 66 - compatibility is checked before atomic settings save and a blank key preserves the existing secret
+  ---
+  duration_ms: 48.901083
+  type: 'test'
+  ...
+# Subtest: owner-approved default is the live-verified model and effort, with the authorized ceiling
+ok 67 - owner-approved default is the live-verified model and effort, with the authorized ceiling
+  ---
+  duration_ms: 0.16675
+  type: 'test'
+  ...
+# (node:95949) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: coaching uses one semantic verdict and accepts legacy readiness without forcing another attempt
+ok 68 - coaching uses one semantic verdict and accepts legacy readiness without forcing another attempt
+  ---
+  duration_ms: 1.742458
+  type: 'test'
+  ...
+# Subtest: a ready practice renders a strong success and the primary next step, not a compulsory retry form
+ok 69 - a ready practice renders a strong success and the primary next step, not a compulsory retry form
+  ---
+  duration_ms: 15.467791
+  type: 'test'
+  ...
+# Subtest: review: coach retry binds the requested latest turn and old drafts cannot overwrite a later turn
+ok 70 - review: coach retry binds the requested latest turn and old drafts cannot overwrite a later turn
+  ---
+  duration_ms: 1.829416
+  type: 'test'
+  ...
+# (node:95952) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: timeout, transport, quota, provider outage and invalid requests have distinct actionable failures
+ok 71 - timeout, transport, quota, provider outage and invalid requests have distinct actionable failures
+  ---
+  duration_ms: 3.616542
+  type: 'test'
+  ...
+# Subtest: diagnostics exclude credentials, answer text, raw messages, headers and stacks
+ok 72 - diagnostics exclude credentials, answer text, raw messages, headers and stacks
+  ---
+  duration_ms: 0.252167
+  type: 'test'
+  ...
+# Subtest: failed evaluation preserves the original, creates no evidence and stores only scoped sanitized diagnostics
+ok 73 - failed evaluation preserves the original, creates no evidence and stores only scoped sanitized diagnostics
+  ---
+  duration_ms: 8.270833
+  type: 'test'
+  ...
+# Subtest: unknown provider exceptions fail safely without leaking raw messages or crashing the classifier
+ok 74 - unknown provider exceptions fail safely without leaking raw messages or crashing the classifier
+  ---
+  duration_ms: 0.112417
+  type: 'test'
+  ...
+# Subtest: model check runs under the configured module format and fails safely before network use without a key
+ok 75 - model check runs under the configured module format and fails safely before network use without a key
+  ---
+  duration_ms: 453.657
+  type: 'test'
+  ...
+# Subtest: paste-only setup stores credentials privately, replaces rather than duplicates, and rejects newline injection
+ok 76 - paste-only setup stores credentials privately, replaces rather than duplicates, and rejects newline injection
+  ---
+  duration_ms: 113.48025
+  type: 'test'
+  ...
+# (node:95958) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: duplicate commands have one immutable original, conflicting retry is rejected
+ok 77 - duplicate commands have one immutable original, conflicting retry is rejected
+  ---
+  duration_ms: 7.519416
+  type: 'test'
+  ...
+# Subtest: help changes eligibility server-side and the next check uses an unseen context
+ok 78 - help changes eligibility server-side and the next check uses an unseen context
+  ---
+  duration_ms: 2.384542
+  type: 'test'
+  ...
+# Subtest: evaluation commits once with evidence and real due time; early recall is refused
+ok 79 - evaluation commits once with evidence and real due time; early recall is refused
+  ---
+  duration_ms: 2.564917
+  type: 'test'
+  ...
+# Subtest: cancelled or malformed evaluation cannot grant evidence and can be retried
+ok 80 - cancelled or malformed evaluation cannot grant evidence and can be retried
+  ---
+  duration_ms: 2.255167
+  type: 'test'
+  ...
+# Subtest: owner scope blocks cross-owner mutations and reset cascades without clearing usage
+ok 81 - owner scope blocks cross-owner mutations and reset cascades without clearing usage
+  ---
+  duration_ms: 1.513417
+  type: 'test'
+  ...
+# Subtest: saved diagnostic drafts survive refresh and a completed failed response can return to guidance without overwriting the original
+ok 82 - saved diagnostic drafts survive refresh and a completed failed response can return to guidance without overwriting the original
+  ---
+  duration_ms: 2.175792
+  type: 'test'
+  ...
+# Subtest: a delayed failed recall preserves historical Independent evidence and marks current consolidation need
+ok 83 - a delayed failed recall preserves historical Independent evidence and marks current consolidation need
+  ---
+  duration_ms: 2.044
+  type: 'test'
+  ...
+# Subtest: evidence and completed state roll back together when persistence fails after model success
+ok 84 - evidence and completed state roll back together when persistence fails after model success
+  ---
+  duration_ms: 1.902959
+  type: 'test'
+  ...
+# Subtest: AI tutor requests are only possible in guidance and assistance history survives a fresh independent context
+ok 85 - AI tutor requests are only possible in guidance and assistance history survives a fresh independent context
+  ---
+  duration_ms: 2.397709
+  type: 'test'
+  ...
+# Subtest: a recall taught again before a fresh answer earns new Independent evidence, never Retained
+ok 86 - a recall taught again before a fresh answer earns new Independent evidence, never Retained
+  ---
+  duration_ms: 3.176667
+  type: 'test'
+  ...
+# Subtest: deleting an originating session cleans dependent recall sessions and evidence references
+ok 87 - deleting an originating session cleans dependent recall sessions and evidence references
+  ---
+  duration_ms: 2.017334
+  type: 'test'
+  ...
+# Subtest: a settled failed recall cannot be reused for Retained after feedback and retry
+ok 88 - a settled failed recall cannot be reused for Retained after feedback and retry
+  ---
+  duration_ms: 3.98725
+  type: 'test'
+  ...
+# Subtest: a stale task request cannot submit, save or request help for a replacement independent context
+ok 89 - a stale task request cannot submit, save or request help for a replacement independent context
+  ---
+  duration_ms: 2.345042
+  type: 'test'
+  ...
+# Subtest: revisions/contributions preserve their original attempt and selected source snapshot
+ok 90 - revisions/contributions preserve their original attempt and selected source snapshot
+  ---
+  duration_ms: 3.780291
+  type: 'test'
+  ...
+# Subtest: late cancellation reports a committed result without removing evidence and missing task identity is refused
+ok 91 - late cancellation reports a committed result without removing evidence and missing task identity is refused
+  ---
+  duration_ms: 1.778334
+  type: 'test'
+  ...
+# Subtest: public structured facts preserve units and exclude private references; malformed tables/duplicate field IDs fail
+ok 92 - public structured facts preserve units and exclude private references; malformed tables/duplicate field IDs fail
+  ---
+  duration_ms: 3.904334
+  type: 'test'
+  ...
+# Subtest: structured values and spoken reasoning compose a stable original and round-trip drafts without loss
+ok 93 - structured values and spoken reasoning compose a stable original and round-trip drafts without loss
+  ---
+  duration_ms: 0.835375
+  type: 'test'
+  ...
+# Subtest: numeric legacy material is segmented without inventing values or solving; arithmetic tool safely supports signed/decimal/grouped expressions
+ok 94 - numeric legacy material is segmented without inventing values or solving; arithmetic tool safely supports signed/decimal/grouped expressions
+  ---
+  duration_ms: 0.444125
+  type: 'test'
+  ...
+# Subtest: review: labels spoken inside reasoning stay literal and complete private references cannot enter public tables
+ok 95 - review: labels spoken inside reasoning stay literal and complete private references cannot enter public tables
+  ---
+  duration_ms: 0.21725
+  type: 'test'
+  ...
+# Subtest: review: structured cache preserves literal field labels in spoken reasoning and table-only quantities enable arithmetic
+ok 96 - review: structured cache preserves literal field labels in spoken reasoning and table-only quantities enable arithmetic
+  ---
+  duration_ms: 4.174
+  type: 'test'
+  ...
+# (node:95960) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: voice only starts on explicit action, stops all tracks and appends transcription once
+ok 97 - voice only starts on explicit action, stops all tracks and appends transcription once
+  ---
+  duration_ms: 3.951084
+  type: 'test'
+  ...
+# Subtest: cancelled permission grants and cancelled in-flight transcripts cannot record or append later
+ok 98 - cancelled permission grants and cancelled in-flight transcripts cannot record or append later
+  ---
+  duration_ms: 0.831791
+  type: 'test'
+  ...
+# Subtest: permission denial is recoverable and unmount releases the microphone without upload
+ok 99 - permission denial is recoverable and unmount releases the microphone without upload
+  ---
+  duration_ms: 0.279625
+  type: 'test'
+  ...
+# Subtest: transcription enforces local source, audio bounds and shared quota before provider use
+ok 100 - transcription enforces local source, audio bounds and shared quota before provider use
+  ---
+  duration_ms: 9.126291
+  type: 'test'
+  ...
+# Subtest: transcription errors do not leak provider payloads, consume only one call and never create learning evidence
+ok 101 - transcription errors do not leak provider payloads, consume only one call and never create learning evidence
+  ---
+  duration_ms: 3.407042
+  type: 'test'
+  ...
+# Subtest: a late stop event from a cancelled recording cannot stop a newer microphone stream
+ok 102 - a late stop event from a cancelled recording cannot stop a newer microphone stream
+  ---
+  duration_ms: 0.186834
+  type: 'test'
+  ...
+# Subtest: review: unexpected device stop never uploads until explicit confirmation
+ok 103 - review: unexpected device stop never uploads until explicit confirmation
+  ---
+  duration_ms: 1.155209
+  type: 'test'
+  ...
+# Subtest: review: elapsed recording limit stops the microphone but waits for explicit send
+ok 104 - review: elapsed recording limit stops the microphone but waits for explicit send
+  ---
+  duration_ms: 0.600542
+  type: 'test'
+  ...
+# Subtest: review: recorded audio has explicit send and discard controls
+ok 105 - review: recorded audio has explicit send and discard controls
+  ---
+  duration_ms: 29.802125
+  type: 'test'
+  ...
+# Subtest: review: quota exhaustion returns an explicit non-retryable quota message before transcription
+ok 106 - review: quota exhaustion returns an explicit non-retryable quota message before transcription
+  ---
+  duration_ms: 1.225875
+  type: 'test'
+  ...
+1..106
+# tests 106
+# suites 0
+# pass 106
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2517.876292

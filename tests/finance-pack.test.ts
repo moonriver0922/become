@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { financePack } from "../src/server/finance-pack";
+import { getFinancePack } from "../src/server/finance-pack";
 import { validatePack } from "../src/domain/curriculum";
 
+const financePack = getFinancePack();
 test("published Finance core has a continuous source-backed profit/EPS/PE chain", () => {
   assert.doesNotThrow(() => validatePack(financePack));
   assert.deepEqual(

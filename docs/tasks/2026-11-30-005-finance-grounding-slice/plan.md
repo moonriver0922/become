@@ -11,7 +11,7 @@ Execute inline/sequentially with writing-plans/executing-plans/TDD, task log as 
 - [x] 3. RED integration tests for explicit node selection, no-spend invalid nodes, actual resource envelopes, fixed rubric injection, unknown/missing declared-source rejection and frozen-source evaluation after pack change. Extend optional Session/FrozenTask metadata and existing learning-app/store; generic schemas/flow remain compatible.
 - [x] 4. RED public DTO tests for source/reference exclusion and clear local provenance. Add concise Finance core entry actions and optional source metadata in current Explore/Studio; preserve existing Answer/VoiceInput and strong next-step feedback.
 - [x] 5. Run full suite/type/build/private checks. Use isolated QA persistence for real Finance plan/guide/coach/transfer/audit/evaluation; inspect source support and novelty rather than HTTP success. Operate the real browser and verify source metadata and correct progression.
-- [ ] 6. One sequential fresh final review; resolve material findings with meaningful regressions/evidence, align product/engineering/testing/operations/task records, commit locally and deliver the usable slice for acceptance.
+- [x] 6. One sequential fresh final review; resolve material findings with meaningful regressions/evidence, align product/engineering/testing/operations/task records, commit locally and deliver the usable slice for acceptance.
 
 ## Review focus
 

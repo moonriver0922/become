@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { financePack } from "../src/server/finance-pack";
+import { getFinancePack } from "../src/server/finance-pack";
 import {
   LocalKnowledgeRetriever,
   declaredGrounding,
 } from "../src/server/retrieval/local";
+const financePack = getFinancePack();
 const retriever = new LocalKnowledgeRetriever(financePack);
 test("Chinese and English retrieval preserves canonical sources and complete objective coverage", () => {
   for (const [nodeId, query, expected] of [

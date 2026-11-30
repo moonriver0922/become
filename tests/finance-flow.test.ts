@@ -7,7 +7,6 @@ import {
   learningState,
   type Generator,
 } from "../src/server/learning-app";
-import { financePack } from "../src/server/finance-pack";
 import { plan, guide, transfer, review } from "./general-fixtures";
 const stamp = {
   model: "fixture",

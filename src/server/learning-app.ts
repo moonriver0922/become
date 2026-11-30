@@ -1,5 +1,6 @@
-import { financeCatalog } from "./finance-pack";
-import { declaredGrounding } from "./retrieval/local";
+import { verifyGrounding, KnowledgeIntegrityError } from "../domain/curriculum";
+import { getFinanceCatalog } from "./finance-pack";
+import { declaredGrounding, verifyFrozenTask } from "./retrieval/local";
 import {
   coachingOutputSchema,
   normalizeCoaching,
@@ -12,6 +13,7 @@ import { structured, compatibility, accountModels } from "./learning-model";
 import { friendlyProviderFailure, describeProviderFailure } from "./ai-errors";
 import {
   publicSession,
+  RUBRIC_VERSION,
   taskSchema,
   generatedTaskSchema,
   generatedGuideSchema,
@@ -90,7 +92,7 @@ export function learningState(
     evidence: [],
   };
   return {
-    curriculum: financeCatalog,
+    curriculum: getFinanceCatalog(),
     sessions: db.list(OWNER).map(publicSession),
     legacy: {
       sessions: legacy.sessions,
@@ -171,6 +173,16 @@ export async function learningAction(
     };
   try {
     const session = db.get(OWNER, id!);
+    const evaluating =
+      operation === "evaluate"
+        ? session.attempts.find((a) => a.id === input.attemptId)
+        : null;
+    if (evaluating)
+      verifyFrozenTask(
+        evaluating.task,
+        evaluating.rubricVersion !== RUBRIC_VERSION,
+      );
+    else if (session.grounding) verifyGrounding(session.grounding);
     const learningEnvelope = {
       stage: operation,
       interest: session.topic,
@@ -366,7 +378,7 @@ export async function learningAction(
     result = { id: id! };
   } catch (e) {
     const safe =
-      e instanceof LearningRuleError
+      e instanceof LearningRuleError || e instanceof KnowledgeIntegrityError
         ? e.message
         : operation === "evaluate"
           ? friendlyProviderFailure(e)

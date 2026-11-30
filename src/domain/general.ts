@@ -1,5 +1,5 @@
 import type { Grounding } from "./curriculum";
-import { publicGrounding } from "./provenance";
+import { financeResourceNote, publicGrounding } from "./provenance";
 import {
   tableSchema,
   answerFieldSchema,
@@ -161,6 +161,7 @@ export type Assessment = {
   nextAction: string;
 };
 export type FrozenTask = {
+  integrityHash?: string;
   grounding?: Grounding;
   id: string;
   data: Task;
@@ -247,14 +248,14 @@ export type Session = {
   needsConsolidation: boolean;
   runs: ModelStamp[];
 };
-export function publicTask(task: Task) {
+export function publicTask(task: Task, sourceBacked = false) {
   return {
     title: task.title,
     context: task.context,
     material: task.material,
     question: task.question,
     outputForm: task.outputForm,
-    resourceNote: task.resourceNote,
+    resourceNote: sourceBacked ? financeResourceNote : task.resourceNote,
     ...safePresentation(task),
   };
 }
@@ -395,16 +396,24 @@ export function publicSession(s: Session) {
             insight: s.guide.insight,
             explanation: s.guide.explanation,
             example: s.guide.example,
-            practice: publicTask(s.guide.practice),
+            practice: publicTask(s.guide.practice, !!s.grounding),
           }
         : null,
     practiceId: s.practiceId,
     turns: s.stage === "independent" ? [] : s.turns,
-    task: s.task ? { id: s.task.id, ...publicTask(s.task.data) } : null,
+    task: s.task
+      ? {
+          id: s.task.id,
+          ...publicTask(s.task.data, !!s.grounding || !!s.task.grounding),
+        }
+      : null,
     attempts: s.attempts.map((a) => ({
       id: a.id,
       text: a.text,
-      task: { id: a.task.id, ...publicTask(a.task.data) },
+      task: {
+        id: a.task.id,
+        ...publicTask(a.task.data, !!s.grounding || !!a.task.grounding),
+      },
       assisted: a.assisted,
       createdAt: a.createdAt,
       rubricVersion: a.rubricVersion,

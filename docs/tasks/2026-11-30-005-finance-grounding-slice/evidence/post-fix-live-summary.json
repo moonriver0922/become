@@ -1,0 +1,78 @@
+{
+  "checkedAt": "2026-11-30 22:03:20 UTC+8",
+  "kind": "Post-review real provider and browser QA",
+  "nodeId": "FIN-PE",
+  "packVersion": "finance-alpha-2026-11-30-v2",
+  "provider": "gpt-6.2-sol / medium",
+  "sourceMode": "local_canonical",
+  "passageIds": [
+    "P-PE",
+    "P-EPS",
+    "P-LIMIT"
+  ],
+  "verifiedIntegrity": true,
+  "originalTaskUnchangedAcrossFailuresAndRetries": true,
+  "postFixActualCalls": 9,
+  "postFixSuccessfulCalls": 6,
+  "postFixTimeoutCalls": 3,
+  "entireRunActualCalls": 19,
+  "automaticRetries": 0,
+  "explicitManualRetries": 3,
+  "stage": "complete",
+  "practiceVerdict": "ready",
+  "transferReview": {
+    "selfContained": true,
+    "criteriaAligned": true,
+    "operationMatchesForm": true,
+    "freshContext": true,
+    "noAnswerLeak": true,
+    "isNewApplication": true,
+    "sameSolutionPattern": false,
+    "dimensions": [
+      "operation",
+      "representation",
+      "constraints",
+      "context",
+      "purpose",
+      "uncertainty"
+    ],
+    "reason": "练习要求用两家同口径的正历史EPS算出倍数，审阅已有的低估论断，并针对厂房出售收益提出核验。候选任务则要求先制定可复用的入栏规则，再逐行决定展示或排除：学习者必须识别负值实绩不适用普通正盈利倍数比较，也不能用正值预测替代同期间实绩。这是练习中没有实际执行的筛选决策，不只是把审阅意见换成卡片。新案例以读者展示为目的，盈利持续性核验也改为最大客户合同续约。公开材料足以完成计算、筛选和拟定核验，无需知道实际续约结果；未给出算式结果、入栏结论或核验答案。三项冻结标准均可从卡片成品中评估。"
+  },
+  "assessment": {
+    "verdict": "pass",
+    "eligible": true,
+    "summary": "这次独立应用得到了支持。",
+    "criteria": [
+      {
+        "id": "FIN-PE-C1",
+        "description": "结合给定资料正确联系每股价格与同口径正EPS，说明比较前提",
+        "critical": true,
+        "status": "met",
+        "quote": "入栏规则：只比较同一财年、同币种同口径且为正的已披露基本EPS，股价取同一交易日，历史与预测不混用。云栈：36÷6＝6倍；桥序：44÷4＝11倍；格舟：历史EPS为−2，不进入普通正盈利倍数榜，不能改用下一财年预测EPS为6来和前两家混比。",
+        "feedback": "比较前提完整，两家倍数算对，也说明了格舟为何不能用预测值替代历史亏损入榜。"
+      },
+      {
+        "id": "FIN-PE-C2",
+        "description": "识别低市盈率不能独自证明低估，联系盈利持续性或基本面证据",
+        "critical": true,
+        "status": "met",
+        "quote": "提示：云栈相对这一期每股盈利的价格倍数低于桥序，只支持这个倍数比较，不足以证明被低估或值得买。优先核对云栈关于最大客户服务合同的最新续约公告，确认是否续约以及续约金额和期限是否维持，检验原有收入和盈利是否可能延续",
+        "feedback": "区分了历史倍数较低与被低估，并指出最大客户续约是判断盈利能否延续的相关证据。"
+      },
+      {
+        "id": "FIN-PE-C3",
+        "description": "给出针对当前证据缺口的核验项与判断边界，避免把倍数当买卖结论",
+        "critical": true,
+        "status": "met",
+        "quote": "不足以证明被低估或值得买。优先核对云栈关于最大客户服务合同的最新续约公告，确认是否续约以及续约金额和期限是否维持，检验原有收入和盈利是否可能延续；若尚未公布，就保留不确定性，不能假定原盈利可持续。",
+        "feedback": "明确了查哪份公告、核对哪些条款，也说明了证据缺失时不能假定盈利可持续或据此判断值得买。"
+      }
+    ],
+    "expression": "卡片结构清楚。把三家公司各放一行，会更符合手机端扫读需求。",
+    "nextAction": "试写一条更新提示：若公告确认续约，但未披露金额，说明哪项不确定性已解除、哪项仍需保留。"
+  },
+  "independentEvidence": 1,
+  "retainedEvidence": 0,
+  "recallDueAt": 1796133705575,
+  "note": "Executor synthetic response, not owner learning acceptance.2 failed CLI evaluations recovered by actual-page retry after diagnostic probes; permanent transport cause remains unproven."
+}

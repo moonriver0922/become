@@ -82,6 +82,7 @@ export type Resource = DomainPack["passages"][number] & {
   source: DomainPack["sources"][number];
 };
 export type Grounding = {
+  snapshotHash: string;
   packId: string;
   packVersion: string;
   corpusHash: string;
@@ -146,4 +147,61 @@ export function validatePack(raw: unknown): DomainPack {
       throw Error("Incomplete knowledge coverage");
   }
   return p;
+}
+
+export class KnowledgeIntegrityError extends Error {}
+const sorted = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(sorted)
+    : value && typeof value === "object"
+      ? Object.fromEntries(
+          Object.entries(value)
+            .filter(([, v]) => v !== undefined)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([k, v]) => [k, sorted(v)]),
+        )
+      : value;
+export const snapshotHash = (value: unknown) =>
+  sha256(JSON.stringify(sorted(value)));
+export function sealGrounding(g: Omit<Grounding, "snapshotHash">): Grounding {
+  return structuredClone({ ...g, snapshotHash: snapshotHash(g) });
+}
+const groundingSchema = z
+  .object({
+    snapshotHash: z.string().regex(/^[a-f0-9]{64}$/),
+    packId: id,
+    packVersion: id,
+    corpusHash: z.string().regex(/^[a-f0-9]{64}$/),
+    mode: z.literal("local_canonical"),
+    retriever: z.literal("minisearch-7.2.0"),
+    query: z.string(),
+    node: packSchema.shape.nodes.element,
+    resources: z
+      .array(
+        packSchema.shape.passages.element.extend({
+          source: packSchema.shape.sources.element,
+        }),
+      )
+      .min(1),
+    declaredSourceIds: z.array(id).optional(),
+  })
+  .strict();
+export function verifyGrounding(raw: Grounding): Grounding {
+  try {
+    const g = groundingSchema.parse(raw);
+    const { snapshotHash: digest, ...body } = g;
+    if (
+      digest !== snapshotHash(body) ||
+      new Set(g.resources.map((r) => r.id)).size !== g.resources.length ||
+      g.resources.some(
+        (r) => sha256(r.text) !== r.sha256 || r.sourceId !== r.source.id,
+      )
+    )
+      throw Error("Source snapshot mismatch");
+    return g;
+  } catch {
+    throw new KnowledgeIntegrityError(
+      "学习资料快照校验未通过，进度已保留，请重新开始该节点。",
+    );
+  }
 }

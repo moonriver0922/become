@@ -21,3 +21,6 @@ export function publicGrounding(g?: Grounding) {
     })),
   };
 }
+
+export const financeResourceNote =
+  "教学依据见「知识来源」。情境与数据为教学示例，不代表真实公司或行情。";

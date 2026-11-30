@@ -1,6 +1,6 @@
 {
   "id": "finance",
-  "version": "finance-alpha-2026-11-30-v1",
+  "version": "finance-alpha-2026-11-30-v2",
   "title": "股票与企业估值",
   "scope": "Conceptual investor education using labeled U.S. SEC/FINRA and IFRS sources. Three core nodes plus one foundation node; not an eight-node course, stock picking, market data or jurisdiction-specific accounting service.",
   "sources": [
@@ -303,7 +303,7 @@
         {
           "objectiveId": "FIN-EPS-O1",
           "criterionId": "FIN-EPS-C1",
-          "passageIds": ["P-EPS", "P-OWN"]
+          "passageIds": ["P-EPS"]
         },
         {
           "objectiveId": "FIN-EPS-O2",
@@ -313,7 +313,7 @@
         {
           "objectiveId": "FIN-EPS-O3",
           "criterionId": "FIN-EPS-C3",
-          "passageIds": ["P-EPS", "P-PROFIT"]
+          "passageIds": ["P-EPS"]
         }
       ]
     },

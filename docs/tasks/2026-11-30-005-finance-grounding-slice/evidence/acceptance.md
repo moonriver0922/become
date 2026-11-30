@@ -25,3 +25,9 @@ Native in-app browser on loopback QA port3002 verified the actual built UI, sour
 Main user learning tables match the Phase01 consistent backup byte-for-value, excluding intentionally changed usage metadata: [preservation check](main-data-preservation.json). No migration or user record rewrite. No new remote upload/push/deployment.
 
 [Test output](tests.tap) · [Production build](build.txt). Any subsequent review fixes and final rechecks are appended in the task log.
+
+## Post-review corrections
+
+The initial observations above predate the final review. Four Important defects were reproduced and fixed in one pass; see [review and rulings](review.md). Final suite106/106, standalone typecheck, [fixed production build](fixed-build.txt) and private-artifact checks pass. [Post-fix tests](fixed-tests.tap) preserve the newer run separately from the initial98-test output. Current packv2 requires all bound passages together, isolates current-corpus failures, controls Finance material provenance server-side, and checks grounding/task integrity before spend/settlement. A fresh post-fix P/E real run is recorded separately in the log; the initial10 calls are not relabeled as post-fix proof.
+
+Post-fix real outcome: [P/E original assessment and recovery](post-fix-live-summary.json) completed with1 Independent/0 Retained.9 post-fix model calls include3 classified timeouts and3 explicit retries;19 calls for the complete run. Exact original task/source snapshot stayed unchanged across failures; current integrity verification passed. Native post-fix page showed all3 publisher links and server-controlled note, correct practice progression, failed-original retry and successful exact-quote feedback. Normal user page3000 is ready; no user records overwritten. Intermittent API connectivity is an unresolved reliability limit, not a failed-answer overwrite.

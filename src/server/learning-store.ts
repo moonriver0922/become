@@ -1,5 +1,7 @@
+import { snapshotHash } from "../domain/curriculum";
+import { financeResourceNote } from "../domain/provenance";
 import { selectFinanceNode } from "./finance-pack";
-import { declaredGrounding } from "./retrieval/local";
+import { declaredGrounding, verifyFrozenTask } from "./retrieval/local";
 import {
   validatePresentation,
   restoreDraft,
@@ -477,6 +479,7 @@ export class LearningStore {
         if (s.grounding) {
           const g = declaredGrounding(s.grounding, payload.sourceIds);
           guide.practice.criteria = structuredClone(g.node.rubric.criteria);
+          guide.practice.resourceNote = financeResourceNote;
           s.guideSourceIds = g.declaredSourceIds;
         }
         s.guide = guide;
@@ -502,10 +505,12 @@ export class LearningStore {
         const grounding = s.grounding
           ? declaredGrounding(s.grounding, payload.sourceIds)
           : undefined;
-        if (grounding)
+        if (grounding) {
           candidate.task.criteria = structuredClone(
             grounding.node.rubric.criteria,
           );
+          candidate.task.resourceNote = financeResourceNote;
+        }
         const task = validateTransfer(prior, candidate, review);
         assertFreshTask(task, this.exposures(owner));
         s.task = {
@@ -515,6 +520,8 @@ export class LearningStore {
           review,
           ...(grounding ? { grounding } : {}),
         };
+        if (grounding)
+          s.task.integrityHash = snapshotHash({ data: s.task.data, grounding });
         s.exposures.push(s.task);
         s.stage = "independent";
         s.draft = "";
@@ -523,6 +530,7 @@ export class LearningStore {
       if (op === "evaluate") {
         const a = s.attempts.find((a) => a.id === pending.input.attemptId);
         if (!a || a.assessment) throw Error("原始答案已评估或不存在。");
+        verifyFrozenTask(a.task, a.rubricVersion !== RUBRIC_VERSION);
         a.assessment = evaluateEvidence(
           a.task.data,
           a.text,

@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { LearningStore } from "../src/server/learning-store";
 import { Store } from "../src/server/store";
 import { learningAction } from "../src/server/learning-app";
-const root = ".data/qa-finance-005";
+const root = process.env.BECOME_FINANCE_QA_ROOT || ".data/qa-finance-005";
 async function main() {
   mkdirSync(root, { recursive: true, mode: 0o700 });
   const [action, body = "{}"] = process.argv.slice(2);
