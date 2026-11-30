@@ -1,0 +1,36 @@
+# Dependencies and generated output
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Local credentials, learner data and recordings
+.env*
+!.env.example
+.data/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.pem
+*.key
+*.wav
+*.mp3
+*.webm
+*.m4a
+
+# Machine and agent-local state
+.DS_Store
+.codex/
+.agents/
+.aws/
+
+# Derived document QA renders; original product DOCX remains tracked
+/docs/tasks/*/evidence/render-*/
+/docs/tasks/*/evidence/font-probe*
+
+# Account observations and raw historical app-state captures stay local
+/docs/tasks/*/evidence/account-inspection.json
+/docs/tasks/2026-11-28-005-become-mvp/evidence/r002-*-state.json

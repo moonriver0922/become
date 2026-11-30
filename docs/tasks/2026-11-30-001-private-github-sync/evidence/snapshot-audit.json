@@ -1,0 +1,15 @@
+{
+  "stagedFiles": 196,
+  "stagedBytes": 1111851,
+  "requiredFilesPresent": true,
+  "savedCredentialLiteralsDetected": false,
+  "participantOutputLiteralsDetected": false,
+  "explicitTestFixtureFindings": [
+    {
+      "path": "tests/settings.test.ts",
+      "kind": "explicit_fake_test_fixture"
+    }
+  ],
+  "errors": [],
+  "method": "Reads only Git index blobs, local credential values and minimal participant output strings; prints no raw secrets or learner answers. DOCX XML inspected."
+}

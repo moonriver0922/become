@@ -1,0 +1,878 @@
+{
+  "source": "artifacts/Become_Product_Design_v1.0_zh-CN.docx",
+  "sha256": "12333d92b5219603f2b0d0ec69edd64d3c17708deba4b910931bd84d246401f9",
+  "bytes": 54576,
+  "body_paragraphs": 109,
+  "body_tables": 16,
+  "body_xml_text_nodes": 336,
+  "inline_drawings": 0,
+  "tracked_insertions": 0,
+  "tracked_deletions": 0,
+  "embedded_files": [],
+  "other_text_parts": {
+    "word/footer1.xml": [
+      "Become  |  "
+    ]
+  },
+  "blocks": [
+    {
+      "block": 1,
+      "kind": "paragraph",
+      "paragraph": 1,
+      "style": "Title",
+      "characters": 13
+    },
+    {
+      "block": 2,
+      "kind": "paragraph",
+      "paragraph": 2,
+      "style": "Subtitle",
+      "characters": 25
+    },
+    {
+      "block": 3,
+      "kind": "paragraph",
+      "paragraph": 3,
+      "style": "Normal",
+      "characters": 87
+    },
+    {
+      "block": 4,
+      "kind": "paragraph",
+      "paragraph": 4,
+      "style": "Normal",
+      "characters": 57
+    },
+    {
+      "block": 5,
+      "kind": "paragraph",
+      "paragraph": 5,
+      "style": "Heading1",
+      "characters": 10
+    },
+    {
+      "block": 6,
+      "kind": "paragraph",
+      "paragraph": 6,
+      "style": "Normal",
+      "characters": 103
+    },
+    {
+      "block": 7,
+      "kind": "table",
+      "table": 1,
+      "rows": 5
+    },
+    {
+      "block": 8,
+      "kind": "paragraph",
+      "paragraph": 7,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 9,
+      "kind": "paragraph",
+      "paragraph": 8,
+      "style": "Heading2",
+      "characters": 10
+    },
+    {
+      "block": 10,
+      "kind": "paragraph",
+      "paragraph": 9,
+      "style": "Normal",
+      "characters": 75
+    },
+    {
+      "block": 11,
+      "kind": "paragraph",
+      "paragraph": 10,
+      "style": "Normal",
+      "characters": 107
+    },
+    {
+      "block": 12,
+      "kind": "paragraph",
+      "paragraph": 11,
+      "style": "Normal",
+      "characters": 71
+    },
+    {
+      "block": 13,
+      "kind": "paragraph",
+      "paragraph": 12,
+      "style": "Heading1",
+      "characters": 15
+    },
+    {
+      "block": 14,
+      "kind": "paragraph",
+      "paragraph": 13,
+      "style": "Heading2",
+      "characters": 9
+    },
+    {
+      "block": 15,
+      "kind": "paragraph",
+      "paragraph": 14,
+      "style": "Normal",
+      "characters": 83
+    },
+    {
+      "block": 16,
+      "kind": "table",
+      "table": 2,
+      "rows": 5
+    },
+    {
+      "block": 17,
+      "kind": "paragraph",
+      "paragraph": 15,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 18,
+      "kind": "paragraph",
+      "paragraph": 16,
+      "style": "Heading2",
+      "characters": 13
+    },
+    {
+      "block": 19,
+      "kind": "paragraph",
+      "paragraph": 17,
+      "style": "Normal",
+      "characters": 121
+    },
+    {
+      "block": 20,
+      "kind": "paragraph",
+      "paragraph": 18,
+      "style": "Normal",
+      "characters": 108
+    },
+    {
+      "block": 21,
+      "kind": "table",
+      "table": 3,
+      "rows": 4
+    },
+    {
+      "block": 22,
+      "kind": "paragraph",
+      "paragraph": 19,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 23,
+      "kind": "paragraph",
+      "paragraph": 20,
+      "style": "Normal",
+      "characters": 76
+    },
+    {
+      "block": 24,
+      "kind": "paragraph",
+      "paragraph": 21,
+      "style": "Heading1",
+      "characters": 12
+    },
+    {
+      "block": 25,
+      "kind": "paragraph",
+      "paragraph": 22,
+      "style": "Normal",
+      "characters": 71
+    },
+    {
+      "block": 26,
+      "kind": "table",
+      "table": 4,
+      "rows": 4
+    },
+    {
+      "block": 27,
+      "kind": "paragraph",
+      "paragraph": 23,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 28,
+      "kind": "paragraph",
+      "paragraph": 24,
+      "style": "Heading2",
+      "characters": 3
+    },
+    {
+      "block": 29,
+      "kind": "paragraph",
+      "paragraph": 25,
+      "style": "Normal",
+      "characters": 110
+    },
+    {
+      "block": 30,
+      "kind": "paragraph",
+      "paragraph": 26,
+      "style": "Heading2",
+      "characters": 3
+    },
+    {
+      "block": 31,
+      "kind": "paragraph",
+      "paragraph": 27,
+      "style": "Normal",
+      "characters": 105
+    },
+    {
+      "block": 32,
+      "kind": "paragraph",
+      "paragraph": 28,
+      "style": "Normal",
+      "characters": 82
+    },
+    {
+      "block": 33,
+      "kind": "paragraph",
+      "paragraph": 29,
+      "style": "Heading2",
+      "characters": 3
+    },
+    {
+      "block": 34,
+      "kind": "paragraph",
+      "paragraph": 30,
+      "style": "Normal",
+      "characters": 85
+    },
+    {
+      "block": 35,
+      "kind": "table",
+      "table": 5,
+      "rows": 4
+    },
+    {
+      "block": 36,
+      "kind": "paragraph",
+      "paragraph": 31,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 37,
+      "kind": "paragraph",
+      "paragraph": 32,
+      "style": "Heading1",
+      "characters": 9
+    },
+    {
+      "block": 38,
+      "kind": "paragraph",
+      "paragraph": 33,
+      "style": "Heading2",
+      "characters": 20
+    },
+    {
+      "block": 39,
+      "kind": "paragraph",
+      "paragraph": 34,
+      "style": "Normal",
+      "characters": 103
+    },
+    {
+      "block": 40,
+      "kind": "paragraph",
+      "paragraph": 35,
+      "style": "Normal",
+      "characters": 53
+    },
+    {
+      "block": 41,
+      "kind": "paragraph",
+      "paragraph": 36,
+      "style": "Heading2",
+      "characters": 23
+    },
+    {
+      "block": 42,
+      "kind": "paragraph",
+      "paragraph": 37,
+      "style": "Normal",
+      "characters": 87
+    },
+    {
+      "block": 43,
+      "kind": "paragraph",
+      "paragraph": 38,
+      "style": "Normal",
+      "characters": 58
+    },
+    {
+      "block": 44,
+      "kind": "paragraph",
+      "paragraph": 39,
+      "style": "Heading2",
+      "characters": 24
+    },
+    {
+      "block": 45,
+      "kind": "paragraph",
+      "paragraph": 40,
+      "style": "Normal",
+      "characters": 80
+    },
+    {
+      "block": 46,
+      "kind": "table",
+      "table": 6,
+      "rows": 5
+    },
+    {
+      "block": 47,
+      "kind": "paragraph",
+      "paragraph": 41,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 48,
+      "kind": "paragraph",
+      "paragraph": 42,
+      "style": "Heading2",
+      "characters": 22
+    },
+    {
+      "block": 49,
+      "kind": "paragraph",
+      "paragraph": 43,
+      "style": "Normal",
+      "characters": 76
+    },
+    {
+      "block": 50,
+      "kind": "paragraph",
+      "paragraph": 44,
+      "style": "Normal",
+      "characters": 64
+    },
+    {
+      "block": 51,
+      "kind": "paragraph",
+      "paragraph": 45,
+      "style": "Heading1",
+      "characters": 14
+    },
+    {
+      "block": 52,
+      "kind": "paragraph",
+      "paragraph": 46,
+      "style": "Normal",
+      "characters": 91
+    },
+    {
+      "block": 53,
+      "kind": "table",
+      "table": 7,
+      "rows": 8
+    },
+    {
+      "block": 54,
+      "kind": "paragraph",
+      "paragraph": 47,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 55,
+      "kind": "paragraph",
+      "paragraph": 48,
+      "style": "Heading2",
+      "characters": 10
+    },
+    {
+      "block": 56,
+      "kind": "table",
+      "table": 8,
+      "rows": 6
+    },
+    {
+      "block": 57,
+      "kind": "paragraph",
+      "paragraph": 49,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 58,
+      "kind": "paragraph",
+      "paragraph": 50,
+      "style": "Normal",
+      "characters": 116
+    },
+    {
+      "block": 59,
+      "kind": "paragraph",
+      "paragraph": 51,
+      "style": "Heading1",
+      "characters": 10
+    },
+    {
+      "block": 60,
+      "kind": "paragraph",
+      "paragraph": 52,
+      "style": "Normal",
+      "characters": 80
+    },
+    {
+      "block": 61,
+      "kind": "table",
+      "table": 9,
+      "rows": 4
+    },
+    {
+      "block": 62,
+      "kind": "paragraph",
+      "paragraph": 53,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 63,
+      "kind": "paragraph",
+      "paragraph": 54,
+      "style": "Heading2",
+      "characters": 9
+    },
+    {
+      "block": 64,
+      "kind": "paragraph",
+      "paragraph": 55,
+      "style": "Normal",
+      "characters": 114
+    },
+    {
+      "block": 65,
+      "kind": "paragraph",
+      "paragraph": 56,
+      "style": "Normal",
+      "characters": 87
+    },
+    {
+      "block": 66,
+      "kind": "paragraph",
+      "paragraph": 57,
+      "style": "Heading2",
+      "characters": 7
+    },
+    {
+      "block": 67,
+      "kind": "paragraph",
+      "paragraph": 58,
+      "style": "Normal",
+      "characters": 82
+    },
+    {
+      "block": 68,
+      "kind": "paragraph",
+      "paragraph": 59,
+      "style": "Normal",
+      "characters": 90
+    },
+    {
+      "block": 69,
+      "kind": "paragraph",
+      "paragraph": 60,
+      "style": "Heading2",
+      "characters": 9
+    },
+    {
+      "block": 70,
+      "kind": "paragraph",
+      "paragraph": 61,
+      "style": "Normal",
+      "characters": 103
+    },
+    {
+      "block": 71,
+      "kind": "paragraph",
+      "paragraph": 62,
+      "style": "Normal",
+      "characters": 81
+    },
+    {
+      "block": 72,
+      "kind": "paragraph",
+      "paragraph": 63,
+      "style": "Heading1",
+      "characters": 13
+    },
+    {
+      "block": 73,
+      "kind": "paragraph",
+      "paragraph": 64,
+      "style": "Normal",
+      "characters": 76
+    },
+    {
+      "block": 74,
+      "kind": "table",
+      "table": 10,
+      "rows": 5
+    },
+    {
+      "block": 75,
+      "kind": "paragraph",
+      "paragraph": 65,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 76,
+      "kind": "paragraph",
+      "paragraph": 66,
+      "style": "Heading2",
+      "characters": 7
+    },
+    {
+      "block": 77,
+      "kind": "paragraph",
+      "paragraph": 67,
+      "style": "Normal",
+      "characters": 77
+    },
+    {
+      "block": 78,
+      "kind": "paragraph",
+      "paragraph": 68,
+      "style": "Normal",
+      "characters": 98
+    },
+    {
+      "block": 79,
+      "kind": "paragraph",
+      "paragraph": 69,
+      "style": "Heading2",
+      "characters": 10
+    },
+    {
+      "block": 80,
+      "kind": "paragraph",
+      "paragraph": 70,
+      "style": "Normal",
+      "characters": 123
+    },
+    {
+      "block": 81,
+      "kind": "paragraph",
+      "paragraph": 71,
+      "style": "Normal",
+      "characters": 92
+    },
+    {
+      "block": 82,
+      "kind": "paragraph",
+      "paragraph": 72,
+      "style": "Heading2",
+      "characters": 7
+    },
+    {
+      "block": 83,
+      "kind": "paragraph",
+      "paragraph": 73,
+      "style": "Normal",
+      "characters": 119
+    },
+    {
+      "block": 84,
+      "kind": "paragraph",
+      "paragraph": 74,
+      "style": "Normal",
+      "characters": 64
+    },
+    {
+      "block": 85,
+      "kind": "paragraph",
+      "paragraph": 75,
+      "style": "Heading1",
+      "characters": 13
+    },
+    {
+      "block": 86,
+      "kind": "paragraph",
+      "paragraph": 76,
+      "style": "Normal",
+      "characters": 69
+    },
+    {
+      "block": 87,
+      "kind": "table",
+      "table": 11,
+      "rows": 9
+    },
+    {
+      "block": 88,
+      "kind": "paragraph",
+      "paragraph": 77,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 89,
+      "kind": "paragraph",
+      "paragraph": 78,
+      "style": "Heading2",
+      "characters": 7
+    },
+    {
+      "block": 90,
+      "kind": "paragraph",
+      "paragraph": 79,
+      "style": "Normal",
+      "characters": 105
+    },
+    {
+      "block": 91,
+      "kind": "paragraph",
+      "paragraph": 80,
+      "style": "Heading2",
+      "characters": 9
+    },
+    {
+      "block": 92,
+      "kind": "paragraph",
+      "paragraph": 81,
+      "style": "Normal",
+      "characters": 100
+    },
+    {
+      "block": 93,
+      "kind": "paragraph",
+      "paragraph": 82,
+      "style": "Normal",
+      "characters": 85
+    },
+    {
+      "block": 94,
+      "kind": "paragraph",
+      "paragraph": 83,
+      "style": "Heading1",
+      "characters": 12
+    },
+    {
+      "block": 95,
+      "kind": "paragraph",
+      "paragraph": 84,
+      "style": "Normal",
+      "characters": 85
+    },
+    {
+      "block": 96,
+      "kind": "table",
+      "table": 12,
+      "rows": 6
+    },
+    {
+      "block": 97,
+      "kind": "paragraph",
+      "paragraph": 85,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 98,
+      "kind": "paragraph",
+      "paragraph": 86,
+      "style": "Heading2",
+      "characters": 10
+    },
+    {
+      "block": 99,
+      "kind": "paragraph",
+      "paragraph": 87,
+      "style": "Normal",
+      "characters": 101
+    },
+    {
+      "block": 100,
+      "kind": "paragraph",
+      "paragraph": 88,
+      "style": "Normal",
+      "characters": 72
+    },
+    {
+      "block": 101,
+      "kind": "paragraph",
+      "paragraph": 89,
+      "style": "Heading2",
+      "characters": 12
+    },
+    {
+      "block": 102,
+      "kind": "paragraph",
+      "paragraph": 90,
+      "style": "Normal",
+      "characters": 87
+    },
+    {
+      "block": 103,
+      "kind": "paragraph",
+      "paragraph": 91,
+      "style": "Normal",
+      "characters": 99
+    },
+    {
+      "block": 104,
+      "kind": "paragraph",
+      "paragraph": 92,
+      "style": "Heading1",
+      "characters": 12
+    },
+    {
+      "block": 105,
+      "kind": "paragraph",
+      "paragraph": 93,
+      "style": "Heading2",
+      "characters": 12
+    },
+    {
+      "block": 106,
+      "kind": "paragraph",
+      "paragraph": 94,
+      "style": "Normal",
+      "characters": 77
+    },
+    {
+      "block": 107,
+      "kind": "table",
+      "table": 13,
+      "rows": 7
+    },
+    {
+      "block": 108,
+      "kind": "paragraph",
+      "paragraph": 95,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 109,
+      "kind": "paragraph",
+      "paragraph": 96,
+      "style": "Heading2",
+      "characters": 10
+    },
+    {
+      "block": 110,
+      "kind": "paragraph",
+      "paragraph": 97,
+      "style": "Normal",
+      "characters": 85
+    },
+    {
+      "block": 111,
+      "kind": "table",
+      "table": 14,
+      "rows": 5
+    },
+    {
+      "block": 112,
+      "kind": "paragraph",
+      "paragraph": 98,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 113,
+      "kind": "paragraph",
+      "paragraph": 99,
+      "style": "Normal",
+      "characters": 80
+    },
+    {
+      "block": 114,
+      "kind": "paragraph",
+      "paragraph": 100,
+      "style": "Heading1",
+      "characters": 14
+    },
+    {
+      "block": 115,
+      "kind": "paragraph",
+      "paragraph": 101,
+      "style": "Heading2",
+      "characters": 8
+    },
+    {
+      "block": 116,
+      "kind": "paragraph",
+      "paragraph": 102,
+      "style": "Normal",
+      "characters": 70
+    },
+    {
+      "block": 117,
+      "kind": "table",
+      "table": 15,
+      "rows": 6
+    },
+    {
+      "block": 118,
+      "kind": "paragraph",
+      "paragraph": 103,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 119,
+      "kind": "paragraph",
+      "paragraph": 104,
+      "style": "Heading2",
+      "characters": 7
+    },
+    {
+      "block": 120,
+      "kind": "table",
+      "table": 16,
+      "rows": 6
+    },
+    {
+      "block": 121,
+      "kind": "paragraph",
+      "paragraph": 105,
+      "style": "Normal",
+      "characters": 0
+    },
+    {
+      "block": 122,
+      "kind": "paragraph",
+      "paragraph": 106,
+      "style": "Heading2",
+      "characters": 9
+    },
+    {
+      "block": 123,
+      "kind": "paragraph",
+      "paragraph": 107,
+      "style": "Normal",
+      "characters": 109
+    },
+    {
+      "block": 124,
+      "kind": "paragraph",
+      "paragraph": 108,
+      "style": "Normal",
+      "characters": 116
+    },
+    {
+      "block": 125,
+      "kind": "paragraph",
+      "paragraph": 109,
+      "style": "Normal",
+      "characters": 89
+    }
+  ]
+}

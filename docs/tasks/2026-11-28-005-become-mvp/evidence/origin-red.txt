@@ -1,0 +1,167 @@
+
+> become@0.1.0 test
+> node --import tsx --test tests/*.test.ts
+
+TAP version 13
+# (node:439) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: application rejects foreign origins before mutations and preserves originals on absent provider config
+ok 1 - application rejects foreign origins before mutations and preserves originals on absent provider config
+  ---
+  duration_ms: 7.915583
+  type: 'test'
+  ...
+# Subtest: numeric contradictions block evidence despite a positive model judgment
+ok 2 - numeric contradictions block evidence despite a positive model judgment
+  ---
+  duration_ms: 0.565958
+  type: 'test'
+  ...
+# Subtest: a supported original response can pass; assistance cannot grant independent evidence
+ok 3 - a supported original response can pass; assistance cannot grant independent evidence
+  ---
+  duration_ms: 0.091
+  type: 'test'
+  ...
+# Subtest: fabricated quotations and undetermined criteria fail closed
+ok 4 - fabricated quotations and undetermined criteria fail closed
+  ---
+  duration_ms: 0.169209
+  type: 'test'
+  ...
+# Subtest: missing share count must remain unknown and expression alone cannot fail a correct answer
+ok 5 - missing share count must remain unknown and expression alone cannot fail a correct answer
+  ---
+  duration_ms: 0.05925
+  type: 'test'
+  ...
+# Subtest: public independent tasks omit solutions and fresh contexts never recycle
+ok 6 - public independent tasks omit solutions and fresh contexts never recycle
+  ---
+  duration_ms: 0.103584
+  type: 'test'
+  ...
+# Subtest: unsupported interests have an explicit boundary; broad economics gets one offered goal
+ok 7 - unsupported interests have an explicit boundary; broad economics gets one offered goal
+  ---
+  duration_ms: 0.162625
+  type: 'test'
+  ...
+# Subtest: invalid sources and prerequisite gaps are never presented as ready matches
+ok 8 - invalid sources and prerequisite gaps are never presented as ready matches
+  ---
+  duration_ms: 0.14125
+  type: 'test'
+  ...
+# Subtest: unconfigured evaluation cannot masquerade as a live result
+ok 9 - unconfigured evaluation cannot masquerade as a live result
+  ---
+  duration_ms: 0.753
+  type: 'test'
+  ...
+# Subtest: configuration never exposes the key and user selected Sol/high defaults are carried through
+ok 10 - configuration never exposes the key and user selected Sol/high defaults are carried through
+  ---
+  duration_ms: 0.096375
+  type: 'test'
+  ...
+# Subtest: off-origin and nonlocal requests are rejected before private data or secrets are used
+ok 11 - off-origin and nonlocal requests are rejected before private data or secrets are used
+  ---
+  duration_ms: 1.243791
+  type: 'test'
+  ...
+# Subtest: Responses requests use strict schema, store:false, high effort and treat incomplete output as failure
+ok 12 - Responses requests use strict schema, store:false, high effort and treat incomplete output as failure
+  ---
+  duration_ms: 9.06625
+  type: 'test'
+  ...
+# Subtest: same-origin loopback posts remain valid when Next internally normalizes request URL to localhost
+not ok 13 - same-origin loopback posts remain valid when Next internally normalizes request URL to localhost
+  ---
+  duration_ms: 1.0985
+  type: 'test'
+  location: '/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/tests/gateway.test.ts:2:3322'
+  failureType: 'testCodeFailure'
+  error: |-
+    Got unwanted exception.
+    Actual message: "拒绝跨来源访问本机记录。"
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  actual:
+  error: '拒绝跨来源访问本机记录。'
+  stack: |-
+    requireLocal (/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/src/server/gateway.ts:6:248)
+    <anonymous> (/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/tests/gateway.test.ts:12:134)
+    getActual (node:assert:609:5)
+    Function.doesNotThrow (node:assert:777:32)
+    TestContext.<anonymous> (/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/tests/gateway.test.ts:12:117)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+  operator: 'doesNotThrow'
+  stack: |-
+    TestContext.<anonymous> (/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/tests/gateway.test.ts:12:117)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: paste-only setup stores credentials privately, replaces rather than duplicates, and rejects newline injection
+ok 14 - paste-only setup stores credentials privately, replaces rather than duplicates, and rejects newline injection
+  ---
+  duration_ms: 14.397167
+  type: 'test'
+  ...
+# (node:443) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: duplicate commands have one immutable original, conflicting retry is rejected
+ok 15 - duplicate commands have one immutable original, conflicting retry is rejected
+  ---
+  duration_ms: 17.639083
+  type: 'test'
+  ...
+# Subtest: help changes eligibility server-side and the next check uses an unseen context
+ok 16 - help changes eligibility server-side and the next check uses an unseen context
+  ---
+  duration_ms: 1.933542
+  type: 'test'
+  ...
+# Subtest: evaluation commits once with evidence and real due time; early recall is refused
+ok 17 - evaluation commits once with evidence and real due time; early recall is refused
+  ---
+  duration_ms: 2.848375
+  type: 'test'
+  ...
+# Subtest: cancelled or malformed evaluation cannot grant evidence and can be retried
+ok 18 - cancelled or malformed evaluation cannot grant evidence and can be retried
+  ---
+  duration_ms: 1.674625
+  type: 'test'
+  ...
+# Subtest: owner scope blocks cross-owner mutations and reset cascades without clearing usage
+ok 19 - owner scope blocks cross-owner mutations and reset cascades without clearing usage
+  ---
+  duration_ms: 1.229042
+  type: 'test'
+  ...
+# Subtest: saved diagnostic drafts survive refresh and a completed failed response can return to guidance without overwriting the original
+ok 20 - saved diagnostic drafts survive refresh and a completed failed response can return to guidance without overwriting the original
+  ---
+  duration_ms: 1.844625
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 19
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1314.635208

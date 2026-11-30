@@ -1,0 +1,78 @@
+{
+  "date": "2026-11-28",
+  "timezone": "Asia/Hong_Kong",
+  "task": "2026-11-28-003-become-mvp-planning",
+  "run": "R003",
+  "source_materials_directory": "/Users/wangguosheng/Downloads/zhihuhackthon",
+  "directory_role": "event materials only, explicitly confirmed by user; not a project migration",
+  "local_archive": "/Users/wangguosheng/Downloads/zhihuhackthon/zhihu-cli-skill.zip",
+  "official_archive_url": "https://developer-cdn.zhihu.com/zhihu-cli/releases/stable/skill/zhihu-cli-skill.zip",
+  "archive_bytes": 107317,
+  "archive_sha256": "33c3925c0c3eb17a6365ca2a97365196a5078848e7e536eb89ae70916ec495f2",
+  "matches_current_official_stable_archive": true,
+  "manifest": {
+    "package": "zhihu-cli-skill",
+    "version": "0.7.5",
+    "skill": "zhihu",
+    "cli": {
+      "min_version": "0.6.1",
+      "update_manifest_url": "https://developer-cdn.zhihu.com/zhihu-cli/releases/stable/manifest.json",
+      "platforms": [
+        "darwin-arm64",
+        "darwin-amd64",
+        "windows-amd64",
+        "linux-amd64",
+        "linux-arm64"
+      ]
+    }
+  },
+  "fully_read_files": [
+    "zhihu/manifest.json",
+    "zhihu/SKILL.md",
+    "zhihu/references/open-platform.md",
+    "zhihu/references/hackathon.md",
+    "zhihu/references/hackathon-oauth.md",
+    "zhihu/scripts/run.sh"
+  ],
+  "selected_reference_sections": {
+    "zhihu/references/http-api.md": [
+      "headings and resource matches",
+      "520-744: Zhida, question discovery/answer summaries, quota"
+    ],
+    "zhihu/references/cli.md": [
+      "1-166: commands, installation, auth and quota",
+      "252-270: answer/multi-turn boundary",
+      "352-405: errors and credentials"
+    ]
+  },
+  "read_source_sha256": {
+    "zhihu/manifest.json": "ef20dc142b27aebabff55a81f5720066afbab8d2c58447d8343d9f7ce45fe6e6",
+    "zhihu/SKILL.md": "6db8a4c5c3a45bd1a310ac14ec18448a61583f5463da9b578e3f51e93d8de254",
+    "zhihu/references/open-platform.md": "2c9a3028bc396a9cbfe3c23fcfc1becdc8be7c6d2af3c3c46b7e5477e87b34eb",
+    "zhihu/references/hackathon.md": "9718d529282eb3c0aacb5688265913afdb5d7b68f02d9219e153ab0223dfb6af",
+    "zhihu/references/hackathon-oauth.md": "fb81bbcbf65103853405683e7a634b56bc4fa0ae1d8075c74200f109f31914db",
+    "zhihu/scripts/run.sh": "e8c34f08e7693622694c5b3f06540204a28a804c683133a078c254a498aa52e7",
+    "zhihu/references/http-api.md": "d43e98da219818392eaf2295265b1fb2f0b8e955534cb149726363967372bb65",
+    "zhihu/references/cli.md": "c4975ce1d9969bff2f99e494a8d3ce68052fa0632c0a795e0fe1fcbe75fd1749"
+  },
+  "additional_review": "keyword search across archive text entries for Workbench, credit, API and publishing references",
+  "not_reviewed_as_complete_security_audit": [
+    "installer scripts",
+    "renderer and CSS/JS assets",
+    "all unrelated reference sections",
+    "downloaded CLI binary"
+  ],
+  "installation_performed": false,
+  "package_scripts_executed": false,
+  "credential_created": false,
+  "business_api_calls_submitted": 0,
+  "findings": [
+    "Skill is an official CLI/documentation integration layer, not a separate model grant",
+    "All secrets in one account share quota; browser tests and direct API calls share quota",
+    "Actual daily quota must be read from account/CLI rather than fixed event numbers",
+    "CLI answer is single-turn; multi-turn application integration uses raw HTTP API",
+    "Only model/messages/stream are guaranteed in the documented Zhida request contract",
+    "Question discovery and answer summaries are relevant to manual source-pool curation",
+    "No external spending contract for Workbench points found in inspected Skill content"
+  ]
+}

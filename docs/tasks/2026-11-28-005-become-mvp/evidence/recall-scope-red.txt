@@ -1,0 +1,208 @@
+
+> become@0.1.0 test
+> node --import tsx --test tests/*.test.ts
+
+TAP version 13
+# (node:1129) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: application rejects foreign origins before mutations and preserves originals on absent provider config
+ok 1 - application rejects foreign origins before mutations and preserves originals on absent provider config
+  ---
+  duration_ms: 9.954583
+  type: 'test'
+  ...
+# Subtest: numeric contradictions block evidence despite a positive model judgment
+ok 2 - numeric contradictions block evidence despite a positive model judgment
+  ---
+  duration_ms: 0.51825
+  type: 'test'
+  ...
+# Subtest: a supported original response can pass; assistance cannot grant independent evidence
+ok 3 - a supported original response can pass; assistance cannot grant independent evidence
+  ---
+  duration_ms: 0.08925
+  type: 'test'
+  ...
+# Subtest: fabricated quotations and undetermined criteria fail closed
+ok 4 - fabricated quotations and undetermined criteria fail closed
+  ---
+  duration_ms: 0.214
+  type: 'test'
+  ...
+# Subtest: missing share count must remain unknown and expression alone cannot fail a correct answer
+ok 5 - missing share count must remain unknown and expression alone cannot fail a correct answer
+  ---
+  duration_ms: 0.062292
+  type: 'test'
+  ...
+# Subtest: public independent tasks omit solutions and fresh contexts never recycle
+ok 6 - public independent tasks omit solutions and fresh contexts never recycle
+  ---
+  duration_ms: 0.169417
+  type: 'test'
+  ...
+# Subtest: unsupported interests have an explicit boundary; broad economics gets one offered goal
+ok 7 - unsupported interests have an explicit boundary; broad economics gets one offered goal
+  ---
+  duration_ms: 0.163542
+  type: 'test'
+  ...
+# Subtest: invalid sources and prerequisite gaps are never presented as ready matches
+ok 8 - invalid sources and prerequisite gaps are never presented as ready matches
+  ---
+  duration_ms: 0.140375
+  type: 'test'
+  ...
+# Subtest: unconfigured evaluation cannot masquerade as a live result
+ok 9 - unconfigured evaluation cannot masquerade as a live result
+  ---
+  duration_ms: 0.607958
+  type: 'test'
+  ...
+# Subtest: configuration never exposes the key and user selected Sol/high defaults are carried through
+ok 10 - configuration never exposes the key and user selected Sol/high defaults are carried through
+  ---
+  duration_ms: 0.084458
+  type: 'test'
+  ...
+# Subtest: off-origin and nonlocal requests are rejected before private data or secrets are used
+ok 11 - off-origin and nonlocal requests are rejected before private data or secrets are used
+  ---
+  duration_ms: 1.045625
+  type: 'test'
+  ...
+# Subtest: Responses requests use strict schema, store:false, high effort and treat incomplete output as failure
+ok 12 - Responses requests use strict schema, store:false, high effort and treat incomplete output as failure
+  ---
+  duration_ms: 7.876666
+  type: 'test'
+  ...
+# Subtest: same-origin loopback posts remain valid when Next internally normalizes request URL to localhost
+ok 13 - same-origin loopback posts remain valid when Next internally normalizes request URL to localhost
+  ---
+  duration_ms: 0.322292
+  type: 'test'
+  ...
+# Subtest: paste-only setup stores credentials privately, replaces rather than duplicates, and rejects newline injection
+ok 14 - paste-only setup stores credentials privately, replaces rather than duplicates, and rejects newline injection
+  ---
+  duration_ms: 8.00225
+  type: 'test'
+  ...
+# (node:1133) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: duplicate commands have one immutable original, conflicting retry is rejected
+ok 15 - duplicate commands have one immutable original, conflicting retry is rejected
+  ---
+  duration_ms: 6.604958
+  type: 'test'
+  ...
+# Subtest: help changes eligibility server-side and the next check uses an unseen context
+ok 16 - help changes eligibility server-side and the next check uses an unseen context
+  ---
+  duration_ms: 2.1285
+  type: 'test'
+  ...
+# Subtest: evaluation commits once with evidence and real due time; early recall is refused
+ok 17 - evaluation commits once with evidence and real due time; early recall is refused
+  ---
+  duration_ms: 2.684625
+  type: 'test'
+  ...
+# Subtest: cancelled or malformed evaluation cannot grant evidence and can be retried
+ok 18 - cancelled or malformed evaluation cannot grant evidence and can be retried
+  ---
+  duration_ms: 1.563542
+  type: 'test'
+  ...
+# Subtest: owner scope blocks cross-owner mutations and reset cascades without clearing usage
+ok 19 - owner scope blocks cross-owner mutations and reset cascades without clearing usage
+  ---
+  duration_ms: 1.155791
+  type: 'test'
+  ...
+# Subtest: saved diagnostic drafts survive refresh and a completed failed response can return to guidance without overwriting the original
+ok 20 - saved diagnostic drafts survive refresh and a completed failed response can return to guidance without overwriting the original
+  ---
+  duration_ms: 2.220708
+  type: 'test'
+  ...
+# Subtest: a delayed failed recall preserves historical Independent evidence and marks current consolidation need
+ok 21 - a delayed failed recall preserves historical Independent evidence and marks current consolidation need
+  ---
+  duration_ms: 2.618875
+  type: 'test'
+  ...
+# Subtest: evidence and completed state roll back together when persistence fails after model success
+ok 22 - evidence and completed state roll back together when persistence fails after model success
+  ---
+  duration_ms: 1.429375
+  type: 'test'
+  ...
+# Subtest: AI tutor requests are only possible in guidance and assistance history survives a fresh independent context
+ok 23 - AI tutor requests are only possible in guidance and assistance history survives a fresh independent context
+  ---
+  duration_ms: 1.26775
+  type: 'test'
+  ...
+# Subtest: a recall taught again before a fresh answer earns new Independent evidence, never Retained
+not ok 24 - a recall taught again before a fresh answer earns new Independent evidence, never Retained
+  ---
+  duration_ms: 3.520791
+  type: 'test'
+  location: '/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/tests/store.test.ts:2:9382'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/tests/store.test.ts:15:768)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: deleting an originating session cleans dependent recall sessions and evidence references
+not ok 25 - deleting an originating session cleans dependent recall sessions and evidence references
+  ---
+  duration_ms: 1.372
+  type: 'test'
+  location: '/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/tests/store.test.ts:2:10392'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/tests/store.test.ts:16:457)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 23
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 711.184291

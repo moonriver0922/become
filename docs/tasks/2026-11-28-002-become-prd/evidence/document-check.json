@@ -1,0 +1,84 @@
+{
+  "native_editability": {
+    "paragraphs": 109,
+    "tables": 16,
+    "protection": false,
+    "body_images": 0,
+    "chinese_characters": 7802
+  },
+  "headings": [
+    "01 \u4ea7\u54c1\u5b9a\u4f4d\u4e0e\u5171\u8bc6",
+    "02 \u7528\u6237\u573a\u666f\u4e0e MVP \u8fb9\u754c",
+    "03 \u4e09\u9875\u4fe1\u606f\u67b6\u6784\u4e0e\u4ea4\u4e92",
+    "04 \u56db\u79cd\u6838\u5fc3\u673a\u5236",
+    "05 \u7aef\u5230\u7aef\u5de5\u4f5c\u6d41\u4e0e\u5f02\u5e38\u5206\u652f",
+    "06 \u80fd\u529b\u8bc1\u636e\u4e0e\u590d\u4e60",
+    "07 AI \u89d2\u8272\u4e0e\u6280\u672f\u7ed3\u6784",
+    "08 \u6700\u5c0f\u6570\u636e\u6a21\u578b\u4e0e\u4e00\u81f4\u6027",
+    "09 \u77e5\u4e4e\u63a5\u5165\u6838\u5b9e\u4e0e\u964d\u7ea7",
+    "10 \u9a8c\u6536\u6807\u51c6\u4e0e\u9a8c\u8bc1\u6307\u6807",
+    "11 \u8def\u6f14\u8def\u5f84\u98ce\u9669\u4e0e\u5f85\u51b3\u4e8b\u9879"
+  ],
+  "coverage_terms": 34,
+  "pages": [
+    {
+      "page": 1,
+      "characters": 809,
+      "png": "page-1.png"
+    },
+    {
+      "page": 2,
+      "characters": 821,
+      "png": "page-2.png"
+    },
+    {
+      "page": 3,
+      "characters": 886,
+      "png": "page-3.png"
+    },
+    {
+      "page": 4,
+      "characters": 872,
+      "png": "page-4.png"
+    },
+    {
+      "page": 5,
+      "characters": 974,
+      "png": "page-5.png"
+    },
+    {
+      "page": 6,
+      "characters": 919,
+      "png": "page-6.png"
+    },
+    {
+      "page": 7,
+      "characters": 978,
+      "png": "page-7.png"
+    },
+    {
+      "page": 8,
+      "characters": 991,
+      "png": "page-8.png"
+    },
+    {
+      "page": 9,
+      "characters": 856,
+      "png": "page-9.png"
+    },
+    {
+      "page": 10,
+      "characters": 946,
+      "png": "page-10.png"
+    },
+    {
+      "page": 11,
+      "characters": 980,
+      "png": "page-11.png"
+    }
+  ],
+  "valid_local_markdown_links": 88,
+  "sha256": "12333d92b5219603f2b0d0ec69edd64d3c17708deba4b910931bd84d246401f9",
+  "file_bytes": 54576,
+  "limits": "Structural checks and author visual/source review only. No product or external integration testing."
+}

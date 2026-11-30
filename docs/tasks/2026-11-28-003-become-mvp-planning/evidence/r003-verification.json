@@ -1,0 +1,17 @@
+{
+  "run": "R003",
+  "checked_at": "2026-11-28 20:00 UTC+8",
+  "markdown_documents": 28,
+  "valid_local_links": 145,
+  "english_files_checked": 17,
+  "local_and_official_skill_identical": true,
+  "skill_version": "0.7.5",
+  "minimum_cli": "0.6.1",
+  "account_ui_observation_saved": true,
+  "model_entitlement_verified": false,
+  "model_calls_submitted": 0,
+  "scripts_executed": false,
+  "credentials_created": false,
+  "source_docx_unchanged": true,
+  "task_status": "awaiting_acceptance"
+}

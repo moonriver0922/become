@@ -1,0 +1,21 @@
+# Design
+
+A calm Chinese adult learning interface with one useful next action. Green/ivory palette, generous spacing, compact text and optional details replace V1's report-like presentation. Desktop is primary; narrow layouts stack controls without forcing horizontal scrolling.
+
+Explore asks for arbitrary interest and optional time/depth. It does not require an owner-selected sample question or a learner biography. Studio displays the current goal and four coarse steps: starting point, practice, independent application, feedback. Each stage uses free text appropriate to the generated task.
+
+Guide text responds to the actual diagnosis. An optional example and material provenance use disclosure controls. Practice feedback is specific to the learner's turn. Independent work hides the prior coach and all private references/criteria. Asking for help abandons that exposure, returns to guidance and requires a new task for independent evidence.
+
+Assessment initially shows a concise result and one next action; criterion feedback, exact evidence, original response, revisions and contribution drafts are optional. Earlier original attempts are retained. Growth shows evidence and real due dates, supports resumption and per-session deletion, and keeps early V1 records read-only.
+
+Pending calls expose progress and Stop; retry preserves stage/original. Refresh reconstructs committed records through Growth. Expired leases expose retry instead of endless waiting. No fake progress percentages or automatic model fallback. Settings alone displays model/effort, key status, account model list, compatibility validation and usage limits. Key values never return to the client.
+
+Implementation: focused components in app/components with workspace state coordination. Browser verification is required after production build changes. See task007 evidence for actual checks; screenshots are observations, not proof of learning effectiveness.
+
+## Practice feedback and voice / task007 R002
+
+Practice feedback leads with a clear ready/developing/rethink signal and an observed strength, not a long critique. Ready makes independent application the primary action and hides compulsory retry. Further practice and detailed feedback remain optional. Prior turns collapse; a failed next-task generation does not downgrade demonstrated practice readiness. Correct alternative reasoning is accepted without matching reference wording. Guided success is distinct from independent evidence.
+
+Quantitative facts use validated tables with units and optional labeled answer fields. Learners may instead dictate or type their whole reasoning. A safe arithmetic scratchpad is available when numeric facts occur in text or tables. Legacy numeric prose is segmented without recomputing or rewriting frozen tasks.
+
+Voice begins only on explicit click and requests microphone permission then. Explicit Stop/send uploads for transcription; unexpected stop/time limit leaves an unsent recording with Send/Discard. Cancel, busy navigation, scope changes and unmount release tracks and invalidate late callbacks. Returned text is editable and never auto-submitted. Transcription uses the official API; the app does not persist raw audio. Real microphone/browser permission acceptance is a human device check, separate from synthetic API and lifecycle verification.

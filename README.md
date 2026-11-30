@@ -1,0 +1,73 @@
+# Become
+
+A private Chinese desktop Web pilot for adults: turn a changing interest into useful understanding, practice and an independently assessed application. Topic, time and depth are runtime inputs. The shared system policy plans, teaches and adapts; the application controls stages, immutable originals and evidence.
+
+Current implementation: [task 007](docs/tasks/2026-11-28-007-general-learning-implementation/spec.md). The narrow economics V1 was rejected after personal use; its records remain read-only in Growth. Product acceptance of the new experience is pending. See [feedback](docs/reviews/become-v1-pilot-feedback.md) and [general design](docs/specs/general-learning-workflow.md).
+
+## Run locally
+
+Use Node22 (22.23.2 verified; `.nvmrc` included), npm and a persistent writable local disk. After a fresh clone, create local configuration and install the locked dependencies:
+
+```sh
+cp .env.example .env.local
+npm ci
+npm run dev
+# Production:
+npm run build
+npm start
+```
+
+Open http://127.0.0.1:3000. The app binds loopback and rejects off-origin/nonlocal API requests. No public deployment is configured.
+
+A fresh clone has no API key or learning history. Open Settings to paste your own official OpenAI API key and validate/save. The local database is created on first use.
+
+The owner-approved default is gpt-6.2-sol with medium reasoning. In Settings, use the saved OpenAI key or paste a key, choose an account-available model/manual ID and reasoning effort, then validate and save. Blank key preserves the existing secret. Validation uses a strict Responses request with the proposed configuration; failure preserves the previous configuration. Automatic effort omits the optional reasoning parameter. Available model IDs do not prove all reasoning levels are supported.
+
+The ignored `.env.local` is server-only, atomically saved with0600 permissions. `.env.example` documents defaults. Every actual model call uses the configured model/effort; generated tasks and evaluations retain their own configuration/prompt snapshots. Provider/model names stay in Settings and audit metadata.
+
+The owner-authorized ceiling is500 model requests per UTC day,8192 maximum output tokens including reasoning,120s timeout per provider call and zero automatic retries. A session normally needs6 calls (planning, guide, coach, transfer, separate transfer audit, evaluation). Higher reasoning levels may exceed the timeout; errors preserve progress, with explicit retry/cancel. No silent model fallback or hidden budget increase.
+
+## Verification and records
+
+```sh
+npm test
+npm run typecheck
+npm run build
+npm run check:artifacts
+# One bounded live compatibility request, no learning evidence:
+npm run check:model
+```
+
+Tests use real SQLite, provider fixtures and controlled clocks. Actual live/API/browser evidence and limitations are recorded in [task007 log](docs/tasks/2026-11-28-007-general-learning-implementation/log.md). Human learning value and real elapsed24h retention require the user's subsequent experience.
+
+Learning data lives in `.data/become.sqlite`. Generic tables coexist with preserved legacy tables. Growth supports per-session deletion; credentials and API usage are preserved. There is no whole-database reset/export button in this revision. Never delete `.data` to troubleshoot.
+
+## Zhihu
+
+Official Skill0.7.5 and CLI0.6.3 are installed; Access Secret authentication and live product retrieval remain pending. Two original question links exist only in the archived V1 pool. This revision does not claim live Zhihu question matching or publication. A learner may save and copy their own contribution draft for voluntary manual sharing.
+
+## Collaboration
+
+Read [AGENTS.md](AGENTS.md), [task index](docs/tasks/README.md), current spec, plan and latest log before work. Project files are English; conversation and UI are Chinese. Human owns direction/acceptance; AI owns sequential execution, testing and records.
+
+[Product](docs/product.md) · [Design](docs/design.md) · [Architecture](docs/architecture.md) · [Testing](docs/testing.md) · [Operations](docs/operations.md) · [Decisions](docs/decisions.md)
+
+## Practice and voice update
+
+Task007 R002 adds strong semantic practice feedback, an explicit primary next step after success, structured numerical materials/optional entry fields, a safe arithmetic scratchpad and user-started voice input. Open reasoning accepts equivalent methods rather than exact reference wording. Audio transcription returns editable text before submission. Permission denial and cancellation preserve typing; raw recordings are not saved by the app. Default call ceiling is now500/day per the owner's latest instruction. The first actual microphone permission/device check is for the user; synthetic provider/lifecycle checks are separate evidence.
+
+## Project map
+
+| Path | Purpose |
+| --- | --- |
+| `app/` | Chinese Web UI, shared styles and local API routes |
+| `src/domain/` | Learning contracts, evidence rules, feedback and structured tasks |
+| `src/server/` | Prompt policy, model API, SQLite persistence and transcription |
+| `src/client/` | Voice lifecycle and recoverable drafts |
+| `tests/` | Domain, persistence, UI, model boundary and voice regressions |
+| `scripts/` | Build checks and explicit manual QA/diagnostics; may consume calls |
+| `docs/` | Product/design/engineering/testing/maintenance and task history |
+| `artifacts/` | Original editable product design document (historical proposal) |
+| `AGENTS.md` | Human/AI responsibilities and required execution records |
+
+See [current development status](docs/project-status.md) and [repository/data boundaries](docs/repository.md). Git synchronizes source and reviewed records; local keys, learning history, audio, account observations and raw historical state captures are excluded. Some historical task links refer to local-only evidence and are intentionally unavailable in a fresh clone.

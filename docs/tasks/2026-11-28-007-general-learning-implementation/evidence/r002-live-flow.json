@@ -1,0 +1,24 @@
+{
+  "syntheticQa": true,
+  "configuredModel": "gpt-6.2-sol",
+  "effort": "medium",
+  "dailyLimit": 500,
+  "mainUsageAtHandoff": 65,
+  "utcUsageDay": "2026-11-28",
+  "finalStage": "complete",
+  "finalVerdict": "pass",
+  "eligible": true,
+  "criterionStatuses": [
+    "met",
+    "met",
+    "met"
+  ],
+  "evidenceCount": 1,
+  "nextDayRecallCount": 1,
+  "transcription": {
+    "synthetic": true,
+    "status": 200,
+    "text": "我先算总收入，再减去总支出，卖出收到960元，分红60元，总支出是1010元，所以净赚10元。"
+  },
+  "humanMicrophoneCaptured": false
+}

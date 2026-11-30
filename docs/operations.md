@@ -1,0 +1,27 @@
+# Maintenance and Operations
+
+Use npm ci, npm run dev, or npm run build followed by npm start. Scripts bind127.0.0.1:3000. One process and persistent writable local disk are required. No public hosting, automation or publication is configured. Private source versioning is documented in [repository boundaries](repository.md).
+
+## Configuration
+
+The server-only ignored .env.local stores the saved key and model/effort. Settings lists account-available IDs or accepts a manual ID, validates strict Responses support with the proposed effort, then saves atomically0600. Blank key preserves existing key. Failed validation preserves old settings. Auto omits the optional reasoning field. Higher reasoning settings may time out; there is no silent fallback. All stages use the configuration captured for that operation.
+
+Current ceiling:500 model calls per UTC day,8192 output tokens including reasoning,120s per-call timeout,0 auto retries. These are local technical limits, not account monetary guarantees. Transfer uses generation plus separate audit, so a usual one-practice session requires6 calls. Count all failed/compatibility calls. API model listing is separate from Responses usage. Do not increase ceilings without a reason within user authorization.
+
+## Recovery and diagnosis
+
+Refresh and resume from Growth. Stop invalidates the active lease, and retry begins a new request without replacing the original. A service failure creates no capability evidence. Provider diagnostics are allowlisted in private provider_failures; raw errors/headers, keys and learner text are excluded. User-facing errors remain concise. Inspect request kind/status/request ID if available; a past generic error does not establish its historical cause.
+
+Restart the server after production builds/server-class changes. Derived .next output may be rebuilt; never delete .data or .env.local as troubleshooting. Generic and legacy tables coexist. Growth deletes only explicitly selected sessions/descendants; usage and credentials remain. No whole-database reset/export control is shipped in this revision. Back up the local SQLite file safely while the app is stopped, including sidecars when relevant.
+
+## Isolated QA
+
+Use BECOME_DB_PATH=.data/qa-general-007/become.sqlite, BECOME_USAGE_DB_PATH=.data/become.sqlite and BECOME_SETTINGS_PATH=.data/qa-general-007/settings.env with port3001. This separates learning/configuration writes and shares the established local usage ledger. Do not print keys or actual learner originals. QA artifacts are not participant learning evidence. A test settings file containing a copied key remains ignored and0600; do not include it in evidence/builds.
+
+Official Zhihu Skill/CLI remain installed. Access Secret auth and live retrieval are pending; do not claim the settings/model work also connected Zhihu. User-assisted login/auth is separate. No automatic publication is authorized.
+
+## R002 resource and voice operation
+
+The owner explicitly raised the daily ceiling to500; this supersedes the earlier200 ceiling. Model6.2-sol/medium and the saved key stay unchanged. Transcription counts against the same ledger, with a separate optional server-only OPENAI_TRANSCRIBE_MODEL (defaultgpt-transcribe). No audio file is written by the endpoint or included in diagnostics. Synthetic QA speech under .data/qa-r002 is explicitly generated test data, not a learner recording.
+
+Recording requires a browser that exposes MediaRecorder/getUserMedia and a secure context (loopback qualifies). The first actual user click prompts microphone permission. Denial/unavailability leaves typing available. Limit/device stop releases capture and waits for Send/Discard; cancellation, leaving the form or switching tasks stops recording and invalidates late transcription. Quota exhaustion returns429 with an explicit limit message. Server upload cap6MB and browser timer90s have different enforcement boundaries.

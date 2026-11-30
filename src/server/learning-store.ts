@@ -1,0 +1,558 @@
+import {
+  validatePresentation,
+  restoreDraft,
+  composeAnswer,
+} from "../domain/task-presentation";
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import { z } from "zod";
+import {
+  preferencesSchema,
+  planSchema,
+  guideSchema,
+  coachingSchema,
+  transferSchema,
+  transferReviewSchema,
+  validateTransfer,
+  assertFreshTask,
+  evaluateEvidence,
+  RUBRIC_VERSION,
+  RECALL_INTERVAL,
+  type Session,
+  type Generation,
+  type ModelStamp,
+} from "../domain/general";
+const uid = () => randomUUID();
+const content = z.string().trim().min(1).max(16000);
+const hash = (v: unknown) =>
+  createHash("sha256").update(JSON.stringify(v)).digest("hex");
+type Result = { id: string; attemptId?: string; turnId?: string };
+export class LearningStore {
+  private db: DatabaseSync;
+  constructor(
+    path: string,
+    private now: () => number = Date.now,
+  ) {
+    if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+    this.db = new DatabaseSync(path);
+    this.db.exec(
+      "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS learning_sessions(id TEXT PRIMARY KEY,owner TEXT NOT NULL,payload TEXT NOT NULL); CREATE TABLE IF NOT EXISTS learning_operations(owner TEXT NOT NULL,id TEXT NOT NULL,hash TEXT NOT NULL,result TEXT NOT NULL,session_id TEXT,PRIMARY KEY(owner,id));",
+    );
+  }
+  close() {
+    this.db.close();
+  }
+  private transaction<T>(fn: () => T): T {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const r = fn();
+      this.db.exec("COMMIT");
+      return r;
+    } catch (e) {
+      this.db.exec("ROLLBACK");
+      throw e;
+    }
+  }
+  get(owner: string, id: string): Session {
+    const row = this.db
+      .prepare("SELECT payload FROM learning_sessions WHERE id=? AND owner=?")
+      .get(id, owner) as { payload: string } | undefined;
+    if (!row) throw Error("这次学习不存在，请返回学习记录。");
+    const s = JSON.parse(row.payload) as Session;
+    s.practiceId ??= s.guide ? "migrated-practice:" + s.id : null;
+    s.practiceHistory ??= [];
+    return s;
+  }
+  list(owner: string): Session[] {
+    return (
+      this.db
+        .prepare(
+          "SELECT payload FROM learning_sessions WHERE owner=? ORDER BY rowid DESC",
+        )
+        .all(owner) as { payload: string }[]
+    ).map((r) => {
+      const s = JSON.parse(r.payload) as Session;
+      s.practiceId ??= s.guide ? "migrated-practice:" + s.id : null;
+      s.practiceHistory ??= [];
+      return s;
+    });
+  }
+  exposures(owner: string) {
+    return this.list(owner)
+      .flatMap((s) => s.exposures)
+      .sort((a, b) => a.model.at - b.model.at)
+      .slice(-30);
+  }
+  transferOrigin(owner: string, s: Session) {
+    if (s.guide) return s.guide.practice;
+    if (s.parentId && s.parentRecallId) {
+      const parent = this.get(owner, s.parentId);
+      const recall = parent.recalls.find((r) => r.id === s.parentRecallId);
+      return parent.attempts.find((a) => a.id === recall?.sourceAttemptId)?.task
+        .data;
+    }
+    return undefined;
+  }
+  private save(owner: string, s: Session) {
+    const old = this.get(owner, s.id);
+    for (const original of old.attempts) {
+      const a = s.attempts.find((a) => a.id === original.id);
+      if (
+        !a ||
+        JSON.stringify([
+          a.text,
+          a.task,
+          a.assisted,
+          a.createdAt,
+          a.rubricVersion,
+        ]) !==
+          JSON.stringify([
+            original.text,
+            original.task,
+            original.assisted,
+            original.createdAt,
+            original.rubricVersion,
+          ])
+      )
+        throw Error("原始作答不能覆盖。");
+    }
+    s.version++;
+    this.db
+      .prepare("UPDATE learning_sessions SET payload=? WHERE id=? AND owner=?")
+      .run(JSON.stringify(s), s.id, owner);
+  }
+  private insert(owner: string, s: Session) {
+    this.db
+      .prepare("INSERT INTO learning_sessions VALUES(?,?,?)")
+      .run(s.id, owner, JSON.stringify(s));
+  }
+  private previous(
+    owner: string,
+    id: string,
+    fingerprint: string,
+  ): Result | undefined {
+    const row = this.db
+      .prepare(
+        "SELECT hash,result FROM learning_operations WHERE owner=? AND id=?",
+      )
+      .get(owner, id) as { hash: string; result: string } | undefined;
+    if (!row) return;
+    if (row.hash !== fingerprint) throw Error("操作标识已使用，请刷新后重试。");
+    return JSON.parse(row.result);
+  }
+  private remember(
+    owner: string,
+    id: string,
+    fingerprint: string,
+    result: Result,
+  ) {
+    this.db
+      .prepare("INSERT INTO learning_operations VALUES(?,?,?,?,?)")
+      .run(owner, id, fingerprint, JSON.stringify(result), result.id);
+  }
+  private fresh(topic: string, preferences: unknown): Session {
+    return {
+      id: uid(),
+      topic: content.max(1000).parse(topic),
+      preferences: preferencesSchema.parse(preferences),
+      createdAt: this.now(),
+      version: 0,
+      stage: "planning",
+      plan: null,
+      diagnosis: "",
+      guide: null,
+      practiceId: null,
+      practiceHistory: [],
+      turns: [],
+      task: null,
+      attempts: [],
+      evidence: [],
+      recalls: [],
+      draft: "",
+      draftState: null,
+      revisionDrafts: {},
+      exposures: [],
+      pending: null,
+      error: null,
+      mode: "practice",
+      parentId: null,
+      parentRecallId: null,
+      recallAssisted: false,
+      needsConsolidation: false,
+      runs: [],
+    };
+  }
+  command(
+    owner: string,
+    op: string,
+    action: string,
+    id: string | null,
+    input: Record<string, unknown>,
+  ): Result {
+    return this.transaction(() => {
+      const fingerprint = hash({ action, id, input }),
+        previous = this.previous(owner, op, fingerprint);
+      if (previous) return previous;
+      if (action === "create") {
+        const s = this.fresh(
+          String(input.topic || ""),
+          input.preferences || {},
+        );
+        this.insert(owner, s);
+        const result = { id: s.id };
+        this.remember(owner, op, fingerprint, result);
+        return result;
+      }
+      const s = this.get(owner, id!);
+      let result: Result = { id: s.id };
+      if (action === "cancel") {
+        if (s.pending?.requestId === input.requestId) {
+          s.pending = null;
+          s.error = "已停止，进度已保留。";
+        }
+      } else if (action === "draft") {
+        if (
+          input.stage !== s.stage ||
+          input.taskId !== s.task?.id ||
+          (s.stage === "practice" && input.practiceId !== s.practiceId)
+        )
+          throw Error("学习步骤已变化，草稿未覆盖。");
+        if (input.afterTurnId !== (s.turns.at(-1)?.id ?? null))
+          throw Error("作答轮次已变化，旧草稿未覆盖。");
+        const fields =
+          s.stage === "practice"
+            ? s.guide?.practice.answerFields || []
+            : s.task?.data.answerFields || [];
+        s.draftState = input.draftState
+          ? restoreDraft(fields, input.draftState, "")
+          : null;
+        s.draft = s.draftState
+          ? composeAnswer(fields, s.draftState.values, s.draftState.reasoning)
+          : z.string().max(16000).parse(input.text);
+      } else {
+        if (s.pending && s.pending.until > this.now())
+          throw Error("请等待当前操作完成，或先停止。");
+        s.pending = null;
+        s.error = null;
+        if (action === "diagnose") {
+          if (s.stage !== "diagnostic") throw Error("学习步骤已变化，请刷新。");
+          s.diagnosis = content.parse(input.text);
+          s.draft = "";
+          s.draftState = null;
+          s.stage = "preparing";
+        } else if (action === "practice") {
+          if (
+            s.stage !== "practice" ||
+            s.turns.length >= 8 ||
+            input.practiceId !== s.practiceId
+          )
+            throw Error("请进入独立应用，或重新开始一次学习。");
+          const turnId = uid();
+          s.turns.push({
+            id: turnId,
+            text: content.parse(input.text),
+            response: null,
+            at: this.now(),
+          });
+          s.draft = "";
+          s.draftState = null;
+          result.turnId = turnId;
+        } else if (action === "help") {
+          if (s.stage !== "independent" || s.task?.id !== input.taskId)
+            throw Error("任务已变化，请刷新。");
+          s.stage = "preparing";
+          s.recallAssisted = true;
+          s.diagnosis += "\n需要更多帮助。待解释任务：" + s.task!.data.question;
+          s.task = null;
+          s.draft = "";
+          s.draftState = null;
+        } else if (action === "submit") {
+          if (s.stage !== "independent" || s.task?.id !== input.taskId)
+            throw Error("任务已变化，请刷新后提交。");
+          const origin = this.transferOrigin(owner, s);
+          if (!origin || !s.task?.review)
+            throw Error("这道任务需要重新生成，请换一道任务。");
+          validateTransfer(
+            origin,
+            {
+              task: s.task.data,
+              changes: s.task.review.dimensions,
+              rationale: s.task.review.reason,
+            },
+            s.task.review,
+          );
+          assertFreshTask(
+            s.task.data,
+            this.exposures(owner).filter((t) => t.id !== s.task!.id),
+          );
+          const attempt = {
+            id: uid(),
+            text: content.parse(input.text),
+            task: structuredClone(s.task!),
+            assisted: s.mode === "recall" && s.recallAssisted,
+            createdAt: this.now(),
+            rubricVersion: RUBRIC_VERSION,
+            assessment: null,
+            evaluatedBy: null,
+            revision: "",
+            contribution: { text: "", copiedAt: null },
+            error: null,
+          };
+          s.attempts.push(attempt);
+          s.stage = "submitted";
+          s.draft = "";
+          s.draftState = null;
+          result.attemptId = attempt.id;
+        } else if (
+          action === "revision" ||
+          action === "contribution" ||
+          action === "copied"
+        ) {
+          const a = s.attempts.find((a) => a.id === input.attemptId);
+          if (!a?.assessment) throw Error("请先完成评估。");
+          if (action === "revision")
+            a.revision = z.string().max(16000).parse(input.text);
+          if (action === "contribution")
+            a.contribution = {
+              text: z.string().max(16000).parse(input.text),
+              copiedAt: null,
+            };
+          if (action === "copied") {
+            if (!a.contribution.text) throw Error("请先保存分享草稿。");
+            a.contribution.copiedAt = this.now();
+          }
+        } else if (action === "retry") {
+          if (s.stage !== "complete") throw Error("请先完成当前任务。");
+          s.stage = "preparing";
+          s.task = null;
+          s.turns = [];
+          s.recallAssisted = true;
+          s.needsConsolidation = false;
+        } else if (action === "recall") {
+          const r = s.recalls.find((r) => r.id === input.recallId);
+          if (!r || r.completedAt || r.dueAt > this.now())
+            throw Error("还没到回访时间。");
+          if (r.activeSessionId) {
+            result.id = r.activeSessionId;
+          } else {
+            const child = this.fresh(s.topic, s.preferences);
+            Object.assign(child, {
+              stage: "preparing",
+              plan: s.plan,
+              mode: "recall",
+              parentId: s.id,
+              parentRecallId: r.id,
+              diagnosis: "延迟回访：不提供讲解，直接检验迁移。",
+            });
+            this.insert(owner, child);
+            r.activeSessionId = child.id;
+            result.id = child.id;
+          }
+        } else if (action === "delete") {
+          const ids = new Set([s.id]);
+          let changed = true;
+          while (changed) {
+            changed = false;
+            for (const child of this.list(owner)) {
+              if (
+                child.parentId &&
+                ids.has(child.parentId) &&
+                !ids.has(child.id)
+              ) {
+                ids.add(child.id);
+                changed = true;
+              }
+            }
+          }
+          for (const session of this.list(owner)) {
+            for (const r of session.recalls) {
+              if (r.activeSessionId && ids.has(r.activeSessionId))
+                r.activeSessionId = null;
+            }
+            if (!ids.has(session.id)) this.save(owner, session);
+          }
+          for (const target of ids) {
+            this.db
+              .prepare(
+                "DELETE FROM learning_operations WHERE owner=? AND session_id=?",
+              )
+              .run(owner, target);
+            this.db
+              .prepare("DELETE FROM learning_sessions WHERE owner=? AND id=?")
+              .run(owner, target);
+          }
+          return result;
+        } else throw Error("未知操作。");
+      }
+      this.save(owner, s);
+      this.remember(owner, op, fingerprint, result);
+      return result;
+    });
+  }
+  begin(
+    owner: string,
+    id: string,
+    operation: Generation,
+    requestId: string,
+    input: Record<string, unknown>,
+  ): { token?: string; done?: boolean } {
+    return this.transaction(() => {
+      const fingerprint = hash({ action: operation, id, input });
+      if (this.previous(owner, requestId, fingerprint)) return { done: true };
+      const s = this.get(owner, id);
+      if (s.pending && s.pending.until > this.now())
+        throw Error("正在处理，请稍候。");
+      const allowed =
+        operation === "plan"
+          ? s.stage === "planning"
+          : operation === "guide"
+            ? s.stage === "preparing" &&
+              (s.mode !== "recall" || s.recallAssisted)
+            : operation === "coach"
+              ? s.stage === "practice" &&
+                input.practiceId === s.practiceId &&
+                s.turns.at(-1)?.id === input.turnId &&
+                s.turns.at(-1)?.response === null
+              : operation === "transfer"
+                ? (s.stage === "practice" && s.turns.length > 0) ||
+                  s.stage === "independent" ||
+                  (s.stage === "preparing" &&
+                    s.mode === "recall" &&
+                    !s.recallAssisted)
+                : operation === "evaluate"
+                  ? s.stage === "submitted" &&
+                    s.attempts.at(-1)?.id === input.attemptId
+                  : false;
+      if (!allowed) throw Error("学习步骤已变化，请刷新。");
+      const token = uid();
+      s.pending = {
+        token,
+        requestId,
+        input,
+        operation,
+        until: this.now() + (operation === "transfer" ? 270000 : 150000),
+      };
+      s.error = null;
+      this.save(owner, s);
+      return { token };
+    });
+  }
+  commit(
+    owner: string,
+    id: string,
+    token: string,
+    payload: Record<string, unknown>,
+    stamp: ModelStamp,
+  ) {
+    return this.transaction(() => {
+      const s = this.get(owner, id),
+        pending = s.pending;
+      if (!pending || pending.token !== token || pending.until < this.now())
+        throw Error("操作已停止或过期，迟到的结果未保存。");
+      const op = pending.operation;
+      if (op === "plan") {
+        s.plan = planSchema.parse(payload.plan);
+        s.stage = "diagnostic";
+      }
+      if (op === "guide") {
+        if (s.guide) s.practiceHistory.push({ guide: s.guide, turns: s.turns });
+        s.guide = guideSchema.parse(payload.guide);
+        validatePresentation(s.guide.practice);
+        s.practiceId = uid();
+        s.turns = [];
+        s.draft = "";
+        s.draftState = null;
+        s.stage = "practice";
+      }
+      if (op === "coach") {
+        const t = s.turns.find(
+          (t) => t.id === pending.input.turnId && !t.response,
+        );
+        if (!t) throw Error("练习已变化。");
+        t.response = coachingSchema.parse(payload.coaching);
+      }
+      if (op === "transfer") {
+        const candidate = transferSchema.parse(payload.transfer),
+          review = transferReviewSchema.parse(payload.review);
+        const prior = this.transferOrigin(owner, s);
+        if (!prior) throw Error("缺少迁移起点。");
+        const task = validateTransfer(prior, candidate, review);
+        assertFreshTask(task, this.exposures(owner));
+        s.task = { id: uid(), data: task, model: stamp, review };
+        s.exposures.push(s.task);
+        s.stage = "independent";
+        s.draft = "";
+        s.draftState = null;
+      }
+      if (op === "evaluate") {
+        const a = s.attempts.find((a) => a.id === pending.input.attemptId);
+        if (!a || a.assessment) throw Error("原始答案已评估或不存在。");
+        a.assessment = evaluateEvidence(
+          a.task.data,
+          a.text,
+          payload.judgment,
+          a.assisted,
+        );
+        a.evaluatedBy = stamp;
+        a.error = null;
+        s.stage = "complete";
+        if (a.assessment.eligible) {
+          s.evidence.push({
+            id: uid(),
+            attemptId: a.id,
+            kind: "Independent",
+            at: this.now(),
+            goal: s.plan!.goal,
+          });
+          s.recalls.push({
+            id: uid(),
+            sourceAttemptId: a.id,
+            dueAt: this.now() + RECALL_INTERVAL,
+            completedAt: null,
+            activeSessionId: null,
+          });
+        }
+        if (s.mode === "recall" && s.parentId) {
+          const parent = this.get(owner, s.parentId),
+            r = parent.recalls.find((r) => r.id === s.parentRecallId);
+          if (r && !r.completedAt) {
+            if (r.dueAt > this.now()) throw Error("还没到回访时间。");
+            r.completedAt = this.now();
+            if (a.assessment.eligible && !s.recallAssisted) {
+              s.evidence.push({
+                id: uid(),
+                attemptId: a.id,
+                kind: "Retained",
+                at: this.now(),
+                goal: s.plan!.goal,
+              });
+            } else parent.needsConsolidation = true;
+            this.save(owner, parent);
+          }
+        }
+      }
+      s.pending = null;
+      s.error = null;
+      s.runs.push(stamp);
+      this.save(owner, s);
+      this.remember(
+        owner,
+        pending.requestId,
+        hash({ action: op, id, input: pending.input }),
+        { id },
+      );
+    });
+  }
+  fail(owner: string, id: string, token: string, error: string) {
+    return this.transaction(() => {
+      const s = this.get(owner, id);
+      if (s.pending?.token !== token) return;
+      s.pending = null;
+      s.error = error;
+      if (s.stage === "submitted") s.attempts.at(-1)!.error = error;
+      this.save(owner, s);
+    });
+  }
+}

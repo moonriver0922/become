@@ -1,0 +1,88 @@
+
+> become@0.1.0 test
+> node --import tsx --test tests/*.test.ts
+
+TAP version 13
+# Subtest: numeric contradictions block evidence despite a positive model judgment
+ok 1 - numeric contradictions block evidence despite a positive model judgment
+  ---
+  duration_ms: 0.518708
+  type: 'test'
+  ...
+# Subtest: a supported original response can pass; assistance cannot grant independent evidence
+ok 2 - a supported original response can pass; assistance cannot grant independent evidence
+  ---
+  duration_ms: 0.089417
+  type: 'test'
+  ...
+# Subtest: fabricated quotations and undetermined criteria fail closed
+ok 3 - fabricated quotations and undetermined criteria fail closed
+  ---
+  duration_ms: 0.181584
+  type: 'test'
+  ...
+# Subtest: missing share count must remain unknown and expression alone cannot fail a correct answer
+ok 4 - missing share count must remain unknown and expression alone cannot fail a correct answer
+  ---
+  duration_ms: 0.060083
+  type: 'test'
+  ...
+# Subtest: public independent tasks omit solutions and fresh contexts never recycle
+ok 5 - public independent tasks omit solutions and fresh contexts never recycle
+  ---
+  duration_ms: 0.188625
+  type: 'test'
+  ...
+# Subtest: unsupported interests have an explicit boundary; broad economics gets one offered goal
+ok 6 - unsupported interests have an explicit boundary; broad economics gets one offered goal
+  ---
+  duration_ms: 0.165917
+  type: 'test'
+  ...
+# Subtest: invalid sources and prerequisite gaps are never presented as ready matches
+ok 7 - invalid sources and prerequisite gaps are never presented as ready matches
+  ---
+  duration_ms: 0.145959
+  type: 'test'
+  ...
+# (node:98207) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: duplicate commands have one immutable original, conflicting retry is rejected
+ok 8 - duplicate commands have one immutable original, conflicting retry is rejected
+  ---
+  duration_ms: 20.653125
+  type: 'test'
+  ...
+# Subtest: help changes eligibility server-side and the next check uses an unseen context
+ok 9 - help changes eligibility server-side and the next check uses an unseen context
+  ---
+  duration_ms: 2.382083
+  type: 'test'
+  ...
+# Subtest: evaluation commits once with evidence and real due time; early recall is refused
+ok 10 - evaluation commits once with evidence and real due time; early recall is refused
+  ---
+  duration_ms: 2.300167
+  type: 'test'
+  ...
+# Subtest: cancelled or malformed evaluation cannot grant evidence and can be retried
+ok 11 - cancelled or malformed evaluation cannot grant evidence and can be retried
+  ---
+  duration_ms: 1.603792
+  type: 'test'
+  ...
+# Subtest: owner scope blocks cross-owner mutations and reset cascades without clearing usage
+ok 12 - owner scope blocks cross-owner mutations and reset cascades without clearing usage
+  ---
+  duration_ms: 1.186875
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 830.795208

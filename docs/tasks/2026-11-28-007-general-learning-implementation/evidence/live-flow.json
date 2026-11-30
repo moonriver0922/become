@@ -1,0 +1,70 @@
+{
+  "qa": true,
+  "topic": "为什么降息不一定会让股市上涨",
+  "goal": "用10分钟练习判断一条“降息利好股市”的说法：结合降息原因、市场预期和企业盈利，给出简短判断，并指出一条还需核实的信息。",
+  "practice": {
+    "form": "decide",
+    "question": "结合降息原因、市场预期和企业盈利，简要判断‘降息利好股市’说法是否合理，并指出至少一条需核实的信息。"
+  },
+  "independent": {
+    "form": "critique",
+    "title": "审一条快讯：股市收涨，能归功于降息吗？",
+    "context": "你在转发一条财经快讯前做一次审稿。目标是区分已经发生的市场变化和快讯对变化原因的推断。以下均为假设材料。",
+    "question": "写一段4—6句的审稿意见。圈出草稿中至少两处需要改动的说法，引用记录说明为什么，以及原文会让读者误以为什么。最后，针对涨幅归因提出一项尚未做的核查，并说明哪种结果会改变你对原文归因的判断。"
+  },
+  "audit": {
+    "selfContained": true,
+    "criteriaAligned": true,
+    "operationMatchesForm": true,
+    "freshContext": true,
+    "isNewApplication": true,
+    "sameSolutionPattern": false,
+    "dimensions": [
+      "operation",
+      "representation",
+      "constraints",
+      "context",
+      "purpose",
+      "uncertainty"
+    ],
+    "reason": "正式练习要求解释降息当日股市未涨是否合理，结合降息原因、市场预期和企业盈利作简短判断，再列一条待核实信息；历史中的降息题虽标为评析，实际也要求判断同一笼统说法并指出待核实信息。本题不是把未涨换成上涨：学习者须对照快讯草稿与核对记录，指出具体措辞为何超出证据、会怎样误导读者，并提出能区分降息与同分钟减税两种解释的核查，说明什么结果会改变判断。材料足以完成审稿；缺少的细粒度信息正是待设计的核查对象，无需实际查询。评分针对学习者的审稿意见和核查方案，而非草稿本身。此前的邮件评析虽也使用评析形式，但不涉及用市场证据判断政策归因。"
+  },
+  "model": {
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "general-learning-policy-v1/stages-v4",
+    "at": 1795876602480
+  },
+  "evaluatedBy": {
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "general-learning-policy-v1/stages-v4",
+    "at": 1795876667547
+  },
+  "criterionStatuses": [
+    {
+      "id": "claim_evidence",
+      "status": "met",
+      "quoteMatchesOriginal": true
+    },
+    {
+      "id": "reader_consequence",
+      "status": "met",
+      "quoteMatchesOriginal": true
+    },
+    {
+      "id": "discriminating_check",
+      "status": "met",
+      "quoteMatchesOriginal": true
+    }
+  ],
+  "verdict": "pass",
+  "evidence": 1,
+  "recall": [
+    {
+      "dueAt": 1795963067549,
+      "completedAt": null
+    }
+  ],
+  "createdEvidenceIsNotHumanLearningEvidence": true
+}

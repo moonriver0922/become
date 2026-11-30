@@ -1,0 +1,34 @@
+{
+  "checked_at": "2026-11-28 21:02 UTC+8",
+  "provider": "OpenAI official API",
+  "model": "gpt-6.1-sol",
+  "reasoning_effort": "high",
+  "ai_issued_provider_attempts_this_run": 9,
+  "cancelled_attempts": 1,
+  "successful_completed_ai_requests": 8,
+  "calibration_negative_cases_passed": 3,
+  "qa_browser_port": 3001,
+  "pilot_port": 3000,
+  "qa_database": ".data/qa-browser-r002/become.sqlite",
+  "qa_attempt_verdicts": [
+    "pass",
+    "needs_work",
+    "needs_work"
+  ],
+  "qa_evidence": [
+    "Guided",
+    "Independent"
+  ],
+  "qa_retained_evidence": 0,
+  "pilot_learning_sessions": 0,
+  "tests_passed": 36,
+  "typecheck": "passed",
+  "production_build": "passed with documented node:sqlite experimental warning",
+  "private_artifact_check": "passed",
+  "env_file_mode": "0o600",
+  "human_retention_outcome": "not measured; actual elapsed time required",
+  "publication": "none",
+  "user_acceptance": "pending",
+  "qa_service": "stopped after evidence collection",
+  "pilot_service": "retained on loopback 3000"
+}

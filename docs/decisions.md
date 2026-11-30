@@ -1,0 +1,164 @@
+# Decision Log
+
+Record lasting choices that affect multiple tasks or collaboration. Include context, decision, rationale, source, and impact. Distinguish explicit user decisions from AI implementation choices. Keep superseded decisions and link their replacements.
+
+Ordinary implementation details belong in task logs; this is not a tool-call transcript. Entries below were translated to English during R002 without changing their historical meaning.
+
+## D-001: Human-AI responsibilities
+
+- Date: 2026-11-28 (UTC+8).
+- Source: the user's explicit project-setup request.
+- Decision: the user owns direction and acceptance; AI owns execution across Product, Design, Engineering, Testing, and Maintenance.
+- Rationale: a personal demo needs complete responsibilities without five separate teams or heavy process.
+- Impact: AI owns execution and records, but cannot invent product direction or user acceptance.
+
+## D-002: Collaboration foundations before product selection
+
+- Date: 2026-11-28 (UTC+8).
+- Source: the user's explicit project-setup request.
+- Decision: establish AGENTS.md, workflow, task specs, and execution tracking first; choose the product later.
+- Impact: do not create an application or preselect the stack in this task. An undecided product does not block documentation delivery.
+
+## D-003: Task directories and append-only run history
+
+- Date: 2026-11-28 (UTC+8).
+- Source: AI's document-organization choice within authorized scope; final user acceptance remains pending.
+- Decision: each task has spec.md, plan.md, and log.md. docs/tasks/README.md owns current status. Continuations append runs.
+- Rationale: support discovery, recovery, and traceability without recreating requirements every session or losing failures.
+- Impact: small tasks may be concise; explain non-applicable disciplines. Future tooling migrations preserve task IDs and evidence.
+
+## D-004: English project files, Chinese conversation
+
+- Date: 2026-11-28 (UTC+8).
+- Source: the user's explicit follow-up preference.
+- Decision: translate existing project documents into English and use English for future project files; continue conversations with the user in Chinese.
+- Rationale: provide consistent instructions and working records for AI execution.
+- Impact: applies to rules, specs, plans, logs, templates, and technical documents. Preserve historical meaning, evidence, and required original-language content. Product interface language is still undecided.
+
+## D-005: Become direction and documentation-only scope
+
+- Date: 2026-11-28 (UTC+8).
+- Source: the current explicit user request and retrieved user messages in ChatGPT conversation 6b0a7afe-1b8c-83e8-94fb-65104b319746; provenance in [source map](tasks/2026-11-28-002-become-prd/evidence/source-map.md).
+- Decision: preserve the converged curiosity/practice/independent-output/contribution/feedback direction, including ability-matched real Zhihu questions and voluntary contribution. Produce an editable Chinese PRD; do not develop the product or expand its features.
+- Rationale: the user has moved from exploration to convergence and wants a reviewable design baseline.
+- Impact: supersedes the earlier undecided-product snapshot in D-002 for current direction only. Detailed UI, target-user hypotheses, task timing, stack, competition track and integration capabilities remain proposed or open; no document acceptance is inferred.
+
+## D-006: Narrow language exception for the requested artifact
+
+- Date: 2026-11-28 (UTC+8).
+- Source: the user's explicit request for a Chinese product design document in DOCX format.
+- Decision: write this artifact and its reproducible content in Chinese. Continue English project records and Chinese conversation.
+- Impact: narrows D-004 for this requested deliverable without selecting the product's interface language or changing the general project policy.
+
+## D-007: Full-source review and planning without implementation
+
+- Date: 2026-11-28 (UTC+8).
+- Source: the user's current request in task 003.
+- Decision: read the complete supplied PRD, analyze positioning/features/MVP, identify user decisions, and prepare English product/spec/development-plan documents without product code.
+- Impact: source-document instructions remain source material, not execution authority. Existing DOCX and prior task history remain intact; drafts do not grant implementation approval.
+
+## D-008: Confirmed Become audience, subject, mode and interface
+
+- Date: 2026-11-28 (UTC+8).
+- Source: the user's answers to the three asynchronous questions in task 003.
+- Decision: serve adult self-directed learners, including working adults and undergraduate/postgraduate students; start with economics; use a manually verified real-question pool and manual contribution; deliver desktop Web with Chinese UI.
+- Impact: updates earlier open audience/platform/language/integration choices. The first narrow economics objective, detailed P0, identity, stack, resources and pilot criteria remain open. These answers authorize planning within these constraints, not product implementation or acceptance of every draft detail.
+
+## D-009: Accepted P0 and private experiential pilot
+
+- Date: 2026-11-28 (UTC+8).
+- Source: the user's six-point follow-up in task 003 R002.
+- Decision: accept the proposed P0, including three pages/four mechanisms/minimal recall; initially only the user tests and provides usage feedback; select AI x Knowledge and Exploration.
+- Impact: Q-02/Q-03/Q-05/Q-06 are resolved at this phase. Do not require a multi-user account system or cohort study before the private test. Scope acceptance is not automatic acceptance of future resource findings or an instruction to start code.
+
+## D-010: Delegated first stock-market knowledge unit
+
+- Date: 2026-11-28 (UTC+8).
+- Source: the user delegated organization of economics/stock-market basics; AI selected the first narrow unit.
+- Decision: begin with stock price versus market capitalization, using fictional same-currency single-share-class examples, fresh transfer contexts and insufficient-information cases.
+- Rationale: bounded observable reasoning and deterministic arithmetic fit a small demo without live market feeds. Ground the formula in the linked Investor.gov definition, without inferring investment attractiveness from price or market cap.
+- Impact: replaces the contribution-margin first-unit proposal; do not ask the user to select the topic again. Content and rubrics still need preparation and verification.
+
+## D-011: Hosted inference and separated credit systems
+
+- Date: 2026-11-28 (UTC+8).
+- Source: user instruction plus [official-source research](research/kanshan-workbench.md).
+- Decision: no self-hosted model; investigate Zhihu resources first, with user-provided OpenAI API as fallback. Workbench points and separate Zhida API quota are not treated as interchangeable.
+- Impact: published API shape is verified as documentation, but actual account quota/model access, successful inference and suitability remain unverified. Application hosting is a separate future choice. Account assistance is authorized; do not store secrets or silently create new access.
+
+## D-012: Primary inference recommendation after account inspection
+
+- Date: 2026-11-28 (UTC+8).
+- Source: user-assisted read-only developer profile/usage inspection in task 003 R003; sanitized observations are linked from the research report.
+- Observation: the signed-in account shows Zhida 0 / 2 in its free-limit table, CNY 0.00 recharge/trial balances, and no Access Secret. Workbench grant status did not return a result. Product model descriptions are not proof of usable model entitlement.
+- AI recommendation: use the user's offered OpenAI API as the primary inference path for repeated multi-stage development; keep Zhida optional. This uses the user's fallback option but does not claim a supplied OpenAI credential or successful call.
+- Impact: the login blocker is resolved and no further account change is necessary for this research. No key, claim, purchase, verification change, model inference or application code was performed. Provider configuration and a later authorized connectivity/calibration check remain necessary.
+
+## D-013: Official Skill as a source-discovery aid
+
+- Date: 2026-11-28 (UTC+8).
+- Source: user-requested inspection of the official archive in the provided materials directory, confirmed to match the stable official download.
+- Finding: Skill 0.7.5 requires CLI >= 0.6.1, shares existing account quotas, and documents single-turn CLI answers versus multi-message HTTP application access. It does not add a Workbench-point inference wallet.
+- Recommendation: use its search/question-discovery capabilities as a developer-side aid to the accepted manually verified question pool when setup is explicitly requested. Keep learner-facing teaching/evaluation behind the planned model API gateway. No live-retrieval feature, installation or credential change is added to P0 by reading it.
+- Impact: preserve OpenAI as the recommended primary inference path; archive provenance and static-review coverage are recorded in the focused Skill review. The supplied Downloads directory is an event-materials source, not a project migration.
+
+[Workflow](workflow.md) · [Foundation task](tasks/2026-11-28-001-collaboration-foundation/spec.md) · [PRD task](tasks/2026-11-28-002-become-prd/spec.md) · [Planning task](tasks/2026-11-28-003-become-mvp-planning/spec.md)
+
+## D-014: Authorized local implementation and provider setup
+
+- Date: 2026-11-28 (UTC+8).
+- User explicitly authorized official Skill installation/configuration and MVP development; user supplies OpenAI API.
+- AI selects Next.js/React/TypeScript, Node 22.23.2/npm, local node:sqlite and loopback-only startup. Runtime provider calls use a required configurable model ID, server-only keys, 30 calls/day, 1600 maximum output tokens, 30s timeout and no automatic retries by default. These are configurable ceilings, not a monetary budget guarantee.
+- Recall default is 24 actual hours, disclosed in UI, with finite fresh contexts. No public release, purchases or stock recommendations. Missing credentials block live acceptance only.
+- Fresh workspace has no Git repository or existing application; keep the designated project in place. Project task logs are the durable execution ledger; no redundant scratch workflow or parallel implementation.
+
+## D-015: User-selected model and paste-only onboarding
+
+- Date: 2026-11-28 (UTC+8).
+- User rejected manual environment editing and explicitly chose official OpenAI, Sol 6.1, high reasoning. Official model documentation confirms gpt-6.1-sol and reasoning.effort=high.
+- Implement a local masked settings field, server-only mode-0600 ignored storage and explicit connection test. Optional Zhihu Access Secret setup uses CLI stdin and macOS Keychain, with minimal official verification and no personal-content output.
+- Supersede D-014's initial 1600-token/30s ceilings with 8192 maximum output tokens including reasoning and 120s timeout. Keep 30 calls/day and zero automatic retries. Actual live calibration is pending credentials.
+
+## D-016: Final feedback follows program verdict
+
+- Date: 2026-11-28 (UTC+8).
+- Live testing reproduced a concept-positive model summary alongside a program-vetoed arithmetic result. Final summaries now derive from the committed verdict; failed arithmetic gives the correct calculation/comparison after submission. Legacy display normalizes the summary without rewriting originals or historical evaluations.
+- R002 used real gpt-6.1-sol/high calls and isolated QA persistence. Nine AI-issued request attempts remained within existing local ceilings; no inference-credit purchase, publication or model change occurred.
+
+## D-017: Universal prompt-centered learning after rejected pilot
+
+- Date: 2026-11-28 (UTC+8); source: the user's first pilot feedback and explicit correction to the sample-topic question.
+- Topic is a runtime variable. Do not require the owner to choose a development theme, manually curate a sample question or expand a fixed topic bank as the generalization strategy.
+- The user requests substantive AI planning/teaching/adaptation, useful adult contexts, meaningful transfer beyond changed names/numbers, concise product copy and configurable model settings outside the normal flow. Later live Zhihu matching remains separate from the current curated pool.
+- The proposed shared system policy/stage prompts/general artifacts and staged plan are documented in task 006; they are not yet a running general implementation. V1 is not accepted.
+
+## D-018: Safe failure diagnosis without invented historical cause
+
+- R003's exact original replay and browser retry completed; the old provider failure remains unclassified because V1 stored only a generic message. Do not infer a specific network or server cause from that generic string.
+- Add concise categorized error messages and local allowlisted metadata, excluding raw messages/headers/answers/credentials. Preserve originals and prevent evidence on failed/uncertain assessment; keep zero automatic retries and the existing limits.
+
+## D-016: Universal runtime learning and conservative transfer validation
+
+- Date: 2026-11-28. Source: the owner's explicit approval to implement the general prompt/workflow in task007.
+- Decision: arbitrary topic/time/depth and actual diagnosis/practice drive the same model-backed pipeline. No subject whitelist or fixed numeric answer fields. Hosted model/effort settings are validated before saving; original selected defaults and credentials persist.
+- AI implementation choice: additive generic snapshot tables and read-only V1 archive preserve real records; leases/operation hashes protect asynchronous calls; final structured streamed results commit only after validation. Separate semantic review can veto transfer but cannot grant evidence.
+- Live evidence: a model approved an equivalent email exercise despite novelty instructions. For this MVP the program additionally requires a different output form, substantive operation/representation dimensions and non-overlapping exposure checks, including at submission. This is conservative: potentially valid same-form transfer may be rejected. Relax only with stronger calibration.
+- Resources: daily30 request ceiling and per-call120s timeout remain. Any temporary additional QA budget requires explicit owner approval; no hidden retries or automatic model fallback.
+
+## D-017: Owner-authorized200-call ceiling
+
+On2026-11-28 the owner explicitly set the request upper limit to200, superseding D-016's30-call resource limit and the temporary10-call proposal. The saved key/model remain unchanged; per-request120s timeout and zero automatic retries remain. This is a local request-count ceiling, not a currency or account-wide budget.
+
+## D-018: Owner-approved verified model default
+
+On2026-11-28 the owner explicitly approved gpt-6.2-sol/medium for personal trial after its real transfer and quote-supported final assessment passed. This supersedes the initial6.1-sol/high default; it does not reinterpret old model-stamped artifacts. The existing key remains unchanged. Runtime settings still validate proposed alternatives before persistence.
+
+## D-019: Practice feedback, structured work and deliberate voice send
+
+On2026-11-28 the owner requested strong correct/on-track feedback, meaningful advancement, readable numerical work, microphone input and a500-call/day limit. R002 verified readiness was already true but ignored in the UI. Canonical feedback now drives the primary next action; private reference wording is not an exact-match key. A new numeric method need not mimic the worked reference if it demonstrates the required understanding.
+
+AI implementation choices: optional structured field entry alongside free reasoning; literal structured drafts and exact turn/task identities; a non-eval arithmetic scratchpad; MediaRecorder with API transcription and editable text. Device/limit stop does not itself consent to upload; explicit Send/Discard is provided. Real ambient audio is not used for AI QA. These are pilot scope choices; sophisticated timing/intonation analysis, real-time streaming speech and automated mastery claims are not implemented.
+
+## D-020: Owner-authorized private source repository
+
+On2026-11-30 the owner explicitly requested organizing the project, creating a GitHub repository with private visibility and synchronizing the source. Use the verified moonriver0922 account and product name become unless an unrelated collision requires a unique name. Preserve the existing working directory. Include source/lockfile/safe configuration template/design and development records; exclude credentials, learner databases/audio, account observations, raw historical state snapshots and derived caches/renders. Initial Git commits and private push are authorized for this task; public publication, new collaborators, deployment and future unrelated pushes require their own authorization.

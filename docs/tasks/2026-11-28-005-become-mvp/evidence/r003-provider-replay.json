@@ -1,0 +1,20 @@
+{
+  "checkedAt": "2026-11-28T13:28:17.323Z",
+  "operation": "read-only replay of existing original; no evaluation/evidence commit",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "answerChars": 2,
+  "httpStatus": 200,
+  "requestId": "req_b37887235be7481da66b2b8f455cbf1a",
+  "outcome": "completed",
+  "verdict": "undetermined",
+  "eligible": false,
+  "criterionStatuses": [
+    "met",
+    "met",
+    "undetermined",
+    "undetermined",
+    "undetermined"
+  ],
+  "elapsedMs": 7908
+}

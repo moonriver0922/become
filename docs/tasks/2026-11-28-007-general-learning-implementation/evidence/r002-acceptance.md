@@ -1,0 +1,14 @@
+# R002 acceptance evidence / Spec v3
+
+Verified2026-11-28 23:37 UTC+8. This is technical handoff; owner product acceptance is pending.
+
+| Criterion | Actual evidence | Limits |
+| --- | --- | --- |
+| F-01 feedback/progression | Persisted root cause: ready:true was ignored by the prior UI. Actual equivalent-method coach returned ready and a specific green success signal with primary independent CTA; a wrong-sign answer returned rethink with targeted correction. Actual subsequent transfer/audit/evaluation reached complete with exactly1 Independent evidence/1 next-day recall. | Guided readiness is not Independent evidence. Earlier transfer timeout/generic failures remain failures. |
+| F-02 presentation/drafts | Actual generated guide had2 unit-bearing tables and3 optional fields; browser table and local arithmetic output verified. Structured values/reasoning survived immediate refresh; literal multiline label text stayed in reasoning with numeric field blank. | Controlled80-share practice fixture is explicitly synthetic, not model-generated. Semantic answer leakage cannot be eliminated by exact duplicate checks alone; separate audit also applies. |
+| F-03 voice | Account lists gpt-transcribe; synthetic Chinese speech sent through actual /api/transcribe returned HTTP200 and faithful editable text. Browser voice control enabled; lifecycle, denied/late permission, cancel/dispose, no-auto-upload and size/origin/quota tests passed. | No ambient microphone recorded; hardware permission/device path remains owner first use. Client90s cap and server6MB bound are distinct; server does not assert audio duration. |
+| F-04500/day | Defaults, template and private config500; final main public API and native Settings show65/500 on UTC2026-11-28. Model6.2-sol/medium and existing key preserved; local usage not reset. | Shared local counter, not an account invoice/currency budget. |
+| G-04/G-05 regressions | Final84/84 tests cover immutable originals, evidence transaction, stale identities, draft scope and cancellation. Learning QA writes were isolated under .data/qa-r002; main retains1 legacy session/original and1 generic session. | This run does not claim a new before/after equality proof for earlier hashes whose exact projection was not retained. No participant answers are copied here. |
+| G-08 | r002-unit-tests.txt, r002-typecheck.txt and r002-build.txt; actual model/browser observations above and r002-live-flow.json. | Real provider timeouts remain possible; no automatic retries/fallback. |
+
+The final production app was restarted on127.0.0.1:3000. Native Settings verified500,6.2-sol/medium; Explorer shows voice input and was retained as the deliverable. QA server stopped and QA tab closed; QA artifacts remain preserved. Credentials remain0600. No deployment/publication/Git changes or real learner submissions were performed.

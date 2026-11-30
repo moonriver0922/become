@@ -1,0 +1,23 @@
+{
+  "checkedAt": "2026-11-28 21:38 UTC+8",
+  "historical_failure_cause": "unknown; prior generic message discarded status/code/cause",
+  "read_only_replay": {
+    "httpStatus": 200,
+    "verdict": "undetermined",
+    "eligible": false,
+    "committed": false
+  },
+  "browser_recovery": {
+    "completed": true,
+    "original_preserved": true,
+    "verdict": "undetermined",
+    "independent_evidence_created": false
+  },
+  "new_diagnostics": "classified and allowlisted, private, scoped, no raw inputs/keys/messages/headers",
+  "tests_passed": 40,
+  "typecheck": "passed",
+  "production_build": "passed with documented node:sqlite experimental warning",
+  "private_artifact_check": "passed",
+  "provider_attempts_this_run": 2,
+  "user_acceptance": "V1 rejected; redesign proposed, not implemented"
+}

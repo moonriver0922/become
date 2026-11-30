@@ -1,0 +1,280 @@
+
+> become@0.1.0 test
+> node --import tsx --test tests/*.test.ts
+
+TAP version 13
+# (node:4077) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: application rejects foreign origins before mutations and preserves originals on absent provider config
+ok 1 - application rejects foreign origins before mutations and preserves originals on absent provider config
+  ---
+  duration_ms: 7.702959
+  type: 'test'
+  ...
+# Subtest: numeric contradictions block evidence despite a positive model judgment
+ok 2 - numeric contradictions block evidence despite a positive model judgment
+  ---
+  duration_ms: 1.178209
+  type: 'test'
+  ...
+# Subtest: a supported original response can pass; assistance cannot grant independent evidence
+ok 3 - a supported original response can pass; assistance cannot grant independent evidence
+  ---
+  duration_ms: 0.130625
+  type: 'test'
+  ...
+# Subtest: fabricated quotations and undetermined criteria fail closed
+ok 4 - fabricated quotations and undetermined criteria fail closed
+  ---
+  duration_ms: 0.198041
+  type: 'test'
+  ...
+# Subtest: missing share count must remain unknown and expression alone cannot fail a correct answer
+ok 5 - missing share count must remain unknown and expression alone cannot fail a correct answer
+  ---
+  duration_ms: 0.067833
+  type: 'test'
+  ...
+# Subtest: public independent tasks omit solutions and fresh contexts never recycle
+ok 6 - public independent tasks omit solutions and fresh contexts never recycle
+  ---
+  duration_ms: 0.183792
+  type: 'test'
+  ...
+# Subtest: unsupported interests have an explicit boundary; broad economics gets one offered goal
+ok 7 - unsupported interests have an explicit boundary; broad economics gets one offered goal
+  ---
+  duration_ms: 0.15925
+  type: 'test'
+  ...
+# Subtest: invalid sources and prerequisite gaps are never presented as ready matches
+ok 8 - invalid sources and prerequisite gaps are never presented as ready matches
+  ---
+  duration_ms: 2.600833
+  type: 'test'
+  ...
+# Subtest: independent DTO omits answer-revealing family metadata
+ok 9 - independent DTO omits answer-revealing family metadata
+  ---
+  duration_ms: 0.1215
+  type: 'test'
+  ...
+# Subtest: incomplete or invalidly dated source metadata never becomes a verified recommendation
+ok 10 - incomplete or invalidly dated source metadata never becomes a verified recommendation
+  ---
+  duration_ms: 0.314833
+  type: 'test'
+  ...
+# Subtest: cancellation notice requires a confirmed pending attempt and distinguishes an already committed result
+ok 11 - cancellation notice requires a confirmed pending attempt and distinguishes an already committed result
+  ---
+  duration_ms: 3.151
+  type: 'test'
+  ...
+# Subtest: unconfigured evaluation cannot masquerade as a live result
+ok 12 - unconfigured evaluation cannot masquerade as a live result
+  ---
+  duration_ms: 0.610708
+  type: 'test'
+  ...
+# Subtest: configuration never exposes the key and user selected Sol/high defaults are carried through
+ok 13 - configuration never exposes the key and user selected Sol/high defaults are carried through
+  ---
+  duration_ms: 0.081209
+  type: 'test'
+  ...
+# Subtest: off-origin and nonlocal requests are rejected before private data or secrets are used
+ok 14 - off-origin and nonlocal requests are rejected before private data or secrets are used
+  ---
+  duration_ms: 1.025417
+  type: 'test'
+  ...
+# Subtest: Responses requests use strict schema, store:false, high effort and treat incomplete output as failure
+ok 15 - Responses requests use strict schema, store:false, high effort and treat incomplete output as failure
+  ---
+  duration_ms: 9.320042
+  type: 'test'
+  ...
+# Subtest: same-origin loopback posts remain valid when Next internally normalizes request URL to localhost
+ok 16 - same-origin loopback posts remain valid when Next internally normalizes request URL to localhost
+  ---
+  duration_ms: 0.437208
+  type: 'test'
+  ...
+# Subtest: an inherited model environment variable cannot override the user-selected model while UI claims Sol
+ok 17 - an inherited model environment variable cannot override the user-selected model while UI claims Sol
+  ---
+  duration_ms: 0.092583
+  type: 'test'
+  ...
+# Subtest: model check runs under the configured module format and fails safely before network use without a key
+not ok 18 - model check runs under the configured module format and fails safely before network use without a key
+  ---
+  duration_ms: 148.620167
+  type: 'test'
+  location: '/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/tests/scripts.test.ts:2:958'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /OpenAI key is not configured/. Input:
+    
+    'node:internal/modules/run_main:123\n' +
+      '    triggerUncaughtException(\n' +
+      '    ^\n' +
+      '\n' +
+      'Error: Transform failed with 1 error:\n' +
+      '/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/scripts/check-model.ts:23:17: ERROR: Top-level await is currently not supported with the "cjs" output format\n' +
+      '    at failureErrorWithLog (/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/node_modules/esbuild/lib/main.js:1752:15)\n' +
+      '    at /Users/wangguosheng/Documents/ChatGPT/Zhihuhack/node_modules/esbuild/lib/main.js:1019:50\n' +
+      '    at responseCallbacks.<computed> (/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/node_modules/esbuild/lib/main.js:886:9)\n' +
+      '    at handleIncomingPacket (/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/node_modules/esbuild/lib/main.js:941:12)\n' +
+      '    at Socket.readFromStdout (/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/node_modules/esbuild/lib/main.js:864:7)\n' +
+      '    at Socket.emit (node:events:519:28)\n' +
+      '    at addChunk (node:internal/streams/readable:561:12)\n' +
+      '    at readableAddChunkPushByteMode (node:internal/streams/readable:512:3)\n' +
+      '    at Readable.push (node:internal/streams/readable:392:5)\n' +
+      '    at Pipe.onStreamRead (node:internal/stream_base_commons:189:23) {\n' +
+      "  name: 'TransformError'\n" +
+      '}\n' +
+      '\n' +
+      'Node.js v22.23.2\n'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    node:internal/modules/run_main:123
+        triggerUncaughtException(
+        ^
+    
+    Error: Transform failed with 1 error:
+    /Users/wangguosheng/Documents/ChatGPT/Zhihuhack/scripts/check-model.ts:23:17: ERROR: Top-level await is currently not supported with the "cjs" output format
+        at failureErrorWithLog (/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/node_modules/esbuild/lib/main.js:1752:15)
+        at /Users/wangguosheng/Documents/ChatGPT/Zhihuhack/node_modules/esbuild/lib/main.js:1019:50
+        at responseCallbacks.<computed> (/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/node_modules/esbuild/lib/main.js:886:9)
+        at handleIncomingPacket (/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/node_modules/esbuild/lib/main.js:941:12)
+        at Socket.readFromStdout (/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/node_modules/esbuild/lib/main.js:864:7)
+        at Socket.emit (node:events:519:28)
+        at addChunk (node:internal/streams/readable:561:12)
+        at readableAddChunkPushByteMode (node:internal/streams/readable:512:3)
+        at Readable.push (node:internal/streams/readable:392:5)
+        at Pipe.onStreamRead (node:internal/stream_base_commons:189:23) {
+      name: 'TransformError'
+    }
+    
+    Node.js v22.23.2
+    
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (/Users/wangguosheng/Documents/ChatGPT/Zhihuhack/tests/scripts.test.ts:7:9)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+# Subtest: paste-only setup stores credentials privately, replaces rather than duplicates, and rejects newline injection
+ok 19 - paste-only setup stores credentials privately, replaces rather than duplicates, and rejects newline injection
+  ---
+  duration_ms: 12.079084
+  type: 'test'
+  ...
+# (node:4082) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: duplicate commands have one immutable original, conflicting retry is rejected
+ok 20 - duplicate commands have one immutable original, conflicting retry is rejected
+  ---
+  duration_ms: 7.197166
+  type: 'test'
+  ...
+# Subtest: help changes eligibility server-side and the next check uses an unseen context
+ok 21 - help changes eligibility server-side and the next check uses an unseen context
+  ---
+  duration_ms: 2.306959
+  type: 'test'
+  ...
+# Subtest: evaluation commits once with evidence and real due time; early recall is refused
+ok 22 - evaluation commits once with evidence and real due time; early recall is refused
+  ---
+  duration_ms: 2.427916
+  type: 'test'
+  ...
+# Subtest: cancelled or malformed evaluation cannot grant evidence and can be retried
+ok 23 - cancelled or malformed evaluation cannot grant evidence and can be retried
+  ---
+  duration_ms: 3.256875
+  type: 'test'
+  ...
+# Subtest: owner scope blocks cross-owner mutations and reset cascades without clearing usage
+ok 24 - owner scope blocks cross-owner mutations and reset cascades without clearing usage
+  ---
+  duration_ms: 2.107041
+  type: 'test'
+  ...
+# Subtest: saved diagnostic drafts survive refresh and a completed failed response can return to guidance without overwriting the original
+ok 25 - saved diagnostic drafts survive refresh and a completed failed response can return to guidance without overwriting the original
+  ---
+  duration_ms: 2.200584
+  type: 'test'
+  ...
+# Subtest: a delayed failed recall preserves historical Independent evidence and marks current consolidation need
+ok 26 - a delayed failed recall preserves historical Independent evidence and marks current consolidation need
+  ---
+  duration_ms: 1.728084
+  type: 'test'
+  ...
+# Subtest: evidence and completed state roll back together when persistence fails after model success
+ok 27 - evidence and completed state roll back together when persistence fails after model success
+  ---
+  duration_ms: 1.543125
+  type: 'test'
+  ...
+# Subtest: AI tutor requests are only possible in guidance and assistance history survives a fresh independent context
+ok 28 - AI tutor requests are only possible in guidance and assistance history survives a fresh independent context
+  ---
+  duration_ms: 2.034416
+  type: 'test'
+  ...
+# Subtest: a recall taught again before a fresh answer earns new Independent evidence, never Retained
+ok 29 - a recall taught again before a fresh answer earns new Independent evidence, never Retained
+  ---
+  duration_ms: 2.693917
+  type: 'test'
+  ...
+# Subtest: deleting an originating session cleans dependent recall sessions and evidence references
+ok 30 - deleting an originating session cleans dependent recall sessions and evidence references
+  ---
+  duration_ms: 3.397042
+  type: 'test'
+  ...
+# Subtest: a settled failed recall cannot be reused for Retained after feedback and retry
+ok 31 - a settled failed recall cannot be reused for Retained after feedback and retry
+  ---
+  duration_ms: 2.761291
+  type: 'test'
+  ...
+# Subtest: a stale task request cannot submit, save or request help for a replacement independent context
+ok 32 - a stale task request cannot submit, save or request help for a replacement independent context
+  ---
+  duration_ms: 1.494917
+  type: 'test'
+  ...
+# Subtest: revisions/contributions preserve their original attempt and selected source snapshot
+ok 33 - revisions/contributions preserve their original attempt and selected source snapshot
+  ---
+  duration_ms: 3.228125
+  type: 'test'
+  ...
+# Subtest: late cancellation reports a committed result without removing evidence and missing task identity is refused
+ok 34 - late cancellation reports a committed result without removing evidence and missing task identity is refused
+  ---
+  duration_ms: 1.350417
+  type: 'test'
+  ...
+1..34
+# tests 34
+# suites 0
+# pass 33
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 614.653541

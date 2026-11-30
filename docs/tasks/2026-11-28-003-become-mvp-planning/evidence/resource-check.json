@@ -1,0 +1,40 @@
+{
+  "checked_date": "2026-11-28",
+  "timezone": "Asia/Hong_Kong",
+  "task_spec": "v3",
+  "run": "R002",
+  "scope_accepted": true,
+  "topic_selection": "AI-selected stock price versus market capitalization under user delegation",
+  "private_single_user": true,
+  "track": "AI x Knowledge and Exploration",
+  "hosted_model_api_only": true,
+  "workbench_grant_published_usd_value": 800,
+  "workbench_grant_type": "Workbench points",
+  "workbench_external_inference_contract": "not found in inspected official material; private capabilities not ruled out",
+  "zhida_api_contract_documented": true,
+  "zhida_inference_url": "https://developer.zhihu.com/v1/chat/completions",
+  "zhida_quota_url": "https://developer.zhihu.com/api/v1/quota?APIIDs=zhida_openai",
+  "actual_personal_balance": null,
+  "actual_allowed_models": null,
+  "credential_created": false,
+  "credits_claimed": false,
+  "inference_calls_made": 0,
+  "product_code_created": false,
+  "account_login_needed": true,
+  "sources": [
+    "https://kstation-token.event.zhihu.com/",
+    "https://pcnsiq9mmnww.feishu.cn/wiki/KLxLwLugqiSqWIk0ekjcDMQhn0c",
+    "https://rcnmkynuc7as.feishu.cn/wiki/WrJswoU8EiFbkzkzSuWcl9iDnom",
+    "https://www.zhihu.com/parker/campaign/2078900697026905490?zh_hide_nav_bar=true",
+    "https://developer.zhihu.com/docs?key=zhida",
+    "https://developer.zhihu.com/docs?key=quota",
+    "https://www.investor.gov/introduction-investing/investing-basics/glossary/market-capitalization"
+  ],
+  "document_verification": {
+    "valid_local_links": 138,
+    "english_files_checked": 16,
+    "acceptance_items_mapped": 12,
+    "source_unchanged": true,
+    "status": "blocked awaiting user-assisted account sign-in"
+  }
+}

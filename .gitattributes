@@ -1,0 +1,3 @@
+# Preserve historical command output; whitespace in evidence is not source formatting.
+docs/tasks/**/evidence/*.txt -whitespace
+*.docx binary

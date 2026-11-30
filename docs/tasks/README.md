@@ -1,0 +1,41 @@
+# Task Index
+
+This file is the sole authority for current task status. Task logs preserve history; historical status snapshots must not override this index.
+
+## Current focus
+
+- The first real user pilot rejected V1's fixed topic, shallow numerical reskins, low AI involvement and dense technical UI. V1 is not accepted despite prior fixture/flow checks.
+- Current product direction: general system-prompt/workflow with runtime topics; no owner-supplied sample theme required. Task006 is approved; task007 has wired the universal policy/workflow, model settings and concise UI. The corrected full live economics flow, cross-topic planning, recovery/configuration checks and final84-test/type/build checks passed. Updated app is ready for owner experience acceptance.
+- R003 recovered the user's saved evaluation, added safe classified provider diagnostics, and passed 40 tests/typecheck/build. The historical interruption's exact cause is unknown because V1 discarded provider metadata. A recovered uncertain answer is not Independent evidence.
+- Skill/CLI installed; Access Secret/authentication and live Zhihu product retrieval remain pending. The V1 curated links remain archived; the new flow does not claim live question retrieval. Main model defaults/credentials remain preserved.
+
+## Tasks
+
+| ID | Records | Status | Execution owner | Next step |
+| --- | --- | --- | --- | --- |
+| 2026-11-30-001-private-github-sync | [Spec](2026-11-30-001-private-github-sync/spec.md) / [Plan](2026-11-30-001-private-github-sync/plan.md) / [Log](2026-11-30-001-private-github-sync/log.md) | in_progress | AI | Organize safe source snapshot; create private GitHub repository and verify synchronization |
+| 2026-11-28-001-collaboration-foundation | [Spec](2026-11-28-001-collaboration-foundation/spec.md) / [Plan](2026-11-28-001-collaboration-foundation/plan.md) / [Log](2026-11-28-001-collaboration-foundation/log.md) | awaiting_acceptance | AI | User reviews the English collaboration rules; subsequent product work is tracked separately |
+| 2026-11-28-002-become-prd | [Spec](2026-11-28-002-become-prd/spec.md) / [Plan](2026-11-28-002-become-prd/plan.md) / [Log](2026-11-28-002-become-prd/log.md) / [DOCX](../../artifacts/Become_Product_Design_v1.0_zh-CN.docx) | awaiting_acceptance | AI | User reviews design proposals and MVP boundaries; historical deliverable; development now authorized under task 005 |
+| 2026-11-28-004-zhihu-skill-setup | [Spec](2026-11-28-004-zhihu-skill-setup/spec.md) / [Plan](2026-11-28-004-zhihu-skill-setup/plan.md) / [Log](2026-11-28-004-zhihu-skill-setup/log.md) | blocked | AI | Skill/CLI installed; verify Access Secret through the official authentication workflow when live retrieval is resumed (the new general Settings has no Zhihu credential form) |
+| 2026-11-28-005-become-mvp | [Spec](2026-11-28-005-become-mvp/spec.md) / [Plan](2026-11-28-005-become-mvp/plan.md) / [Log](2026-11-28-005-become-mvp/log.md) | in_progress | AI | R003: original evaluation recovered and diagnostics hardened; V1 remains rejected, general learning redesign tracked in task 006 |
+| 2026-11-28-007-general-learning-implementation | [Spec](2026-11-28-007-general-learning-implementation/spec.md) / [Plan](2026-11-28-007-general-learning-implementation/plan.md) / [Log](2026-11-28-007-general-learning-implementation/log.md) | awaiting_acceptance | AI | R002 verified: clear semantic feedback/next step, structured numeric work, editable voice transcription,500/day; owner tries updated app and first hardware microphone use |
+| 2026-11-28-006-general-learning-design | [Spec](2026-11-28-006-general-learning-design/spec.md) / [Plan](2026-11-28-006-general-learning-design/plan.md) / [Log](2026-11-28-006-general-learning-design/log.md) | accepted | AI | User explicitly approved direct implementation; execution tracked in task007 |
+| 2026-11-28-003-become-mvp-planning | [Spec](2026-11-28-003-become-mvp-planning/spec.md) / [Plan](2026-11-28-003-become-mvp-planning/plan.md) / [Log](2026-11-28-003-become-mvp-planning/log.md) | accepted | AI | User approved this approach in the instruction starting tasks 004/005; actual configuration tracked there |
+
+## States
+
+| State | Meaning |
+| --- | --- |
+| draft | Spec is being prepared; execution prerequisites are not met |
+| ready | Scope is authorized and material questions are resolved; execution can begin |
+| in_progress | AI is executing the plan |
+| blocked | External dependency or necessary user decision blocks progress; log the release condition |
+| awaiting_acceptance | AI has delivered and verified the agreed work; user acceptance is pending |
+| accepted | The user explicitly accepted; the log records date and confirmation source |
+| cancelled | The user cancelled; record the reason and disposition of existing artifacts |
+
+Normal flow: draft -> ready -> in_progress -> awaiting_acceptance -> accepted. Initial states may occur within one run. Requested corrections return the task to in_progress or blocked with a reason. An interruption is not completion; save a handoff and preserve actual status.
+
+IDs use YYYY-MM-DD-NNN-short-name, with UTC+8 dates and unique daily sequence numbers. Continue the same task using a new log run, not a new ID. Create linked tasks for independent goals with their own acceptance criteria.
+
+[Workflow](../workflow.md) · [Project entry](../../README.md)

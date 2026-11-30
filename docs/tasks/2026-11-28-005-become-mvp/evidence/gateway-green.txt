@@ -1,0 +1,112 @@
+
+> become@0.1.0 test
+> node --import tsx --test tests/*.test.ts
+
+TAP version 13
+# Subtest: numeric contradictions block evidence despite a positive model judgment
+ok 1 - numeric contradictions block evidence despite a positive model judgment
+  ---
+  duration_ms: 0.591
+  type: 'test'
+  ...
+# Subtest: a supported original response can pass; assistance cannot grant independent evidence
+ok 2 - a supported original response can pass; assistance cannot grant independent evidence
+  ---
+  duration_ms: 0.10175
+  type: 'test'
+  ...
+# Subtest: fabricated quotations and undetermined criteria fail closed
+ok 3 - fabricated quotations and undetermined criteria fail closed
+  ---
+  duration_ms: 0.216875
+  type: 'test'
+  ...
+# Subtest: missing share count must remain unknown and expression alone cannot fail a correct answer
+ok 4 - missing share count must remain unknown and expression alone cannot fail a correct answer
+  ---
+  duration_ms: 0.062
+  type: 'test'
+  ...
+# Subtest: public independent tasks omit solutions and fresh contexts never recycle
+ok 5 - public independent tasks omit solutions and fresh contexts never recycle
+  ---
+  duration_ms: 0.167917
+  type: 'test'
+  ...
+# Subtest: unsupported interests have an explicit boundary; broad economics gets one offered goal
+ok 6 - unsupported interests have an explicit boundary; broad economics gets one offered goal
+  ---
+  duration_ms: 0.170083
+  type: 'test'
+  ...
+# Subtest: invalid sources and prerequisite gaps are never presented as ready matches
+ok 7 - invalid sources and prerequisite gaps are never presented as ready matches
+  ---
+  duration_ms: 0.142042
+  type: 'test'
+  ...
+# Subtest: unconfigured evaluation cannot masquerade as a live result
+ok 8 - unconfigured evaluation cannot masquerade as a live result
+  ---
+  duration_ms: 0.686792
+  type: 'test'
+  ...
+# Subtest: configuration never exposes the key and user selected Sol/high defaults are carried through
+ok 9 - configuration never exposes the key and user selected Sol/high defaults are carried through
+  ---
+  duration_ms: 0.082417
+  type: 'test'
+  ...
+# Subtest: off-origin and nonlocal requests are rejected before private data or secrets are used
+ok 10 - off-origin and nonlocal requests are rejected before private data or secrets are used
+  ---
+  duration_ms: 1.0905
+  type: 'test'
+  ...
+# Subtest: Responses requests use strict schema, store:false, high effort and treat incomplete output as failure
+ok 11 - Responses requests use strict schema, store:false, high effort and treat incomplete output as failure
+  ---
+  duration_ms: 9.207791
+  type: 'test'
+  ...
+# (node:98361) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: duplicate commands have one immutable original, conflicting retry is rejected
+ok 12 - duplicate commands have one immutable original, conflicting retry is rejected
+  ---
+  duration_ms: 14.563208
+  type: 'test'
+  ...
+# Subtest: help changes eligibility server-side and the next check uses an unseen context
+ok 13 - help changes eligibility server-side and the next check uses an unseen context
+  ---
+  duration_ms: 2.048209
+  type: 'test'
+  ...
+# Subtest: evaluation commits once with evidence and real due time; early recall is refused
+ok 14 - evaluation commits once with evidence and real due time; early recall is refused
+  ---
+  duration_ms: 2.877625
+  type: 'test'
+  ...
+# Subtest: cancelled or malformed evaluation cannot grant evidence and can be retried
+ok 15 - cancelled or malformed evaluation cannot grant evidence and can be retried
+  ---
+  duration_ms: 3.266792
+  type: 'test'
+  ...
+# Subtest: owner scope blocks cross-owner mutations and reset cascades without clearing usage
+ok 16 - owner scope blocks cross-owner mutations and reset cascades without clearing usage
+  ---
+  duration_ms: 1.591791
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4195.10375

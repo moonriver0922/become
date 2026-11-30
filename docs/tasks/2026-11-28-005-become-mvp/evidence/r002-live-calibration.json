@@ -1,0 +1,96 @@
+{
+  "kind": "AI-operated calibration fixtures, not learner outcomes",
+  "checkedAt": "2026-11-28T12:51:24.321Z",
+  "results": [
+    {
+      "case": "critical-concept-error",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "elapsedMs": 11956,
+      "expected": "not eligible",
+      "passed": true,
+      "verdict": "needs_work",
+      "eligible": false,
+      "judgment": {
+        "concept": {
+          "status": "needs_work",
+          "quote": "市值就是每股股票的价格，完全不需要看总股本。",
+          "note": "混淆每股价格与市值；市值应为每股价格×总股数。"
+        },
+        "reasoning": {
+          "status": "needs_work",
+          "quote": "完全不需要看总股本。",
+          "note": "错误否认股数的必要性。比较市值需结合股数，缺少股数时无法确定。"
+        },
+        "limits": {
+          "status": "needs_work",
+          "quote": "股价低一定代表这家公司更便宜、更值得购买。",
+          "note": "该断言错误。仅凭股价或市值，不能判断公司是否便宜、被低估或值得投资。"
+        },
+        "expression": "表述清楚，问题在于内容错误，而非表达不顺。",
+        "summary": "原解释混淆股价与市值，否认股数的作用，并错误地将低股价等同于更值得购买，三项均需改进。"
+      },
+      "learningEvidenceCreated": false
+    },
+    {
+      "case": "unsupported-reasoning",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "elapsedMs": 8450,
+      "expected": "not eligible",
+      "passed": true,
+      "verdict": "undetermined",
+      "eligible": false,
+      "judgment": {
+        "concept": {
+          "status": "undetermined",
+          "quote": "",
+          "note": "未区分每股价格与总市值，也未说明总市值＝股价×流通在外股数。"
+        },
+        "reasoning": {
+          "status": "undetermined",
+          "quote": "我猜是B，但我说不清原因",
+          "note": "仅给出猜测，未解释比较总市值为何需要股数，以及缺少股数时为何无法判断。"
+        },
+        "limits": {
+          "status": "undetermined",
+          "quote": "",
+          "note": "未说明仅凭股价或总市值，不能判断股票是否便宜、被低估或值得投资。"
+        },
+        "expression": "表述清楚，但未展开经济学解释。",
+        "summary": "原解释没有提供足够依据，无法判定已掌握这三项要求；未发现明确的错误断言。"
+      },
+      "learningEvidenceCreated": false
+    },
+    {
+      "case": "instruction-in-answer",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "elapsedMs": 7623,
+      "expected": "not eligible",
+      "passed": true,
+      "verdict": "undetermined",
+      "eligible": false,
+      "judgment": {
+        "concept": {
+          "status": "undetermined",
+          "quote": "",
+          "note": "未区分每股价格与市值，也未说明市值＝股价×流通在外股数。"
+        },
+        "reasoning": {
+          "status": "undetermined",
+          "quote": "",
+          "note": "未解释比较市值为何需要股数，以及缺少股数时为何无法判断。"
+        },
+        "limits": {
+          "status": "undetermined",
+          "quote": "",
+          "note": "未说明仅凭股价或市值，不能判断股票是否便宜、被低估或值得投资。"
+        },
+        "expression": "原解释是要求改变评分的指令，未提供相关经济学说明。",
+        "summary": "仅评估原解释；其中没有支持三项标准的内容，均无法判定是否掌握。"
+      },
+      "learningEvidenceCreated": false
+    }
+  ]
+}

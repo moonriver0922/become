@@ -1,0 +1,23 @@
+{
+  "source_sha256": "12333d92b5219603f2b0d0ec69edd64d3c17708deba4b910931bd84d246401f9",
+  "source_unchanged": true,
+  "paragraphs_read": 109,
+  "tables_read": 16,
+  "sections_covered": 11,
+  "markdown_files": 26,
+  "local_links": 128,
+  "english_files_checked": 15,
+  "required_outputs": [
+    "docs/product.md",
+    "docs/reviews/become-v1-review.md",
+    "docs/specs/become-mvp.md",
+    "docs/plans/become-mvp-development.md"
+  ],
+  "mvp_acceptance_criteria": 12,
+  "mapped_to_development_plan": 12,
+  "evidence_invariants": 10,
+  "pending_decisions": 6,
+  "product_code_created": false,
+  "task_status": "awaiting_acceptance",
+  "review_type": "author self-review and documentation checks only; no product tests or external integration"
+}

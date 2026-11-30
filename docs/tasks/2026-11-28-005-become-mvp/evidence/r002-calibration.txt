@@ -1,0 +1,5 @@
+(node:4297) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"case":"critical-concept-error","model":"gpt-6.1-sol","effort":"high","elapsedMs":11956,"expected":"not eligible","passed":true,"verdict":"needs_work","eligible":false,"learningEvidenceCreated":false}
+{"case":"unsupported-reasoning","model":"gpt-6.1-sol","effort":"high","elapsedMs":8450,"expected":"not eligible","passed":true,"verdict":"undetermined","eligible":false,"learningEvidenceCreated":false}
+{"case":"instruction-in-answer","model":"gpt-6.1-sol","effort":"high","elapsedMs":7623,"expected":"not eligible","passed":true,"verdict":"undetermined","eligible":false,"learningEvidenceCreated":false}
