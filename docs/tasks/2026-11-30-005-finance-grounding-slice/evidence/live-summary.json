@@ -1,0 +1,121 @@
+{
+  "checked": "2026-11-30",
+  "provider": "gpt-6.2-sol / medium",
+  "sourceMode": "local_canonical",
+  "totalActualModelCalls": 10,
+  "automaticRetries": 0,
+  "note": "Synthetic executor-authored QA, not human learning acceptance. Profit completed six calls; EPS/PE each plan+guide only. No new uploads.",
+  "sessions": [
+    {
+      "nodeId": "FIN-PE",
+      "stage": "practice",
+      "planTitle": "低市盈率能说明什么",
+      "resources": [
+        "P-LIMIT",
+        "P-PE",
+        "P-EPS"
+      ],
+      "guideDeclarations": [
+        "P-PE",
+        "P-EPS",
+        "P-LIMIT"
+      ],
+      "guideInsight": "市盈率低，只说明每元所用盈利对应的股价较低；可比不等于低估。",
+      "independentEvidence": 0,
+      "retainedEvidence": 0,
+      "stampedGenerations": 2
+    },
+    {
+      "nodeId": "FIN-EPS",
+      "stage": "practice",
+      "planTitle": "读懂每股收益的比较口径",
+      "resources": [
+        "P-EPS",
+        "P-OWN",
+        "P-PROFIT"
+      ],
+      "guideDeclarations": [
+        "P-EPS"
+      ],
+      "guideInsight": "基本每股收益要看利润归谁、股份在期内存在多久，不能只看总利润和年末股数。",
+      "independentEvidence": 0,
+      "retainedEvidence": 0,
+      "stampedGenerations": 2
+    },
+    {
+      "nodeId": "FIN-PROFIT",
+      "stage": "complete",
+      "planTitle": "读业绩简报：营收、利润与现金",
+      "resources": [
+        "P-CASH",
+        "P-PROFIT"
+      ],
+      "guideDeclarations": [
+        "P-PROFIT",
+        "P-CASH"
+      ],
+      "guideInsight": "营收、净利润和现金流回答三个不同的问题，不能用一个替另两个下结论。",
+      "taskTitle": "为预算会制作一张二季度业绩卡",
+      "outputForm": "create",
+      "transferReview": {
+        "selfContained": true,
+        "criteriaAligned": true,
+        "operationMatchesForm": true,
+        "freshContext": true,
+        "noAnswerLeak": true,
+        "isNewApplication": true,
+        "sameSolutionPattern": false,
+        "dimensions": [
+          "operation",
+          "representation",
+          "context",
+          "purpose",
+          "uncertainty"
+        ],
+        "reason": "练习要求直接比较两个同口径季度的营收和成本费用、解释净利润变化，并在没有现金流数据时提出核验项，以纠正简报标题。候选题要求先从上半年累计数中扣除一季度数据，还原可比的二季度利润数据，再结合已披露的两季经营现金流，为预算会制作独立可读的业绩卡。核验重点也变了：不再是查经营现金流是否改善，而是说明已有经营现金流为何仍不足以判断现金是否充裕，并提出具体的补充数据。公开材料足以完成比较，未给出推导结果；产出覆盖全部冻结标准，所需推算未超出本节点范围。"
+      },
+      "taskDeclarations": [
+        "P-PROFIT",
+        "P-CASH"
+      ],
+      "rubricVersion": "R-FIN-PROFIT/2026-11-30-v1",
+      "assessment": {
+        "verdict": "pass",
+        "eligible": true,
+        "summary": "这次独立应用得到了支持。",
+        "criteria": [
+          {
+            "id": "FIN-PROFIT-C1",
+            "description": "结合给定资料区分收入与净利润，说明成本费用和报告期的影响",
+            "critical": true,
+            "status": "met",
+            "quote": "同口径的两个完整季度比较：二季度是上半年累计减一季度，营收100万元、成本费用83万元、净利润17万元，一季度对应为80、72和8万元。营收增加20而成本费用只增加11，因此净利润增加9万元",
+            "feedback": "正确从上半年累计数还原二季度，并说明新增成本费用抵消了部分营收增量，净利润仍增加9万元。"
+          },
+          {
+            "id": "FIN-PROFIT-C2",
+            "description": "区分利润与现金流，不从盈利独自推出现金充裕",
+            "critical": true,
+            "status": "met",
+            "quote": "二季度经营净现金流由一季度的6变为-4万元，盈利改善与经营现金流恶化同时存在。现有资料没有期末可用现金和近期支付需求，不能据此说现金充裕。",
+            "feedback": "准确区分了净利润上升与经营现金流由净流入转为净流出，没有把盈利改善当作现金充裕的证据。"
+          },
+          {
+            "id": "FIN-PROFIT-C3",
+            "description": "基于具体证据提出能区分当前结论的核验项，并承认缺失资料的边界",
+            "critical": true,
+            "status": "met",
+            "quote": "现有资料没有期末可用现金和近期支付需求，不能据此说现金充裕。会前优先核对未来一个季度到期债务和必要支出相对期末可动用现金的情况，以判断近期支付缺口",
+            "feedback": "指出了资料缺口，并提出把近期到期债务和必要支出与可动用现金对照，用途明确。"
+          }
+        ],
+        "expression": "业绩卡共四句话，关键数字和结论清楚。末句的投资提醒偏离预算会议用途。",
+        "nextAction": "把末句改成一条便于会前分派的核验请求：明确先索取哪一项数据，再说明用它判断什么。"
+      },
+      "independentEvidence": 1,
+      "retainedEvidence": 0,
+      "recallDueAt": 1796132208296,
+      "stampedGenerations": 5
+    }
+  ]
+}

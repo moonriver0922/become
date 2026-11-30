@@ -214,7 +214,12 @@ export default function Become() {
             busy={busy || !!session.pending}
           />
         ) : (
-          <Explore run={run} busy={busy} configured={state.config.configured} />
+          <Explore
+            run={run}
+            busy={busy}
+            configured={state.config.configured}
+            curriculum={state.curriculum}
+          />
         )}
       </main>
       <footer>好奇，理解，然后用起来。</footer>

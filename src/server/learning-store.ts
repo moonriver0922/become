@@ -1,3 +1,5 @@
+import { selectFinanceNode } from "./finance-pack";
+import { declaredGrounding } from "./retrieval/local";
 import {
   validatePresentation,
   restoreDraft,
@@ -196,10 +198,15 @@ export class LearningStore {
         previous = this.previous(owner, op, fingerprint);
       if (previous) return previous;
       if (action === "create") {
+        const grounding =
+          input.nodeId === undefined
+            ? undefined
+            : selectFinanceNode(input.nodeId);
         const s = this.fresh(
-          String(input.topic || ""),
+          grounding?.node.name || String(input.topic || ""),
           input.preferences || {},
         );
+        if (grounding) s.grounding = grounding;
         this.insert(owner, s);
         const result = { id: s.id };
         this.remember(owner, op, fingerprint, result);
@@ -293,7 +300,11 @@ export class LearningStore {
             task: structuredClone(s.task!),
             assisted: s.mode === "recall" && s.recallAssisted,
             createdAt: this.now(),
-            rubricVersion: RUBRIC_VERSION,
+            rubricVersion: s.task?.grounding
+              ? s.task.grounding.node.rubric.id +
+                "/" +
+                s.task.grounding.node.rubric.version
+              : RUBRIC_VERSION,
             assessment: null,
             evaluatedBy: null,
             revision: "",
@@ -338,6 +349,10 @@ export class LearningStore {
             result.id = r.activeSessionId;
           } else {
             const child = this.fresh(s.topic, s.preferences);
+            child.grounding = structuredClone(
+              s.attempts.find((a) => a.id === r.sourceAttemptId)?.task
+                .grounding,
+            );
             Object.assign(child, {
               stage: "preparing",
               plan: s.plan,
@@ -458,7 +473,13 @@ export class LearningStore {
       }
       if (op === "guide") {
         if (s.guide) s.practiceHistory.push({ guide: s.guide, turns: s.turns });
-        s.guide = guideSchema.parse(payload.guide);
+        const guide = guideSchema.parse(payload.guide);
+        if (s.grounding) {
+          const g = declaredGrounding(s.grounding, payload.sourceIds);
+          guide.practice.criteria = structuredClone(g.node.rubric.criteria);
+          s.guideSourceIds = g.declaredSourceIds;
+        }
+        s.guide = guide;
         validatePresentation(s.guide.practice);
         s.practiceId = uid();
         s.turns = [];
@@ -478,9 +499,22 @@ export class LearningStore {
           review = transferReviewSchema.parse(payload.review);
         const prior = this.transferOrigin(owner, s);
         if (!prior) throw Error("缺少迁移起点。");
+        const grounding = s.grounding
+          ? declaredGrounding(s.grounding, payload.sourceIds)
+          : undefined;
+        if (grounding)
+          candidate.task.criteria = structuredClone(
+            grounding.node.rubric.criteria,
+          );
         const task = validateTransfer(prior, candidate, review);
         assertFreshTask(task, this.exposures(owner));
-        s.task = { id: uid(), data: task, model: stamp, review };
+        s.task = {
+          id: uid(),
+          data: task,
+          model: stamp,
+          review,
+          ...(grounding ? { grounding } : {}),
+        };
         s.exposures.push(s.task);
         s.stage = "independent";
         s.draft = "";

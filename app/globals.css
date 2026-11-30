@@ -679,3 +679,10 @@ details.panel {
     font-size: 18px;
   }
 }
+
+.finance-entry { margin-top: 2.5rem; text-align: left; }
+.finance-nodes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin-top: .75rem; }
+.finance-nodes button { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; text-align: left; white-space: normal; }
+.source-disclosure { margin: .75rem 0 1.25rem; font-size: .9rem; }
+.source-disclosure ul { padding-left: 1.2rem; line-height: 1.9; }
+@media (max-width: 700px) { .finance-nodes { grid-template-columns: 1fr; } }

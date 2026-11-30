@@ -35,3 +35,9 @@ Optional ZHIHU_ACCESS_SECRET is server-only and can be placed in ignored0600 .en
 ### Phase01 live credential and RAG follow-up
 
 The local environment credential has now succeeded against intended quota/business endpoints using the official CLI. This does not change keychain settings or authorize personal-data sweeps. One owner-approved source file is present in the private default base; do not re-upload blindly. Current live docs note first-use Zhida knowledge initialization. Actual successful RAG carried document IDs and a summary; primary-source grounding must resolve the local canonical file/version. See the Phase01 report for the exact limits; no live product integration or new API secret in tracked files.
+
+## Finance starter operation / task005
+
+The runtime pack is local/versioned; no automatic web fetch, source refresh or new remote upload occurs during a learner session. See docs/references/finance/README.md for excerpt usage, U.S./IFRS scope and version maintenance. Update hashes and versions through reviewed changes; do not rewrite frozen historical resources. No database schema migration is needed for optional JSON grounding fields. Missing source coverage blocks a node rather than inventing provenance. Generic sessions retain the existing fallback of clearly illustrative material, without falsely claiming Finance sources.
+
+MiniSearch7.2.0 is pinned; npm ci reuses the lockfile. QA uses .data/qa-finance-005/become.sqlite and shares only the main usage ledger. scripts/qa-finance.ts is an explicit manual paid-call tool, with zero automatic retries, not a CI script. The loopback QA server uses port3002; ordinary user records stay in .data/become.sqlite at port3000. Keys, model/effort and500/day shared ceiling remain unchanged. No automatic public deployment or future GitHub push is authorized.

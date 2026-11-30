@@ -1,0 +1,385 @@
+{
+  "id": "finance",
+  "version": "finance-alpha-2026-11-30-v1",
+  "title": "股票与企业估值",
+  "scope": "Conceptual investor education using labeled U.S. SEC/FINRA and IFRS sources. Three core nodes plus one foundation node; not an eight-node course, stock picking, market data or jurisdiction-specific accounting service.",
+  "sources": [
+    {
+      "id": "SEC-FS",
+      "title": "Beginners’ Guide to Financial Statements",
+      "issuer": "U.S. SEC",
+      "url": "https://www.sec.gov/about/reports-publications/beginners-guide-financial-statements",
+      "version": "2026-11-30-v1",
+      "usage": "Short attributed excerpts and original editorial explanations. No full page ingestion. Checked 2026-11-30.",
+      "jurisdiction": "U.S. investor education; introductory, not jurisdiction-specific accounting advice"
+    },
+    {
+      "id": "SEC-STOCK",
+      "title": "Stocks — FAQs",
+      "issuer": "U.S. SEC / Investor.gov",
+      "url": "https://www.investor.gov/introduction-investing/investing-basics/investment-products/stocks",
+      "version": "2026-11-30-v1",
+      "usage": "Short attributed excerpt. No images or full page ingestion. Checked 2026-11-30.",
+      "jurisdiction": "U.S. investor education"
+    },
+    {
+      "id": "SEC-PE",
+      "title": "Price-earnings (P/E) Ratio",
+      "issuer": "U.S. SEC / Investor.gov",
+      "url": "https://www.investor.gov/introduction-investing/investing-basics/glossary/price-earnings-pe-ratio",
+      "version": "2026-11-30-v1",
+      "usage": "Short quote resolved from existing docs/references/finance/pe-source-probe.txt (unchanged approved upload). Probe SHA256 a9e9a003424aec2121b616ac8f35268da5c4c9e946c11cd452d6e682dfbfa17c. Checked 2026-11-30.",
+      "jurisdiction": "U.S. introductory glossary; reporting EPS needs IAS 33 context"
+    },
+    {
+      "id": "IFRS-EPS",
+      "title": "IAS 33 — Earnings per Share (public overview)",
+      "issuer": "IFRS Foundation",
+      "url": "https://www.ifrs.org/issued-standards/list-of-standards/ias-33-earnings-per-share/",
+      "version": "2026-11-30-v1",
+      "usage": "Two short attributed phrases (23 words total) plus original editorial explanation. Copyright retained by IFRS Foundation; no full standard copied, no open-license assertion. Checked 2026-11-30.",
+      "jurisdiction": "IFRS consolidated ordinary-equity EPS; not all local reporting regimes"
+    },
+    {
+      "id": "FINRA-VALUE",
+      "title": "Value Investing",
+      "issuer": "FINRA",
+      "url": "https://syndication.finra.org/content/value-investing",
+      "version": "2026-11-30-v1",
+      "usage": "Two short phrases (23 words total) plus original editorial explanation; copyright retained by FINRA. No full article ingestion or open-license assertion. Checked 2026-11-30.",
+      "jurisdiction": "U.S. investor education; article dated 2025-06-30"
+    }
+  ],
+  "passages": [
+    {
+      "id": "P-OWN",
+      "sourceId": "SEC-STOCK",
+      "locator": "What are stocks? opening sentence",
+      "text": "Primary excerpt: “Stocks are a type of security that gives stockholders a share of ownership in a company.”\nEditorial learning context (not a quote): 股票代表企业所有权的一份；每股价格是这一份的交易价格，不能只按每股价格高低比较不同企业整体贵贱。后半句是按“每股”单位推导的教学解释。",
+      "sha256": "15a3ff9e54fa0709e5a26de0f69faf5703f86318d9df952a9f7295cd385229e2",
+      "keywords": ["股票", "股权", "每股", "价格", "ownership", "share price"]
+    },
+    {
+      "id": "P-PROFIT",
+      "sourceId": "SEC-FS",
+      "locator": "Income Statements, revenue/cost and bottom-line paragraphs",
+      "text": "Primary excerpt: “costs and expenses associated with earning that revenue”\nEditorial summary of the same section (not a quote): 利润表反映一段报告期内收入与相关成本费用，净利润为扣除相关费用、利息及税等后的结果。收入增长本身不能证明净利润增长；比较需统一期间和口径。教学中只讨论提供的简化资料，不推断未披露的会计调整。",
+      "sha256": "46c18bdc753284078fb287bd9baeed2ac348603362abc91869dbfdfa3fb50b31",
+      "keywords": [
+        "企业盈利",
+        "净利润",
+        "收入",
+        "成本",
+        "利润表",
+        "profit",
+        "revenue",
+        "earnings"
+      ]
+    },
+    {
+      "id": "P-CASH",
+      "sourceId": "SEC-FS",
+      "locator": "Cash Flow Statements, opening sentence",
+      "text": "Primary excerpt: “Cash flow statements report a company’s inflows and outflows of cash.”\nEditorial summary (not a quote): 利润表回答报告期内是否盈利，现金流量表回答现金是否产生或流出。盈利不等于同额现金到账；经营、投资和融资的现金流要分开看。应核对现金流量表，不能从净利润独自推断现金充裕。",
+      "sha256": "adf88d78fcafe78e5e1fc9bad7dc78cbbdf16854d4a41368ec24f50a71b57555",
+      "keywords": [
+        "企业盈利",
+        "现金流",
+        "现金",
+        "净利润",
+        "cash flow",
+        "profit"
+      ]
+    },
+    {
+      "id": "P-EPS",
+      "sourceId": "IFRS-EPS",
+      "locator": "About, consolidated EPS paragraph and denominator disclosure bullet",
+      "text": "Primary excerpts: “profit or loss attributable to ordinary equity holders of the parent”; “weighted average number of ordinary shares used as the denominator”.\nEditorial summary (not a quote): IAS 33 合并报表每股收益对应归属于母公司普通股权益持有人的损益，分母是期间加权平均普通股股数。不能默认用期末股数代替。总利润变高不保证每股收益提高。基础入门任务采用已披露且同口径的 EPS，或明确无优先股等调整的简化假设，不扩展到复杂稀释计算。EPS 是每股盈利指标，并非已经支付的股息。",
+      "sha256": "cadd57a826538e9b6836172b1327049f188211410c7cb674c2d183acc1124b0d",
+      "keywords": [
+        "每股收益",
+        "EPS",
+        "企业盈利",
+        "加权平均",
+        "普通股",
+        "分母",
+        "稀释",
+        "earnings per share",
+        "weighted average"
+      ]
+    },
+    {
+      "id": "P-PE",
+      "sourceId": "SEC-PE",
+      "locator": "Glossary, ratio formula; original file/source record FIN-SOURCE-INVESTORGOV-PE-PROBE-v1",
+      "text": "Primary excerpt: “The ratio is calculated by dividing the current stock price by the current earnings per share.”\nEditorial learning context (not a quote): 市盈率把每股价格与每股盈利联系起来；必须说明 EPS 期间与口径，例如过去十二个月与预测值不可混用。这里只用相同期间、币种、口径且正的已披露 EPS 作入门比较。零或负的 EPS 不满足本节点普通正盈利倍数比较的前提，不能据此排出便宜程度。这是对除法及比较前提的教学限定，不是该简短词条已讨论全部估值局限。",
+      "sha256": "2a2230734a49ba882a0ebb9f1112d6edecba4fe9163740823859da13a9dc9c8a",
+      "keywords": [
+        "市盈率",
+        "PE",
+        "P/E",
+        "估值",
+        "股价",
+        "每股收益",
+        "盈利倍数",
+        "price earnings"
+      ]
+    },
+    {
+      "id": "P-LIMIT",
+      "sourceId": "FINRA-VALUE",
+      "locator": "Patience Is a Virtue, low P/E caution paragraph",
+      "text": "Primary excerpts: “not every stock with a low P/E or P/B represents true value”; “a deterioration in their fundamentals that’s not yet commonly understood”.\nEditorial summary (not a quote): 低市盈率并不自动等于低估；基本面恶化可能还没充分体现在已报告盈利里。需要核对盈利持续性、前景与比较口径，不能把倍数机械地当成买卖建议。任务只训练识别论证缺口与下一步核验，不提供个股投资建议。",
+      "sha256": "ab669d559b2853901774bd1d58279abd0b918385b0dee414ac7e48aacbde36a7",
+      "keywords": [
+        "市盈率",
+        "低估",
+        "价值陷阱",
+        "盈利持续性",
+        "风险",
+        "基本面",
+        "低市盈率",
+        "value",
+        "PE",
+        "P/E"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "FIN-OWNERSHIP",
+      "name": "股票与每股价格",
+      "core": false,
+      "prerequisites": [],
+      "objectives": [
+        {
+          "id": "FIN-OWNERSHIP-O1",
+          "description": "区分企业所有权份额与每股交易价格，按每股单位解释而非机械比较价格高低"
+        },
+        {
+          "id": "FIN-OWNERSHIP-O2",
+          "description": "不把每股价格直接当作企业整体价值或已分配利润"
+        }
+      ],
+      "misconceptions": ["股价低必然更便宜", "每股收益就是已收到的股息"],
+      "query": "股票 股权 每股 价格 EPS",
+      "rubric": {
+        "id": "R-FIN-OWNERSHIP",
+        "version": "2026-11-30-v1",
+        "criteria": [
+          {
+            "id": "FIN-OWNERSHIP-C1",
+            "description": "区分企业所有权份额与每股交易价格，按每股单位解释而非机械比较价格高低",
+            "critical": true
+          },
+          {
+            "id": "FIN-OWNERSHIP-C2",
+            "description": "不把每股价格直接当作企业整体价值或已分配利润",
+            "critical": true
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "FIN-OWNERSHIP-O1",
+          "criterionId": "FIN-OWNERSHIP-C1",
+          "passageIds": ["P-OWN"]
+        },
+        {
+          "objectiveId": "FIN-OWNERSHIP-O2",
+          "criterionId": "FIN-OWNERSHIP-C2",
+          "passageIds": ["P-OWN", "P-EPS"]
+        }
+      ]
+    },
+    {
+      "id": "FIN-PROFIT",
+      "name": "企业盈利与现金",
+      "core": true,
+      "prerequisites": ["FIN-OWNERSHIP"],
+      "objectives": [
+        {
+          "id": "FIN-PROFIT-O1",
+          "description": "结合给定资料区分收入与净利润，说明成本费用和报告期的影响"
+        },
+        {
+          "id": "FIN-PROFIT-O2",
+          "description": "区分利润与现金流，不从盈利独自推出现金充裕"
+        },
+        {
+          "id": "FIN-PROFIT-O3",
+          "description": "基于具体证据提出能区分当前结论的核验项，并承认缺失资料的边界"
+        }
+      ],
+      "misconceptions": ["收入增长就是利润增长", "有利润就一定有现金"],
+      "query": "企业盈利 收入 净利润 现金流",
+      "rubric": {
+        "id": "R-FIN-PROFIT",
+        "version": "2026-11-30-v1",
+        "criteria": [
+          {
+            "id": "FIN-PROFIT-C1",
+            "description": "结合给定资料区分收入与净利润，说明成本费用和报告期的影响",
+            "critical": true
+          },
+          {
+            "id": "FIN-PROFIT-C2",
+            "description": "区分利润与现金流，不从盈利独自推出现金充裕",
+            "critical": true
+          },
+          {
+            "id": "FIN-PROFIT-C3",
+            "description": "基于具体证据提出能区分当前结论的核验项，并承认缺失资料的边界",
+            "critical": true
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "FIN-PROFIT-O1",
+          "criterionId": "FIN-PROFIT-C1",
+          "passageIds": ["P-PROFIT"]
+        },
+        {
+          "objectiveId": "FIN-PROFIT-O2",
+          "criterionId": "FIN-PROFIT-C2",
+          "passageIds": ["P-CASH"]
+        },
+        {
+          "objectiveId": "FIN-PROFIT-O3",
+          "criterionId": "FIN-PROFIT-C3",
+          "passageIds": ["P-PROFIT", "P-CASH"]
+        }
+      ]
+    },
+    {
+      "id": "FIN-EPS",
+      "name": "每股收益与盈利口径",
+      "core": true,
+      "prerequisites": ["FIN-PROFIT"],
+      "objectives": [
+        {
+          "id": "FIN-EPS-O1",
+          "description": "解释归属于普通股持有人的每股盈利，不等同股息或总利润"
+        },
+        {
+          "id": "FIN-EPS-O2",
+          "description": "结合给定资料考虑期间加权股数与同口径，识别用期末股数或总利润直接比较的缺口"
+        },
+        {
+          "id": "FIN-EPS-O3",
+          "description": "基于具体证据提出核验盈利与股数口径的行动，承认复杂调整需要披露资料"
+        }
+      ],
+      "misconceptions": [
+        "总利润增加每股收益就增加",
+        "用期末股数总是正确",
+        "EPS等于分红"
+      ],
+      "query": "每股收益 EPS 加权平均 普通股 分母 企业盈利",
+      "rubric": {
+        "id": "R-FIN-EPS",
+        "version": "2026-11-30-v1",
+        "criteria": [
+          {
+            "id": "FIN-EPS-C1",
+            "description": "解释归属于普通股持有人的每股盈利，不等同股息或总利润",
+            "critical": true
+          },
+          {
+            "id": "FIN-EPS-C2",
+            "description": "结合给定资料考虑期间加权股数与同口径，识别用期末股数或总利润直接比较的缺口",
+            "critical": true
+          },
+          {
+            "id": "FIN-EPS-C3",
+            "description": "基于具体证据提出核验盈利与股数口径的行动，承认复杂调整需要披露资料",
+            "critical": true
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "FIN-EPS-O1",
+          "criterionId": "FIN-EPS-C1",
+          "passageIds": ["P-EPS", "P-OWN"]
+        },
+        {
+          "objectiveId": "FIN-EPS-O2",
+          "criterionId": "FIN-EPS-C2",
+          "passageIds": ["P-EPS"]
+        },
+        {
+          "objectiveId": "FIN-EPS-O3",
+          "criterionId": "FIN-EPS-C3",
+          "passageIds": ["P-EPS", "P-PROFIT"]
+        }
+      ]
+    },
+    {
+      "id": "FIN-PE",
+      "name": "市盈率及其局限",
+      "core": true,
+      "prerequisites": ["FIN-EPS"],
+      "objectives": [
+        {
+          "id": "FIN-PE-O1",
+          "description": "结合给定资料正确联系每股价格与同口径正EPS，说明比较前提"
+        },
+        {
+          "id": "FIN-PE-O2",
+          "description": "识别低市盈率不能独自证明低估，联系盈利持续性或基本面证据"
+        },
+        {
+          "id": "FIN-PE-O3",
+          "description": "给出针对当前证据缺口的核验项与判断边界，避免把倍数当买卖结论"
+        }
+      ],
+      "misconceptions": [
+        "市盈率低就值得买",
+        "预测和历史EPS可直接混比",
+        "亏损企业可用普通正盈利倍数排名"
+      ],
+      "query": "市盈率 PE P/E 低估 盈利持续性 每股收益 EPS",
+      "rubric": {
+        "id": "R-FIN-PE",
+        "version": "2026-11-30-v1",
+        "criteria": [
+          {
+            "id": "FIN-PE-C1",
+            "description": "结合给定资料正确联系每股价格与同口径正EPS，说明比较前提",
+            "critical": true
+          },
+          {
+            "id": "FIN-PE-C2",
+            "description": "识别低市盈率不能独自证明低估，联系盈利持续性或基本面证据",
+            "critical": true
+          },
+          {
+            "id": "FIN-PE-C3",
+            "description": "给出针对当前证据缺口的核验项与判断边界，避免把倍数当买卖结论",
+            "critical": true
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "FIN-PE-O1",
+          "criterionId": "FIN-PE-C1",
+          "passageIds": ["P-PE", "P-EPS"]
+        },
+        {
+          "objectiveId": "FIN-PE-O2",
+          "criterionId": "FIN-PE-C2",
+          "passageIds": ["P-LIMIT"]
+        },
+        {
+          "objectiveId": "FIN-PE-O3",
+          "criterionId": "FIN-PE-C3",
+          "passageIds": ["P-LIMIT", "P-PE"]
+        }
+      ]
+    }
+  ]
+}

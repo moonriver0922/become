@@ -48,7 +48,7 @@ Learning data lives in `.data/become.sqlite`. Generic tables coexist with preser
 
 [Reference materials](docs/references/README.md) include the supplied [Zhihu Hackathon S3 technical guide](docs/references/zhihu-hackathon-s3-technical-guide.pdf).
 
-Official Skill0.7.5 and CLI0.6.3 are installed. Phase01 verified local API authentication, real question/search/summary responses and one approved private knowledge upload/document recall. Current learner-product integration remains pending; retrieved provider summaries still require canonical-source grounding. Two original question links exist only in the archived V1 pool. This revision does not claim live Zhihu question matching or publication. A learner may save and copy their own contribution draft for voluntary manual sharing.
+Official Skill0.7.5 and CLI0.6.3 are installed. Phase01 verified local API authentication, real question/search/summary responses and one approved private knowledge upload/document recall. The learner product now offers an explicitly selected three-core-node Finance starter with verified local canonical retrieval; remote provider summaries are not used as original authority. Live question matching remains pending. Two original question links exist only in the archived V1 pool. This revision does not claim live Zhihu question matching or publication. A learner may save and copy their own contribution draft for voluntary manual sharing.
 
 ## Collaboration
 
@@ -62,7 +62,7 @@ Task007 R002 adds strong semantic practice feedback, an explicit primary next st
 
 ## V2 proposal
 
-The [candidate V2 specification](docs/specs/become-v2-candidate.md), [baseline/platform audit](docs/reviews/become-v2-baseline-audit.md) and [phased development roadmap](docs/plans/become-v2-development.md) reconcile the owner-proposed Finance-first upgrade. The owner approved Finance-first with general fallback and Phase01→three-core-node alpha execution. Phase01 is tracked in [task004](docs/tasks/2026-11-30-004-v2-phase01/spec.md); [Phase01 results](docs/research/v2-phase01-capabilities.md) verify real question APIs and document-linked summary recall; canonical-primary-source grounding remains conditional and is not yet connected to the product.
+The [candidate V2 specification](docs/specs/become-v2-candidate.md), [baseline/platform audit](docs/reviews/become-v2-baseline-audit.md) and [phased development roadmap](docs/plans/become-v2-development.md) reconcile the owner-proposed Finance-first upgrade. The owner approved Finance-first with general fallback and Phase01→three-core-node alpha execution. Phase01 is tracked in [task004](docs/tasks/2026-11-30-004-v2-phase01/spec.md); [Phase01 results](docs/research/v2-phase01-capabilities.md) verify real question APIs and document-linked summary recall; remote verbatim grounding remains conditional. [Task005](docs/tasks/2026-11-30-005-finance-grounding-slice/spec.md) now adds the source-backed Finance starter, MiniSearch local canonical retrieval and frozen teaching/evaluation sources in the existing product.
 
 ## Project map
 
@@ -79,3 +79,9 @@ The [candidate V2 specification](docs/specs/become-v2-candidate.md), [baseline/p
 | `AGENTS.md` | Human/AI responsibilities and required execution records |
 
 See [current development status](docs/project-status.md) and [repository/data boundaries](docs/repository.md). Git synchronizes source and reviewed records; local keys, learning history, audio, account observations and raw historical state captures are excluded. Some historical task links refer to local-only evidence and are intentionally unavailable in a fresh clone.
+
+## Source-backed Finance starter
+
+Explore retains free topic input and adds enterprise profit/cash → EPS → P/E entries. Each entry freezes the current pack/node/objectives/rubric and retrieved canonical passages; suggestions identify prerequisites without claiming they have been certified. Studio offers optional original-publisher links and explicitly labels local verified source mode. No actual learning-node scheduler, multi-session node certification, eight-node course or live Zhihu ability matching is claimed by this slice.
+
+Sources are curated/versioned in [the Finance pack](src/domains/finance/pack.json), with [usage and jurisdiction notes](docs/references/finance/README.md). The retriever reuses MiniSearch7.2.0/MIT and native Intl.Segmenter; it is lexical small-corpus retrieval, not semantic/vector search. Insufficient objective coverage and invented source IDs cannot produce a grounded task. The evaluator uses the independent task's frozen original resources/criteria, never a fresh retrieval. Old sessions remain compatible without a schema migration.

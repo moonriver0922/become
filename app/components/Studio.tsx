@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { PublicSession } from "../../src/domain/general";
 import type { Run } from "./types";
 import Answer from "./Answer";
+import SourceDisclosure from "./SourceDisclosure";
 import TaskMaterial from "./TaskMaterial";
 import type { TaskTable } from "../../src/domain/task-presentation";
 function TaskCard({
@@ -96,6 +97,7 @@ export default function Studio({
         ))}
       </div>
       {s.plan && <p className="goal">{s.plan.goal}</p>}
+      <SourceDisclosure sources={s.sources} />
       {s.pending ? (
         <div className="panel waiting" role="status">
           <span className="spinner" />{" "}
@@ -103,7 +105,9 @@ export default function Studio({
             ? "正在认真阅读你的作答…"
             : s.pending.operation === "transfer"
               ? "正在设计新的应用任务…"
-              : s.pending.operation === "coach" ? "正在核对你的思路…" : "正在准备适合你的下一步…"}
+              : s.pending.operation === "coach"
+                ? "正在核对你的思路…"
+                : "正在准备适合你的下一步…"}
           <button
             className="text-button"
             onClick={() =>
@@ -219,7 +223,9 @@ export default function Studio({
           ))}
           {s.error && (
             <p role="alert" className="error">
-              {ready ? "练习已经答在点上。下一步任务暂未生成，可以点“下一步”继续。" : s.error}
+              {ready
+                ? "练习已经答在点上。下一步任务暂未生成，可以点“下一步”继续。"
+                : s.error}
             </p>
           )}
           {s.turns.length < 8 && (!ready || extraPractice) && (

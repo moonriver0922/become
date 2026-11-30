@@ -19,3 +19,7 @@ Practice feedback leads with a clear ready/developing/rethink signal and an obse
 Quantitative facts use validated tables with units and optional labeled answer fields. Learners may instead dictate or type their whole reasoning. A safe arithmetic scratchpad is available when numeric facts occur in text or tables. Legacy numeric prose is segmented without recomputing or rewriting frozen tasks.
 
 Voice begins only on explicit click and requests microphone permission then. Explicit Stop/send uploads for transcription; unexpected stop/time limit leaves an unsent recording with Send/Discard. Cancel, busy navigation, scope changes and unmount release tracks and invalidate late callbacks. Returned text is editable and never auto-submitted. Transcription uses the official API; the app does not persist raw audio. Real microphone/browser permission acceptance is a human device check, separate from synthetic API and lifecycle verification.
+
+## Finance starter / task005
+
+Explore adds three compact study entries below the arbitrary interest form; prerequisites are suggestions rather than locked mastery labels. Studio keeps its current stages and ready feedback. Optional Knowledge Sources discloses publisher links and an honest local verified-source label; canonical passage text, private rubric and reference never enter the public DTO. General sessions have no source claim. No new dashboard or fake progress percentages.

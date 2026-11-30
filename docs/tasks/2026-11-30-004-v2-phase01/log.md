@@ -72,3 +72,7 @@
 - Task index is awaiting_acceptance for conditional Phase01 findings. Next scope is the already approved minimal source-backed Finance pack/canonical retrieval slice, preserving generic fallback and strict frozen original/evidence rules. The first vertical slice still needs implementation and user use; this handoff is not a completed V2 product.
 
 - Final staged/client literal scan checked233 indexed files at the audit checkpoint and10 client JavaScript files: zero actual saved OpenAI/Zhihu key matches, zero private tracked paths, zero runtime/dependency source differences from4da614e; credential mode600. Added only the sanitized final-private-check receipt afterwards. Retain the dedicated branch in place under the authorized plan; no merge/push or worktree cleanup is needed.
+
+### Owner continuation / 2026-11-30
+
+The owner's explicit “继续” accepts proceeding from the conditional Phase01 findings to the approved starter slice. The index records acceptance of that report/baseline, not a claim that native RAG returned verbatim authoritative text. Canonical grounding is carried into task005; no repeat upload was made.

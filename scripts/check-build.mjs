@@ -27,6 +27,9 @@ for (const marker of [
   "OPENAI_API_KEY",
   "You help an adult turn a changing interest",
   "CURRENT STAGE:",
+  "Primary excerpt:",
+  "FIN-PROFIT-C1",
+  "Incomplete or unknown source declaration",
 ])
   assert.equal(
     client.includes(marker),

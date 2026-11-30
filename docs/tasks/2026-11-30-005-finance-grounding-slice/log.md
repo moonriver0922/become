@@ -1,0 +1,24 @@
+# Finance Grounding Slice Log
+
+## R001 / 2026-11-30 21:23:22 UTC+8 / Spec v1
+
+- Owner instructed continue after Phase01 conditional report; approved Finance-first/general fallback/three-core-node slice persists. Source-grounded starter/runtime binding is next; no long-term node qualification or full matching claim yet.
+- Baseline cc03fce, clean V2 branch. Existing84 tests/type/build passed in Phase01; raw RAG summary cannot be treated as authoritative passage. Reuse existing gateway/store/UI and canonical source fixture; no new external upload.
+- Reuse selection: npm registry reports MiniSearch7.2.0/MIT; original repository documents custom tokenization. Prefer its small in-memory index plus native Intl.Segmenter over a new search engine or vector service. Representative Chinese/source-coverage tests must pass before adoption. Source research uses primary SEC/Investor.gov, IAS33 public overview and FINRA investor education; excerpts remain limited/attributed and jurisdiction-labeled.
+
+### Pre-flight and implementation checkpoint
+
+- Pack→retrieval: stable passage IDs/source hashes and objective bindings are shared; retrieval validates the complete pack and coverage before freezing. Retrieval→store/app: explicit node ID only; snapshots are cloned into existing SQLite JSON, not client-supplied data. Store/app→UI: allowlisted source metadata only; private source text, rubrics and references remain server-side. No conflicting shared interface found.
+- Ruling: retain the repository's spec/plan/log structure instead of the skill's disposable per-step workspace/scripts. The project requires durable run records and the already approved plan is a task checklist, not the helper script's brief format. Keep equivalent explicit RED/GREEN/command evidence here; cost if wrong is weaker automatic ledger enforcement, mitigated by actual test output and final review.
+- Source curation: 3 core nodes plus 1 ownership/per-share foundation (not 8 nodes). Primary issuer URLs/locators/usage/jurisdictions and exact mixed quote/editorial text hashes are in the pack; editorial summaries are labeled rather than passed off as verbatim source text. The existing approved probe file is unchanged.
+- Initial pack/retrieval tests failed at their expected missing-module boundary. Implemented validation, then passed duplicate/DAG/missing-source/objective/tamper cases and Chinese/English/no-match/partial-coverage retrieval cases. Integration tests then failed because create ignored nodeId (including empty-topic failures); implementation makes node explicit and server-owned, injects canonical criteria and rejects incomplete/fake passage declarations.
+- npm installed pinned minisearch@7.2.0; 40 packages audited, 0 reported vulnerabilities. MiniSearch with Intl.Segmenter passes representative Chinese/English queries; FlexSearch/SQLite were screened alternatives, not benchmarked or adopted. No custom index/ranking/vector platform.
+- Public/UI tests first failed on absent disclosure component, then all 14 Finance tests passed including frozen-original evaluation after a changed session snapshot/store restart. Entire suite:98/98; standalone typecheck and production build/artifact privacy check passed. Model/voice/original-record behavior remains covered by existing regressions.
+- Real API QA now starting under .data/qa-finance-005, separate learning records and the main shared usage ledger. No private learner history copied into QA, no new upload or GitHub push.
+
+### Real flow and browser checkpoint
+
+- All3 nodes successfully produced actual plans/guides with declared canonical sources. Profit full flow used6 calls; EPS and P/E used2 each;10 actual calls total, no failures/automatic retries/new upload. Saved model/effort and500/day ceiling unchanged.
+- Profit ready feedback was explicit and accepted equivalent free reasoning. Native browser primary Next entered a distinct cumulative-report→budget-card application. Final real assessment returned3 exact-quote-supported criteria; atomic store recorded1 session Independent,1 next-day recall,0 Retained. EPS/PE are teaching-only probes, not separately certified assessments. See evidence/acceptance.md and live-summary.json.
+- Browser draft survived focused refresh/resume; optional source disclosure and publisher URL worked; criterion details and early-review disable were observed. One native input-controller timeout recovered after re-observation; no duplicated request. Existing voice button preserved; no ambient audio or actual microphone trial.
+- Main learning tables/operations match the Phase01 backup; QA writes are isolated except the intentional shared usage ledger.98/98 suite, standalone typecheck, production build/private checks pass; fixtures, live receipts and data-preservation results are durable in evidence/.

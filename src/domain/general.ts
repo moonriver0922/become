@@ -1,3 +1,5 @@
+import type { Grounding } from "./curriculum";
+import { publicGrounding } from "./provenance";
 import {
   tableSchema,
   answerFieldSchema,
@@ -6,7 +8,8 @@ import {
   type AnswerDraft,
 } from "./task-presentation";
 import { z } from "zod";
-export const PROMPT_VERSION = "general-learning-policy-v1/stages-v6";
+export const PROMPT_VERSION =
+  "general-learning-policy-v1/stages-v7-finance-grounding";
 export const RUBRIC_VERSION = "general-evidence-v1";
 export const RECALL_INTERVAL = 86400000;
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -158,6 +161,7 @@ export type Assessment = {
   nextAction: string;
 };
 export type FrozenTask = {
+  grounding?: Grounding;
   id: string;
   data: Task;
   model: ModelStamp;
@@ -206,6 +210,8 @@ export type PracticeTurn = {
   at: number;
 };
 export type Session = {
+  grounding?: Grounding;
+  guideSourceIds?: string[];
   id: string;
   topic: string;
   preferences: Preferences;
@@ -366,7 +372,15 @@ export function evaluateEvidence(
   };
 }
 export function publicSession(s: Session) {
+  const currentGrounding = ["submitted", "complete"].includes(s.stage)
+    ? s.attempts.at(-1)?.task.grounding
+    : s.stage === "independent"
+      ? s.task?.grounding
+      : s.grounding
+        ? { ...s.grounding, declaredSourceIds: s.guideSourceIds }
+        : undefined;
   return {
+    sources: publicGrounding(currentGrounding),
     id: s.id,
     topic: s.topic,
     preferences: s.preferences,

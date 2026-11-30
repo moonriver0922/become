@@ -25,3 +25,7 @@ Guided practice should feel responsive and acknowledge demonstrated understandin
 ## Approved V2 direction /2026-11-30
 
 The owner approved incremental Finance-first development with general exploration retained. Begin with Phase01 platform validation, then a three-core-node learning slice with verified prerequisites; eight-node expansion follows actual use. Existing runtime remains the generic task007 pilot until these features are implemented. Reuse local prior work and compatible public/open-source/GitHub components with minimal changes. See the approved V2 candidate specification and task004 capability checkpoint; no live Zhihu/RAG success is inferred from approval.
+
+## Finance starter / task005
+
+An explicit curriculum choice now supplies enterprise profit/cash, EPS and P/E learning nodes with frozen objectives, source bindings and canonical criteria. Free-topic exploration retains its generic behavior; topic words do not silently select Finance. Entries show prerequisite suggestions, not certified completion. Guided practice/independent evidence remains session-level. Long-term learner-node state, scheduling and live Zhihu matching are later phases, not completed by this source-grounding slice.

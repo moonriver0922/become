@@ -7,10 +7,12 @@ export default function Explore({
   run,
   busy,
   configured,
+  curriculum = [],
 }: {
   run: Run;
   busy: boolean;
   configured: boolean;
+  curriculum?: { id: string; name: string; prerequisites: string[] }[];
 }) {
   const [topic, setTopic] = useState(""),
     [minutes, setMinutes] = useState(10),
@@ -93,6 +95,31 @@ export default function Explore({
           </button>
         </div>
       </form>
+      {curriculum.length > 0 && (
+        <div className="finance-entry">
+          <span className="eyebrow">股票与企业估值 · 从这里入门</span>
+          <div className="finance-nodes">
+            {curriculum.map((n) => (
+              <button
+                className="secondary"
+                key={n.id}
+                disabled={busy || voiceBusy || !configured}
+                onClick={() =>
+                  void run("create", null, {
+                    nodeId: n.id,
+                    preferences: { minutes, depth },
+                  })
+                }
+              >
+                <strong>{n.name}</strong>
+                <span className="caption">
+                  建议先了解：{n.prerequisites.join("、")}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {!configured && <p className="subtle">先到设置中连接学习服务。</p>}
     </section>
   );
