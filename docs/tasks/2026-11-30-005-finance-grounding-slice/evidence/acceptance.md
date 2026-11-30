@@ -24,4 +24,4 @@ Native in-app browser on loopback QA port3002 verified the actual built UI, sour
 
 Main user learning tables match the Phase01 consistent backup byte-for-value, excluding intentionally changed usage metadata: [preservation check](main-data-preservation.json). No migration or user record rewrite. No new remote upload/push/deployment.
 
-[Test output](tests.tap) · [Production build](build.log). Any subsequent review fixes and final rechecks are appended in the task log.
+[Test output](tests.tap) · [Production build](build.txt). Any subsequent review fixes and final rechecks are appended in the task log.
