@@ -2,7 +2,7 @@
 
 ## Ownership and synchronization
 
-The owner authorized a new private GitHub repository on2026-11-30. The synchronization task records the verified URL, visibility and remote commit; do not infer a successful push from a local commit alone. The local project remains in its original directory. Git stores source, the lockfile, safe environment template, original product design DOCX and reviewed English development records.
+The owner authorized a new private GitHub repository on2026-11-30. [moonriver0922/become](https://github.com/moonriver0922/become) was created private through the authenticated official UI and synchronized on branch main using the existing verified SSH identity. Origin is git@github.com:moonriver0922/become.git. The synchronization task records actual visibility and remote commit equality; do not infer a successful future push from a local commit alone. The local project remains in its original directory. Git stores source, the lockfile, safe environment template, original product design DOCX and reviewed English development records.
 
 Use Node22 from .nvmrc, copy .env.example to .env.local, run npm ci, then npm run dev. Paste/validate a personal official API key in local Settings. No saved key or learning history is available from GitHub. See README for normal verification commands.
 

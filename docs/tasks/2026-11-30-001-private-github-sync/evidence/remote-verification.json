@@ -1,0 +1,13 @@
+{
+  "checkedAt": "2026-11-30T19:31:43.853299+08:00",
+  "repository": "https://github.com/moonriver0922/become",
+  "owner": "moonriver0922",
+  "visibility": "private",
+  "visibilityEvidence": "Authenticated official General Settings explicitly says the repository is currently private; selected Private before creation.",
+  "transport": "Existing SSH identity authenticated as moonriver0922; no new key/token or broader grant.",
+  "branch": "main",
+  "localCommit": "752084f6a0f6d970acca65e7e9d06b573207ae49",
+  "remoteCommit": "752084f6a0f6d970acca65e7e9d06b573207ae49",
+  "equal": true,
+  "note": "Verified source/history synchronization before documentation completion commit; final HEAD equality is checked again after that push."
+}

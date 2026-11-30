@@ -1,5 +1,7 @@
 # Become
 
+Private source repository: [moonriver0922/become](https://github.com/moonriver0922/become), branch `main`.
+
 A private Chinese desktop Web pilot for adults: turn a changing interest into useful understanding, practice and an independently assessed application. Topic, time and depth are runtime inputs. The shared system policy plans, teaches and adapts; the application controls stages, immutable originals and evidence.
 
 Current implementation: [task 007](docs/tasks/2026-11-28-007-general-learning-implementation/spec.md). The narrow economics V1 was rejected after personal use; its records remain read-only in Growth. Product acceptance of the new experience is pending. See [feedback](docs/reviews/become-v1-pilot-feedback.md) and [general design](docs/specs/general-learning-workflow.md).
