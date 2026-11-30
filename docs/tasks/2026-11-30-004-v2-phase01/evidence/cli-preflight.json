@@ -1,0 +1,12 @@
+{
+  "installed": true,
+  "binaryPath": "/Users/wangguosheng/Library/Application Support/zhihu-cli/current/zhihu-cli",
+  "cliVersion": "0.6.3",
+  "skillVersion": "0.7.5",
+  "minRequired": "0.6.1",
+  "compatible": true,
+  "authConfigured": false,
+  "updateCheck": "unavailable/NETWORK_ERROR",
+  "businessCallsPerformed": 0,
+  "keyPrinted": false
+}

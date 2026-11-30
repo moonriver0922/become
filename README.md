@@ -46,6 +46,8 @@ Learning data lives in `.data/become.sqlite`. Generic tables coexist with preser
 
 ## Zhihu
 
+[Reference materials](docs/references/README.md) include the supplied [Zhihu Hackathon S3 technical guide](docs/references/zhihu-hackathon-s3-technical-guide.pdf).
+
 Official Skill0.7.5 and CLI0.6.3 are installed; Access Secret authentication and live product retrieval remain pending. Two original question links exist only in the archived V1 pool. This revision does not claim live Zhihu question matching or publication. A learner may save and copy their own contribution draft for voluntary manual sharing.
 
 ## Collaboration
@@ -57,6 +59,10 @@ Read [AGENTS.md](AGENTS.md), [task index](docs/tasks/README.md), current spec, p
 ## Practice and voice update
 
 Task007 R002 adds strong semantic practice feedback, an explicit primary next step after success, structured numerical materials/optional entry fields, a safe arithmetic scratchpad and user-started voice input. Open reasoning accepts equivalent methods rather than exact reference wording. Audio transcription returns editable text before submission. Permission denial and cancellation preserve typing; raw recordings are not saved by the app. Default call ceiling is now500/day per the owner's latest instruction. The first actual microphone permission/device check is for the user; synthetic provider/lifecycle checks are separate evidence.
+
+## V2 proposal
+
+The [candidate V2 specification](docs/specs/become-v2-candidate.md), [baseline/platform audit](docs/reviews/become-v2-baseline-audit.md) and [phased development roadmap](docs/plans/become-v2-development.md) reconcile the owner-proposed Finance-first upgrade. The owner approved Finance-first with general fallback and Phase01→three-core-node alpha execution. Phase01 is tracked in [task004](docs/tasks/2026-11-30-004-v2-phase01/spec.md); live Zhihu/RAG success remains to be verified.
 
 ## Project map
 

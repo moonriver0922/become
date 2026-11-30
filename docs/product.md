@@ -21,3 +21,7 @@ The original [DOCX](../artifacts/Become_Product_Design_v1.0_zh-CN.docx), [V1 spe
 ## R002 owner feedback corrections
 
 Guided practice should feel responsive and acknowledge demonstrated understanding. Correct answers/equivalent reasoning lead visibly to the next activity; optional critique must not force endless retries. Developing reasoning and critical errors are distinguished with one useful next focus. Structured numerical material, optional values/units, an arithmetic scratchpad and editable spoken reasoning reduce mechanical entry cost. Owner-authorized ceiling is now500/day. Live voice uses the existing provider API and does not establish hidden mental states or independent mastery merely from fluent speech.
+
+## Approved V2 direction /2026-11-30
+
+The owner approved incremental Finance-first development with general exploration retained. Begin with Phase01 platform validation, then a three-core-node learning slice with verified prerequisites; eight-node expansion follows actual use. Existing runtime remains the generic task007 pilot until these features are implemented. Reuse local prior work and compatible public/open-source/GitHub components with minimal changes. See the approved V2 candidate specification and task004 capability checkpoint; no live Zhihu/RAG success is inferred from approval.

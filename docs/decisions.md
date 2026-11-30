@@ -162,3 +162,7 @@ AI implementation choices: optional structured field entry alongside free reason
 ## D-020: Owner-authorized private source repository
 
 On2026-11-30 the owner explicitly requested organizing the project, creating a GitHub repository with private visibility and synchronizing the source. Use the verified moonriver0922 account and product name become unless an unrelated collision requires a unique name. Preserve the existing working directory. Include source/lockfile/safe configuration template/design and development records; exclude credentials, learner databases/audio, account observations, raw historical state snapshots and derived caches/renders. Initial Git commits and private push are authorized for this task; public publication, new collaborators, deployment and future unrelated pushes require their own authorization.
+
+## D-021: Approved V2 slice and reuse-first execution
+
+On2026-11-30 the owner approved the reviewed incremental V2 baseline: Finance-first with general exploration retained, Phase01 platform validation followed by the profit/EPS/P-E core slice with honest prerequisite handling, and eight-node expansion only after using that slice. The owner explicitly clarified that reuse includes public/open-source/GitHub solutions and local prior implementations. Before new work inspect compatible existing modules/tools/components, prefer minimal adaptation, and document demonstrated incompatibility before building anew. No public deployment, future GitHub push or arbitrary knowledge-file upload is included.

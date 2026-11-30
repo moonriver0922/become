@@ -1,0 +1,5 @@
+
+> become@0.1.0 typecheck
+> tsc --noEmit
+
+.next/types/routes.d 2.ts(55,8): error TS2300: Duplicate identifier 'LayoutProps'.

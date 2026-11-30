@@ -25,3 +25,7 @@ Owner trial should focus on clear advancement after a correct/on-point answer, u
 4. Revisit existing small issues when relevant: model list uses saved key, legacy read-only view omits some historical fields, and non-evaluation diagnostics use broad categories.
 
 This snapshot adds no public deployment, new product behavior, CI/release pipeline or license grant.
+
+## Proposed V2 follow-up
+
+The owner supplied a detailed incremental Finance-first V2 proposal on2026-11-30, explicitly pending implementation confirmation. See the [candidate specification](specs/become-v2-candidate.md), [baseline/API audit](reviews/become-v2-baseline-audit.md) and [development roadmap](plans/become-v2-development.md). Current runtime code remains4da614e. A fresh84-test baseline passed; live Zhihu/RAG, source uploads, node scheduling/migrations and V2 implementation have not started. The owner subsequently approved Finance-first/general fallback and Phase01→three-core-node alpha execution; task004 records actual results. Runtime V2 features remain unimplemented at the start of that task.

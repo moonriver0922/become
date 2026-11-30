@@ -1,0 +1,28 @@
+{
+  "checkedAt": "2026-11-30T20:34:12.058859+08:00",
+  "method": "Python sqlite3.Connection.backup / SQLite Online Backup API on consistent read snapshot",
+  "backup": ".data/backups/v2-phase01-20261130-203412/baseline.sqlite",
+  "restoredCopy": ".data/backups/v2-phase01-20261130-203412/restore-check.sqlite",
+  "backupMode": "0600",
+  "directoryMode": "0700",
+  "backupIntegrity": "ok",
+  "restoreIntegrity": "ok",
+  "foreignKeyViolations": 0,
+  "sourceBackupRestoreAllTableFingerprintsMatch": true,
+  "tableCounts": {
+    "attempts": 1,
+    "evaluations": 1,
+    "evidence": 1,
+    "exposures": 1,
+    "learning_operations": 104,
+    "learning_sessions": 2,
+    "operations": 5,
+    "provider_failures": 18,
+    "recalls": 0,
+    "sessions": 1,
+    "usage": 2
+  },
+  "privateTableFingerprints": ".data/backups/v2-phase01-20261130-203412/private-manifest.json",
+  "trackedData": false,
+  "liveSourceWritesPerformed": false
+}

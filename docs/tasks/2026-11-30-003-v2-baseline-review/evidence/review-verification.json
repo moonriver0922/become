@@ -1,0 +1,24 @@
+{
+  "baselineCommit": "4da614e3c08bc45d32858d99679ac63944395c2b",
+  "runtimeChangesFromBaseline": [],
+  "candidateDocuments": [
+    "docs/specs/become-v2-candidate.md",
+    "docs/plans/become-v2-development.md",
+    "docs/reviews/become-v2-baseline-audit.md"
+  ],
+  "localLinksValid": true,
+  "baselineTestsPassed": 84,
+  "pdfPages": 16,
+  "pdfTextRead": "all extracted text",
+  "pdfVisualPagesInspected": [
+    8,
+    13
+  ],
+  "liveZhihuRequests": 0,
+  "sourceUploads": 0,
+  "productCodeWritten": false,
+  "branchOrMigrationPerformed": false,
+  "builderQuestions": 3,
+  "resolvedAsProposedDefaults": 3,
+  "implementationApproval": "pending owner scope confirmation"
+}
