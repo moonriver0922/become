@@ -1,0 +1,127 @@
+{
+  "questionDiscovery": {
+    "live": true,
+    "query": "市盈率",
+    "Code": 0,
+    "items": [
+      {
+        "Title": "PE （市盈率）是什么意思？",
+        "Url": "https://www.zhihu.com/question/20245733"
+      },
+      {
+        "Title": "如果买入市盈率足够低，分红率足够高的股票，并长期持有，是不是能做到稳赚不赔？",
+        "Url": "https://www.zhihu.com/question/2076955063067620627"
+      },
+      {
+        "Title": "PE 几乎是最常见的估值手段，但哪些行业根本不适合用 PE 估值？为什么？",
+        "Url": "https://www.zhihu.com/question/1948394179483886989"
+      }
+    ],
+    "fields": [
+      "Title",
+      "Url"
+    ],
+    "callCount": 1
+  },
+  "zhihuSearch": {
+    "live": true,
+    "query": "市盈率",
+    "Code": 0,
+    "count": 3,
+    "responseFields": [
+      "HasMore",
+      "SearchHashId",
+      "Items"
+    ],
+    "itemFields": [
+      "Title",
+      "Headline",
+      "ContentType",
+      "ContentID",
+      "AuthorSignature",
+      "ContentText",
+      "Url",
+      "CommentCount",
+      "VoteUpCount",
+      "AuthorName",
+      "AuthorAvatar",
+      "AuthorBadge",
+      "AuthorBadgeText",
+      "EditTime",
+      "CreateTime",
+      "AuthorityLevel",
+      "RankingScore"
+    ],
+    "urls": [
+      "https://zhuanlan.zhihu.com/p/2104357114810578869",
+      "https://zhuanlan.zhihu.com/p/2109585771736966076",
+      "https://www.zhihu.com/question/2109241312964777022/answer/2109625564474746233"
+    ]
+  },
+  "answerSummaries": {
+    "live": true,
+    "questionUrl": "https://www.zhihu.com/question/20245733",
+    "Code": 0,
+    "count": 2,
+    "itemFields": [
+      "ContentType",
+      "ContentToken",
+      "Url",
+      "Summary"
+    ],
+    "paging": {
+      "IsEnd": false,
+      "NextOffset": 2
+    },
+    "fullAnswerReturned": false,
+    "nextPageProbe": {
+      "Code": 0,
+      "requestedOffset": 2,
+      "returnedItems": 1,
+      "itemFields": [
+        "ContentType",
+        "ContentToken",
+        "Url",
+        "Summary"
+      ],
+      "paging": {
+        "IsEnd": false,
+        "NextOffset": 3
+      },
+      "overlapWithFirstPage": false
+    }
+  },
+  "emptyDefaultBase": {
+    "live": true,
+    "visibility": "private",
+    "beforeItems": 0,
+    "emptyRagCode": 0,
+    "emptyRagItems": 0
+  },
+  "sourceUpload": {
+    "performed": true,
+    "Code": 0,
+    "fileName": "pe-source-probe.txt",
+    "bytes": 1119,
+    "afterItems": 1,
+    "providerOriginUrlReturned": false,
+    "firstChineseRagItems": 0,
+    "ragSourceGate": "Conditional: source-traceable summary recall passed; verbatim primary passage retrieval not demonstrated; use canonical local source resolution",
+    "successfulBaseScopedQuery": "市盈率",
+    "matchingUploadedId": true,
+    "baseAlias": "phase01-private-default-base"
+  },
+  "rawResponses": "Ignored .data/zhihu-phase01, scrubbed and0600; no credential values in this receipt.",
+  "currentOfficialDocs": "https://developer.zhihu.com/docs?key=knowledge_search",
+  "currentDocumentedRagItemFields": {
+    "required": [
+      "Content",
+      "KnowledgeBaseID",
+      "DocName"
+    ],
+    "optional": [
+      "RecallContentID",
+      "OriginUrl"
+    ]
+  }
+}

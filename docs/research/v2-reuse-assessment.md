@@ -8,7 +8,7 @@ Checked2026-11-30 for Phase01. The owner explicitly requires searching both publ
 | --- | --- | --- |
 | Model gateway/config/quotas | src/server/learning-model.ts, model-config.ts and existing OpenAI SDK | Reuse unchanged; no new model wrapper/framework; baseline84 tests pass |
 | Stages/evidence/drafts/recall | learning-app.ts, learning-store.ts, general.ts, Answer/Studio/Growth/VoiceInput | Extend later at explicit node/resource seams; preserve immutable attempts, transactions, semantic feedback and voice lifecycle |
-| Zhihu capability probes | Installed official CLI0.6.3 / Skill0.7.5 | Reuse the verified absolute binary path and documented CLI commands; no custom HTTP/signature/client implementation for Phase01. Compatible locally, auth absent; optional update check unavailable, not proof of latest version |
+| Zhihu capability probes | Installed official CLI0.6.3 / Skill0.7.5 | Reuse the verified absolute binary path and documented CLI commands; no custom HTTP/signature/client implementation for Phase01. R001 initial observation: compatible locally, auth not configured then; R002 now verifies environment auth and intended API calls. Optional update status was unavailable, not proof of latest version |
 | Consistent SQLite backup | [SQLite Online Backup API](https://www.sqlite.org/backup.html), exposed by Python standard-library sqlite3.Connection.backup | Reused on a consistent read snapshot; backup and independent restored copy pass integrity and whole-table fingerprint comparisons. No new backup service/dependency or raw main-file copy |
 | Contracts/testing | Existing Zod, node:test/tsx, SQLite failure-injection fixtures | Keep tools and locked versions; no replacement validation or test framework |
 
@@ -27,3 +27,7 @@ Both public repositories and their original documentation were inspected online;
 ## Selection rule for subsequent implementation
 
 First benchmark the existing options on a small source-attributed Finance corpus. Choose the smallest compatible component/configuration that passes required retrieval/source tests. Implement only a thin application contract/adapter for node/version/provenance boundaries. Build a new search engine or framework only if checked options have a recorded material incompatibility; document the minimum custom work, costs and tests before writing it. No broad refactor or new infrastructure is justified by Phase01.
+
+## Phase01 live follow-up
+
+The configured official CLI successfully exercised quotas, discovery/search/answer paging, approved source upload, base listing and RAG without a replacement client. Current web docs add required per-document IDs/names beyond the earlier installed contract. Actual RAG returns the provider Abstract for this source; a thin canonical-source resolver is still needed at the grounding seam. This finding favors reusing the CLI/provider with minimal provenance adaptation rather than treating remote summary text as a new home-built knowledge engine. No production resolver/retriever was implemented in Phase01.

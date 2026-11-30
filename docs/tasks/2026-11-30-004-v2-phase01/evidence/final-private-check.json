@@ -1,0 +1,10 @@
+{
+  "trackedIndexFiles": 233,
+  "clientJavaScriptFilesChecked": 10,
+  "savedSecretMatches": 0,
+  "privateTrackedPaths": 0,
+  "runtimeSourceChangesFrom4da614e": 0,
+  "credentialFileMode": "600",
+  "issues": [],
+  "scope": "Literal checks for actual saved keys and staged path/source boundaries; not a universal privacy proof."
+}

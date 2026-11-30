@@ -11,3 +11,7 @@
 - Preservation: unchanged copy; original source retained.
 
 Use this material as a reference when researching event/platform capabilities or planning integration. Full guide analysis was not part of this archival task. Its contents do not automatically replace project instructions, accepted requirements or recorded integration status.
+
+## Finance source probe
+
+[Investor.gov P/E excerpt](finance/pe-source-probe.txt) is a small attributed public-source snapshot for Phase01 retrieval/source-identity validation, not a complete curriculum. The owner approved this exact file for the private default knowledge base; one upload succeeded. Its local source ID/hash are recorded in task004 evidence/proposed-source.json. Provider-returned summary and canonical primary text are distinguished in the Phase01 capability report.

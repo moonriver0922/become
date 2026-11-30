@@ -1,0 +1,15 @@
+{
+  "sourceId": "FIN-SOURCE-INVESTORGOV-PE-PROBE-v1",
+  "path": "docs/references/finance/pe-source-probe.txt",
+  "bytes": 1119,
+  "sha256": "a9e9a003424aec2121b616ac8f35268da5c4c9e946c11cd452d6e682dfbfa17c",
+  "originUrl": "https://www.investor.gov/introduction-investing/investing-basics/glossary/price-earnings-pe-ratio",
+  "purpose": "Phase01 designated knowledge/source mapping probe",
+  "uploadAuthorized": true,
+  "targetVisibility": "private",
+  "targetBeforeCount": 0,
+  "authorization": "Owner explicitly approved this exact file and private default base in the async question reply",
+  "authorizedAt": "2026-11-30T20:48:28.780904+08:00",
+  "targetBaseAlias": "phase01-private-default-base",
+  "targetBaseIdSha256": "4f5da3c281dfd5397b5992440afcef2c7f558fa3dd6783da7a85b401be5f4583"
+}

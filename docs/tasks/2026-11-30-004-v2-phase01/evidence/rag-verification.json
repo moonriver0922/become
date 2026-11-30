@@ -1,0 +1,43 @@
+{
+  "checkedAt": "2026-11-30T20:56:35.573802+08:00",
+  "sourceId": "FIN-SOURCE-INVESTORGOV-PE-PROBE-v1",
+  "file": "docs/references/finance/pe-source-probe.txt",
+  "canonicalSha256": "a9e9a003424aec2121b616ac8f35268da5c4c9e946c11cd452d6e682dfbfa17c",
+  "publisherUrl": "https://www.investor.gov/introduction-investing/investing-basics/glossary/price-earnings-pe-ratio",
+  "uploadCode": 0,
+  "uploadCount": 1,
+  "uploadedBytes": 1119,
+  "listedItemsAfter": 1,
+  "successfulQuery": "市盈率",
+  "queryScope": "explicit designated base",
+  "resultFields": [
+    "Content",
+    "KnowledgeBaseID",
+    "DocName",
+    "RecallContentID"
+  ],
+  "documentIdentityMatchesUploadAndList": true,
+  "contentChunkCount": 1,
+  "contentSha256": [
+    "4c7c11550f02511184a6d3d15d197f2ff673e80387be393b8cd6d7f8542afdd3"
+  ],
+  "returnedContentEqualsProviderAbstract": true,
+  "returnedContentIsVerbatimCanonicalPassage": false,
+  "providerOriginUrlReturned": false,
+  "publisherMapping": "Verified local source record maps the identical RecallContentID/filename/base to the approved canonical file/hash/public publisher URL. Provider did not return the publisher URL.",
+  "negativeQuery": "债券久期的计算公式",
+  "negativeItems": 0,
+  "earlyEmptyQueries": [
+    "rag-positive",
+    "rag-positive-english",
+    "rag-after-initialization"
+  ],
+  "rootCauseOfEarlyEmptyResults": "not established; timing/language/query differences were not isolated sufficiently",
+  "nativeSummaryRecallGate": "passed for this designated document and query",
+  "verbatimPrimaryPassageGate": "not demonstrated",
+  "productionGroundingDecision": "Resolve retrieved document ID to verified canonical local source and freeze that text; remote summary alone is insufficient teaching/evaluation evidence.",
+  "designatedBaseAlias": "phase01-private-default-base",
+  "providerItemAlias": "phase01-approved-source-item",
+  "providerItemIdSha256": "9ab4f94c5ead722c44c57d538212ea895c3fadf3822f0949bb8f5c2d52f6abab",
+  "privateIdentityMap": "Ignored .data/zhihu-phase01/private-identities.json (0600)"
+}

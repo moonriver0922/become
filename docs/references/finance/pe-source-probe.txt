@@ -1,0 +1,13 @@
+SOURCE RECORD: FIN-SOURCE-INVESTORGOV-PE-PROBE-v1
+Title: Price-earnings (P/E) Ratio
+Issuer: U.S. Securities and Exchange Commission, Investor.gov
+Origin URL: https://www.investor.gov/introduction-investing/investing-basics/glossary/price-earnings-pe-ratio
+Captured: 2026-11-30 (Asia/Hong_Kong)
+Scope: introductory U.S. investor-education glossary; no market prices or investment recommendation.
+Purpose: small source-attribution and knowledge-retrieval probe, not a complete Finance curriculum.
+
+VERBATIM SOURCE PASSAGE
+A company's P/E ratio is a way of gauging whether the stock price is high or low compared to the past or to other companies. The ratio is calculated by dividing the current stock price by the current earnings per share. Earnings per share are calculated by dividing the earnings for the past 12 months by the number of common shares outstanding.
+
+END OF SOURCE PASSAGE
+Attribution note: retain the source URL and this record ID when using this excerpt. Do not infer accounting details beyond this introductory passage; a production node requires a separately reviewed curriculum and source version.

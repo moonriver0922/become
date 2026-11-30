@@ -1,0 +1,27 @@
+{
+  "Code": 0,
+  "Message": "success",
+  "Data": [
+    {
+      "APIID": "question_discovery",
+      "APIName": "问题发现",
+      "TotalQuota": 100,
+      "TotalUsed": 3,
+      "RemainingQuota": 97
+    },
+    {
+      "APIID": "knowledge",
+      "APIName": "知识库",
+      "TotalQuota": 500,
+      "TotalUsed": 9,
+      "RemainingQuota": 491
+    },
+    {
+      "APIID": "zhihu_search",
+      "APIName": "知乎搜索",
+      "TotalQuota": 5000,
+      "TotalUsed": 1,
+      "RemainingQuota": 4999
+    }
+  ]
+}

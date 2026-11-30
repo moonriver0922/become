@@ -1,0 +1,17 @@
+{
+  "question_discovery": {
+    "beforeRemaining": 100,
+    "afterRemaining": 97,
+    "usedDelta": 3
+  },
+  "knowledge": {
+    "beforeRemaining": 500,
+    "afterRemaining": 491,
+    "usedDelta": 9
+  },
+  "zhihu_search": {
+    "beforeRemaining": 5000,
+    "afterRemaining": 4999,
+    "usedDelta": 1
+  }
+}

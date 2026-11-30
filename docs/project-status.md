@@ -29,3 +29,7 @@ This snapshot adds no public deployment, new product behavior, CI/release pipeli
 ## Proposed V2 follow-up
 
 The owner supplied a detailed incremental Finance-first V2 proposal on2026-11-30, explicitly pending implementation confirmation. See the [candidate specification](specs/become-v2-candidate.md), [baseline/API audit](reviews/become-v2-baseline-audit.md) and [development roadmap](plans/become-v2-development.md). Current runtime code remains4da614e. A fresh84-test baseline passed; live Zhihu/RAG, source uploads, node scheduling/migrations and V2 implementation have not started. The owner subsequently approved Finance-first/general fallback and Phase01→three-core-node alpha execution; task004 records actual results. Runtime V2 features remain unimplemented at the start of that task.
+
+### Phase01 live validation result
+
+Task004 verified actual authentication/quota, topic discovery/search, answer paging, and one approved source upload/document-linked recall. RAG returned a provider summary rather than the verbatim primary passage; canonical local source resolution is the approved grounding fallback for the first slice. Runtime learner integration and the three-node curriculum/engine remain future work. See docs/research/v2-phase01-capabilities.md for actual fields, early empty results, source limitations and cost metadata.

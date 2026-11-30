@@ -1,0 +1,19 @@
+{
+  "checkedAt": "2026-11-30T21:04:36.363115+08:00",
+  "phaseGate": "conditional / awaiting owner acceptance",
+  "liveAuthAndQuestionApis": "verified",
+  "singleApprovedUpload": "verified",
+  "documentLinkedSummaryRecall": "verified",
+  "verbatimPrimaryPassageRecall": "not demonstrated",
+  "canonicalResolverAndLocalRetriever": "not implemented; required before grounded teaching",
+  "humanLearningAndThreeNodeAlpha": "not implemented/verified",
+  "sourceHashUnchanged": true,
+  "evidenceJsonValid": true,
+  "localReportLinksValid": true,
+  "localCredentialMode": "0600",
+  "openaiModel": "gpt-6.2-sol",
+  "effort": "medium",
+  "modelDailyCeiling": 500,
+  "remotePushPerformed": false,
+  "originalKeychainProcedureCompleted": false
+}

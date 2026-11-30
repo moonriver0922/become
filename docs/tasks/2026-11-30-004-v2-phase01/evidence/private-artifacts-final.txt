@@ -1,0 +1,5 @@
+
+> become@0.1.0 check:artifacts
+> node scripts/check-build.mjs
+
+Build artifacts omit private configuration/data traces and server-only assessment/config markers.

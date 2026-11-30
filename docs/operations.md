@@ -18,7 +18,7 @@ Restart the server after production builds/server-class changes. Derived .next o
 
 Use BECOME_DB_PATH=.data/qa-general-007/become.sqlite, BECOME_USAGE_DB_PATH=.data/become.sqlite and BECOME_SETTINGS_PATH=.data/qa-general-007/settings.env with port3001. This separates learning/configuration writes and shares the established local usage ledger. Do not print keys or actual learner originals. QA artifacts are not participant learning evidence. A test settings file containing a copied key remains ignored and0600; do not include it in evidence/builds.
 
-Official Zhihu Skill/CLI remain installed. Access Secret auth and live retrieval are pending; do not claim the settings/model work also connected Zhihu. User-assisted login/auth is separate. No automatic publication is authorized.
+Official Zhihu Skill/CLI remain installed. Phase01 now verifies environment-based Access Secret auth and actual API access; product integration remains pending, and the earlier settings/model work did not itself connect Zhihu. User-assisted login/auth is separate. No automatic publication is authorized.
 
 ## R002 resource and voice operation
 
@@ -30,4 +30,8 @@ Recording requires a browser that exposes MediaRecorder/getUserMedia and a secur
 
 Use the dedicated v2/finance-alpha branch in the existing checkout. Restore rehearsal metadata is recorded in task2026-11-30-004-v2-phase01/evidence/backup-verification.json; actual backup/restored databases stay ignored and0600 under .data/backups. Reuse SQLite's built-in online backup API rather than copying only a live WAL database's main file. No live migration has run.
 
-Optional ZHIHU_ACCESS_SECRET is server-only and can be placed in ignored0600 .env.local for Phase01 validation; it is distinct from OPENAI_API_KEY and browser login. The official CLI supports the process environment. Load it through the existing Node env-file support and invoke the official CLI without putting secrets in shell arguments/output. Do not source untrusted env text as shell code. No secret is included in the template. Account/business verification remains pending until actual credentials and responses exist.
+Optional ZHIHU_ACCESS_SECRET is server-only and can be placed in ignored0600 .env.local for Phase01 validation; it is distinct from OPENAI_API_KEY and browser login. The official CLI supports the process environment. Load it through the existing Node env-file support and invoke the official CLI without putting secrets in shell arguments/output. Do not source untrusted env text as shell code. No secret is included in the template. Account/business verification must be supported by actual responses; Phase01 has now recorded these, while learner-product integration remains pending.
+
+### Phase01 live credential and RAG follow-up
+
+The local environment credential has now succeeded against intended quota/business endpoints using the official CLI. This does not change keychain settings or authorize personal-data sweeps. One owner-approved source file is present in the private default base; do not re-upload blindly. Current live docs note first-use Zhida knowledge initialization. Actual successful RAG carried document IDs and a summary; primary-source grounding must resolve the local canonical file/version. See the Phase01 report for the exact limits; no live product integration or new API secret in tracked files.

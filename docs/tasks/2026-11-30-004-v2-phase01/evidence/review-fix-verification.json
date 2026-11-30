@@ -1,0 +1,10 @@
+{
+  "privateIdentifiersInTrackedReceipts": 0,
+  "trackingParametersInPublicProofLinks": 0,
+  "privateIdentityMapMode": "0o600",
+  "currentAuthStatusConsistent": true,
+  "originalKeychainStepClaimedComplete": false,
+  "conditionalGroundingExplicit": true,
+  "reviewIssuesResolved": 3,
+  "tests": "Meaningful pre/post metadata/status scan, source hash and quota arithmetic assertions; no runtime change."
+}

@@ -9,9 +9,9 @@ Execute sequentially using writing-plans/executing-plans discipline and the task
 - [x] 1. Record scope approval and reuse-first rule; update AGENTS.md and affected V2/status documents. Inventory local modules/installed CLI and public OSS before choosing new components.
 - [x] 2. Create v2/finance-alpha in the existing checkout, preserving pending authorized reference/planning work; checkpoint reviewed docs/config. Use sqlite3.Connection.backup on a consistent read snapshot;0600 ignored backup and restored copy; compare deterministic whole-table fingerprints and integrity.
 - [x] 3. Run baseline npm test, npm run typecheck and npm run build sequentially as needed; reuse existing locked dependencies. Review only sanitized metadata, not participant answer text.
-- [ ] 4. Configure local Zhihu credentials with owner help if absent, then use the official absolute CLI path for a bounded auth/quota/discovery/search/answer-summary probe. Inspect actual fields/pagination and stop on auth/permission/rate limits. No default profile/creator reads.
-- [ ] 5. Inspect only needed knowledge bases/items. Reuse accessible known material if attributable; otherwise prepare one exact source-file/base upload for owner approval. Verify actual passage/source mapping; do not upload the event guide as Finance knowledge.
-- [ ] 6. Record capability/reuse/error matrix and live results; preserve unmet gates explicitly. One sequential fresh final review if deliverables are complete, with no delegated implementation or secret/participant reads. Verify docs/links/ignored paths, commit focused local records and hand off for phase acceptance.
+- [x] 4. Configure local Zhihu credentials with owner help if absent, then use the official absolute CLI path for a bounded auth/quota/discovery/search/answer-summary probe. Inspect actual fields/pagination and stop on auth/permission/rate limits. No default profile/creator reads.
+- [x] 5. Inspect only needed knowledge bases/items. Reuse accessible known material if attributable; otherwise prepare one exact source-file/base upload for owner approval. Verify actual passage/source mapping; do not upload the event guide as Finance knowledge.
+- [x] 6. Record capability/reuse/error matrix and live results; preserve unmet gates explicitly. One sequential fresh final review if deliverables are complete, with no delegated implementation or secret/participant reads. Verify docs/links/ignored paths, commit focused local records and hand off for phase acceptance.
 
 ## Review focus
 
