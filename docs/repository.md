@@ -19,3 +19,9 @@ Historical task logs are preserved. Their local-only evidence links may not reso
 ## Future changes
 
 Continue using task specs/plans/logs and keep the task index authoritative. Make focused local commits; push only within explicit authorization for the current task. This task authorizes the initial private sync, not all future publication, deployment, repository visibility changes or uploads of excluded data. Never force-push or overwrite unrelated remote history during routine sync. Verify git status and the staged file list before committing.
+
+## Owner-authorized V2 update /2026-12-01
+
+The owner explicitly requested synchronizing the current GitHub updates. Publish the existing v2/finance-alpha commit history plus reviewed synchronization records to the same private origin, with normal non-force Git/SSH push. Keep main/default-branch/visibility/collaborators unchanged. The branch includes the technical reference, Phase01 verification and the source-backed Finance starter/final integrity fixes. README points users to the V2 branch so a default-main clone is not mistaken for this update.
+
+Actual outgoing-data checks, offline verification and remote-ref equality are recorded in [the update task](tasks/2026-12-01-001-github-update/log.md). This dated instruction authorizes this update; future unrelated pushes still need current authorization. Product acceptance remains independent of source synchronization.

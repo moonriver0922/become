@@ -1,6 +1,6 @@
 # Become
 
-Private source repository: [moonriver0922/become](https://github.com/moonriver0922/become), branch `main`.
+Private source repository: [moonriver0922/become](https://github.com/moonriver0922/become). Current V2 development: [`v2/finance-alpha`](https://github.com/moonriver0922/become/tree/v2/finance-alpha); default branch `main` preserves the earlier source snapshot.
 
 A private Chinese desktop Web pilot for adults: turn a changing interest into useful understanding, practice and an independently assessed application. Topic, time and depth are runtime inputs. The shared system policy plans, teaches and adapts; the application controls stages, immutable originals and evidence.
 
@@ -81,6 +81,8 @@ The [candidate V2 specification](docs/specs/become-v2-candidate.md), [baseline/p
 See [current development status](docs/project-status.md) and [repository/data boundaries](docs/repository.md). Git synchronizes source and reviewed records; local keys, learning history, audio, account observations and raw historical state captures are excluded. Some historical task links refer to local-only evidence and are intentionally unavailable in a fresh clone.
 
 ## Source-backed Finance starter
+
+For the V2 starter after cloning, run `git fetch origin` and `git switch v2/finance-alpha` before installing the locked dependencies. The default branch is intentionally retained as the earlier comparison baseline.
 
 Explore retains free topic input and adds enterprise profit/cash → EPS → P/E entries. Each entry freezes the current pack/node/objectives/rubric and retrieved canonical passages; suggestions identify prerequisites without claiming they have been certified. Studio offers optional original-publisher links and explicitly labels local verified source mode. No actual learning-node scheduler, multi-session node certification, eight-node course or live Zhihu ability matching is claimed by this slice.
 

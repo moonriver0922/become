@@ -1,0 +1,20 @@
+{
+  "checkedAt": "2026-12-01T16:58:26+08:00",
+  "repository": "moonriver0922/become",
+  "visibility": "private",
+  "metadataSource": "Connected GitHub get_repo",
+  "defaultBranch": "main",
+  "remoteMainBefore": "4da614e3c08bc45d32858d99679ac63944395c2b",
+  "targetBranch": "v2/finance-alpha",
+  "targetExistedBefore": false,
+  "reviewedSourceHead": "47db7c90a0d73b737386e05d998938426a75d7f8",
+  "node": "v22.23.2",
+  "checks": {
+    "npm test": "passed106/106,0 failures",
+    "npm run typecheck": "passed",
+    "npm run check:artifacts": "passed",
+    "freshProductionBuild": "not run: documentation/synchronization only; previous task verified the unchanged source build",
+    "modelCalls": "not run/not needed; no model budget used"
+  },
+  "publication": "pending; actual ref equality will be appended after push"
+}

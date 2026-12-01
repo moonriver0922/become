@@ -1,0 +1,13 @@
+{
+  "head": "47db7c90a0d73b737386e05d998938426a75d7f8",
+  "base": "4da614e3c08bc45d32858d99679ac63944395c2b",
+  "outgoingCommits": 5,
+  "uniqueBlobsScanned": 125,
+  "configuredCredentialValuesChecked": 2,
+  "blockedPaths": [],
+  "actualCredentialHits": [],
+  "credentialLikeCandidates": [],
+  "oversizeFiles": [],
+  "method": "All outgoing commit trees and unique new blobs checked locally; no credential values printed or uploaded.",
+  "passed": true
+}

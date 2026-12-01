@@ -1,0 +1,28 @@
+npm test
+ok 106 - review: quota exhaustion returns an explicit non-retryable quota message before transcription
+  ---
+  duration_ms: 3.379583
+  type: 'test'
+  ...
+1..106
+# tests 106
+# suites 0
+# pass 106
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3426.068209
+
+npm run typecheck
+
+> become@0.1.0 typecheck
+> tsc --noEmit
+
+
+npm run check:artifacts
+
+> become@0.1.0 check:artifacts
+> node scripts/check-build.mjs
+
+Build artifacts omit private configuration/data traces and server-only assessment/config markers.
