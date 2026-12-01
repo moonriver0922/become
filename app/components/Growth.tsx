@@ -59,7 +59,9 @@ export default function Growth({
                 }
               >
                 <div className="node-step-head">
-                  <span className="node-index">{i + 1}</span>
+                  <span className={"stage-pill level-" + (node.level ?? 2)}>
+                    {node.stageLabel || `L${i + 1}`}
+                  </span>
                   <span className="pill node-badge">
                     {node.needsConsolidation
                       ? "待巩固"

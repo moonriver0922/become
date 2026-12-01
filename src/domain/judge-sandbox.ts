@@ -49,6 +49,277 @@ export const JUDGE_PE_TRANSFER: ZhihuLink = {
   reason: "高阶综合迁移匹配题（与入门问题严格区分曝光）",
 };
 
+export const JUDGE_LEV_ORIGIN: ZhihuLink = {
+  id: "zhihu-2093467407721424393",
+  title: "请教一下各位，用5%利息的资金上杠杆长期持有纳指，可以这样操作吗？",
+  url: "https://www.zhihu.com/question/2093467407721424393",
+  source: "verified_seed",
+  verifiedAt: "2026-12-01",
+  reason: "经官方 zhihu-cli question recommend 实测核验的真实杠杆争议提问",
+};
+
+export const JUDGE_LEV_TARGET: ZhihuLink = {
+  id: "zhihu-2099850512648750451",
+  title: "价值投资，到底该不该加杠杆？",
+  url: "https://www.zhihu.com/question/2099850512648750451",
+  source: "verified_seed",
+  verifiedAt: "2026-12-01",
+  reason: "同节点未曝光真实知乎争议题，用于独立排雷后的社区回响",
+};
+
+export const JUDGE_LEV_HOOK = {
+  scenario:
+    "你拿 100 块买了一只 2 倍杠杆产品（比如港股常见的两倍做多海力士 7709 这类单日杠杆 ETF）：第 1 天标的跌了 10%，第 2 天标的又涨回 10%。",
+  prompt: "两天一跌一涨几乎打平，你觉得你账户里现在还剩多少钱？",
+  optionA: "差不多还是 100 块，一跌一涨互相抵消了",
+  optionB: "不仅没回本，还凭空亏掉了一截（只剩 96 块）",
+};
+
+export const JUDGE_LEV_STORY: StoryGuide = {
+  analogyTitle: "亲手算完这笔账：100 → 80 → 96，那 4 块钱去哪了？",
+  analogyBody:
+    "第一天标的跌 10%，2 倍杠杆直接跌 20%，100 块变成【80 块】；第二天标的涨 10%，2 倍杠杆是在 80 块基数上算涨 20%，变成 80 × 1.2 = 【96 块】——哪怕标的涨回原价，你的本金照样被震荡啃掉一块。",
+  analogyHighlights: [
+    { label: "第 1 天（标的 -10% × 2）", value: "100 → 80 元", tone: "negative" },
+    { label: "第 2 天（标的 +10% × 2）", value: "80 → 96 元", tone: "neutral" },
+    { label: "标的涨回原价时", value: "仍倒亏 -2.2%", tone: "negative" },
+  ],
+  mechanismTitle: "剥开真相：原来这叫「每日复位」与「波动率损耗」",
+  mechanismSummary:
+    "不管是港股【两倍做多海力士（7709）】还是美股 2x/3x 杠杆 ETF，都藏着两个散户最容易忽略的底层规则：",
+  mechanismPoints: [
+    "【单日目标，每天复位】：这类产品只保证「今天一天」是标的涨跌幅的 2 倍；每天收盘后按新净值重新调整敞口，不保证多日或长期累计也是 2 倍。",
+    "【下跌基数变小，回本要涨更多】：跌 20% 后只剩 80 块，要回 100 块得涨 25%。2 倍杠杆把日常震荡放大后，【复利衰减】呈平方级变大。",
+    "【横盘高波动最伤本金】：哪怕正股来回坐过山车半年回到原点，2 倍杠杆净值也会一路阴跌——这就是【波动率损耗】。",
+  ],
+  contrastRows: [
+    {
+      label: "常见以为",
+      surface: "标的今年涨了 10%，买【2 倍杠杆】年底肯定赚 20%",
+      reality: "只跟踪【单日 2 倍】，多日震荡下来可能只赚 5% 甚至倒亏",
+    },
+    {
+      label: "涨跌抵消",
+      surface: "先跌 10% 再涨 11.1% 回原点，杠杆账户也该回本",
+      reality: "2x 账户：100 × 0.8 × 1.222 = 【97.8 元】，正股平盘照样亏",
+    },
+    {
+      label: "适用方式",
+      surface: "像普通宽基指数一样【长期定投锁仓】",
+      reality: "SEC 明确警示【每日复位】损耗，不适合作为长期买入持有底仓",
+    },
+  ],
+  keyRule: "单日杠杆产品只放大「每一天的波浪」，而在【来回震荡】里，浪越大、你的本金被磨掉得越快。",
+  caseWalkthrough: {
+    title: "真实市场解剖：为什么热门科技股 2 倍做多 ETF，看对方向照样亏钱？",
+    context: "以半导体/AI 热门股（如两倍做多海力士、两倍做多英伟达这类单日 2x 产品）的高波动行情为例：",
+    steps: [
+      {
+        tag: "① 冲动上车",
+        headline: "看好半导体周期，满仓买进 2x 杠杆想赚双倍",
+        detail: "心想只要三个月后标的涨 15%，拿住 2 倍杠杆就能稳赚 30%。",
+      },
+      {
+        tag: "② 剧烈震荡",
+        headline: "中途连续大涨大跌，触发高频「每日复位」",
+        detail: "科技股单周频现 -8%、+9%、-7%、+8% 的过山车，每次大跌后【基数缩水】，反弹涨不回原高点。",
+      },
+      {
+        tag: "③ 隐形失血",
+        headline: "三个月后标的涨回原点，杠杆账户却亏了 10%+",
+        detail: "没有暴雷、也没买错方向，但【波动率损耗】+ 融资成本已经把本金磨掉一大截。",
+      },
+    ],
+    verdict: "买任何带倍数的产品前，先核对是不是【单日复位杠杆】，绝不拿短期交易工具当长期底仓。",
+  },
+  checks: [
+    {
+      id: "chk-lev-flat",
+      scenario:
+        "某热门半导体股票经历一个月剧烈震荡后，收盘价刚好回到一个月前的原点（累计涨跌幅 0%）。",
+      prompt: "如果你一直拿着它的【2 倍单日做多 ETF】，你的收益大概率是？",
+      optionA: "也是 0%，毕竟正股一个月根本没跌",
+      optionB: "大概率出现亏损，因为剧烈震荡叠加【每日复位】产生了波动率损耗",
+      recommended: "B",
+      feedbackA: "正股平盘不代表杠杆产品平盘。中途剧烈上下震荡叠加 2x 每日复位，会持续磨损净值。",
+      feedbackB: "抓得很准。横盘高波动市是单日杠杆最吃亏的环境，正股回原点时杠杆净值往往已经缩水。",
+      takeaway: "标的横盘震荡时，【单日 2x 杠杆】会持续磨损本金。",
+    },
+    {
+      id: "chk-lev-long",
+      scenario:
+        "群里有人说：「我看好纳指和科技龙头未来 3 年，直接买 2 倍做多杠杆 ETF 锁仓 3 年躺赢，稳赚双倍收益。」",
+      prompt: "这句话最核心的盲点在哪里？",
+      optionA: "把【单日杠杆倍数】当成了【长期累计倍数】，忽视了波动损耗与持有风险边界",
+      optionB: "完全正确，拿得越久杠杆复利越稳赚",
+      recommended: "A",
+      feedbackA: "准确。多日累计表现会因波动率显著偏离固定倍数，单日杠杆产品不适合无脑长期买入持有。",
+      feedbackB: "忽略了中途回撤和波动率损耗。震荡或大回撤会严重侵蚀本金，不能当长期底仓。",
+      takeaway: "【每日复位杠杆】不是长期定投工具，必须先核验波动与回撤边界。",
+    },
+  ],
+  lens: {
+    title: "杠杆磨损排雷透镜",
+    corePrinciple: "单日杠杆产品按天【每日复位】，震荡越剧烈，【波动率损耗】吃本金越狠。",
+    trap: "以为“标的跌 10% 涨 10% 能打平”或“长期拿 2 倍杠杆必赚双倍”。",
+    truth: "单日 2x 不等于长期 2x，横盘大波动下正股不跌你也会持续亏钱。",
+    checkpoints: [
+      "先查产品说明书是不是【单日复位（Daily Reset）】结构",
+      "评估标的【历史波动率】：越爱上蹿下跳，损耗越重",
+      "明确这是短期工具而非【长期买入持有】底仓，绝不盲目满仓扛震荡",
+    ],
+  },
+};
+
+export const JUDGE_LEV_XRAY_SOURCES = [
+  {
+    issuer: "U.S. SEC / Investor.gov",
+    title: "Updated Investor Bulletin: Leveraged and Inverse ETFs",
+    locator: "Daily Reset & Compounding Volatility Risk",
+    url: "https://www.investor.gov/introduction-investing/investor-alerts-bulletins/updated-investor-bulletin-leveraged-and-inverse-etfs",
+    version: "2026-12-01-v1",
+    passageHashes: [
+      "c5041eec2887ee57…（单日复位机制核验摘要）",
+      "6c154859c0ed9f2e…（波动率损耗与持有边界摘要）",
+    ],
+    retriever: "MiniSearch 7.2.0 + Node 22 Intl.Segmenter（本地权威原文冻结）",
+    whyLocalCanonical:
+      "L1 用「两倍做多海力士 7709 跌 10% 涨 10% 仍亏钱」零门槛破冰，底层原理与评分标准依然锚定 SEC 官方公告 SHA-256 冻结文本，杜绝闲聊幻觉。",
+  },
+  {
+    issuer: "U.S. SEC",
+    title: "Beginners’ Guide to Financial Statements",
+    locator: "Income Statements & Cash Flow Statements",
+    url: "https://www.sec.gov/about/reports-publications/beginners-guide-financial-statements",
+    version: "2026-11-30-v1",
+    passageHashes: [
+      "46c18bdc75328407…（收入与利润口径核验摘要）",
+      "adf88d78fcafe78e…（现金流独立性核验摘要）",
+    ],
+    retriever: "MiniSearch 7.2.0（L2–L4 进阶节点权威源）",
+    whyLocalCanonical:
+      "用户在 L1 建立兴趣和直觉后，再逐阶进入 L2 现金流、L3 每股摊薄与 L4 低市盈率陷阱，同样全程受权威原文与冻结评分标准约束。",
+  },
+];
+
+export const JUDGE_LEV_ANTI_RESKIN = {
+  vetoedCandidate: {
+    title: "被程序网关当场否决的「换皮算术题」",
+    prompt:
+      "某 3 倍杠杆产品，标的先跌 5% 再涨 5%，请问 100 元账户两天后还剩多少钱？",
+    vetoReasons: [
+      "outputForm 与练习相同（仍是套数字算数，未发生推理动作迁移）",
+      "sameSolutionPattern = true（仅把 2 倍/10% 换成 3 倍/5% 的换皮题）",
+      "语义审计 + 确定性归一化重题检测双重拦截，禁止入库或发证",
+    ],
+  },
+  approvedTransfer: {
+    title: "通过双层网关审计的「真实社区争议排雷」",
+    outputForm: "critique（批判性拆穿与边界核验）",
+    changedDimensions: [
+      "推理操作（算账解释 → 拆穿投资群误区）",
+      "材料形态（两日涨跌故事 → 真实社区长期上杠杆帖）",
+      "决策约束（必须给出产品边界核验项，严禁给出买卖建议）",
+    ],
+    context: "知乎与投资群里一条高赞评论正准备抄作业：",
+    material:
+      "「只要看好半导体和纳指未来 3 年大趋势，直接买 2 倍做多杠杆 ETF 锁仓 3 年躺赢就行，大盘涨 10% 我就稳赚 20%，根本不用管中间的波动。」",
+    question:
+      "请拆穿这段话最致命的 2 个产品机制漏洞，并给出买入前必须核验的边界条件。",
+    stances: [
+      "论证不成立：单日杠杆不能长期外推为固定 2 倍，震荡会吃掉本金",
+      "论证成立：只要长期方向看对，2 倍杠杆一定稳赚双倍",
+      "需要补查：先核验是不是每日复位结构以及标的波动回撤边界",
+    ],
+  },
+};
+
+export const JUDGE_LEV_GRADING_PRESETS = {
+  weak: {
+    label: "空泛作答（~25%）",
+    stance: "论证不成立：单日杠杆不能长期外推为固定 2 倍，震荡会吃掉本金",
+    prose: "我觉得加杠杆风险实在太大了，普通人还是稳健一点，不要盲目跟风。",
+  },
+  partial: {
+    label: "答对一半（~50%）",
+    stance: "论证不成立：单日杠杆不能长期外推为固定 2 倍，震荡会吃掉本金",
+    prose: "两倍杠杆 ETF 在震荡行情里会有波动率损耗，标的来回上下震荡就会亏钱。",
+  },
+  strong: {
+    label: "扎实完整（100%）",
+    stance: "论证不成立：单日杠杆不能长期外推为固定 2 倍，震荡会吃掉本金",
+    prose:
+      "这类单日杠杆 ETF 是每日复位机制，只跟踪单日 2 倍而不是长期多日 2 倍。标的剧烈震荡会产生复利衰减（波动率损耗），哪怕正股最终平盘账户也可能亏损，因此不适合长期买入持有，必须先核验产品复位规则和标的波动回撤边界。",
+  },
+};
+
+export function runJudgeLeverageCheck(prose: string): JudgeEvalPreview {
+  const clean = prose.trim();
+  const findQuote = (patterns: RegExp[]): string => {
+    for (const re of patterns) {
+      const m = clean.match(re);
+      if (m?.[0]) return m[0];
+    }
+    return "";
+  };
+  const q1 = findQuote([
+    /[^，。；！？\n]*(?:每日复位|单日复位|单日|复位|多日)[^，。；！？\n]*(?:倍数|2\s*倍|杠杆|累计|长期)[^，。；！？\n]*/,
+    /[^，。；！？\n]*(?:单日|长期)[^，。；！？\n]*(?:每日复位|复位|不等于|不是)[^，。；！？\n]*/,
+  ]);
+  const q2 = findQuote([
+    /[^，。；！？\n]*(?:波动率损耗|波动损耗|复利衰减|震荡)[^，。；！？\n]*(?:亏|损|衰减|平盘|原点|本金)[^，。；！？\n]*/,
+    /[^，。；！？\n]*(?:平盘|原点|震荡)[^，。；！？\n]*(?:波动率损耗|复利衰减|亏损)[^，。；！？\n]*/,
+  ]);
+  const q3 = findQuote([
+    /[^，。；！？\n]*(?:不适合.*长期|长期.*持有|边界|核验|回撤|复位规则|说明书)[^，。；！？\n]*/,
+  ]);
+  const criteria: JudgeEvalPreview["criteria"] = [
+    {
+      id: "jl-1",
+      description: "解释【每日复位】机制，区分单日倍数与长期累计",
+      critical: true,
+      status: q1 ? "met" : "undetermined",
+      quote: q1,
+      feedback: q1
+        ? "点破了单日复位机制，没有把单日 2x 外推成长期 2x。"
+        : "原话未解释单日杠杆每天重新调整基数（每日复位）的机制。",
+    },
+    {
+      id: "jl-2",
+      description: "指出震荡行情下的【波动率损耗 / 复利衰减】",
+      critical: true,
+      status: q2 ? "met" : "undetermined",
+      quote: q2,
+      feedback: q2
+        ? "清晰指出了高波动震荡会带来复利衰减与隐形亏损。"
+        : "缺少震荡导致基数缩水、标的回原点仍亏钱的机制说明。",
+    },
+    {
+      id: "jl-3",
+      description: "给出【不适合长期持有】的风险边界与核验项",
+      critical: true,
+      status: q3 ? "met" : "undetermined",
+      quote: q3,
+      feedback: q3
+        ? "明确了不适合无脑长期持有及具体的核验方向。"
+        : "缺少清晰的持有边界或买入前需要核验的产品规则/波动边界。",
+    },
+  ];
+  const allMet = criteria.every((c) => c.status === "met");
+  const verdict = allMet ? "pass" : "needs_work";
+  const quantized = scoreAssessment({
+    verdict,
+    eligible: allMet,
+    criteria,
+  });
+  return {
+    verdict,
+    eligible: allMet,
+    quantized,
+    criteria,
+  };
+}
+
 export const JUDGE_HOOK = {
   scenario:
     "先别看复杂的上市公司财报，假设你开了家包子铺：今天大客户打白条拉走了 10 万元包子，你买面粉肉馅现付了 6 万元现金。",
@@ -470,21 +741,31 @@ export function buildJudgeProfileProgress(
   };
 
   let sessions: Session[] = [];
-  let matchedQuestions: ZhihuLink[] = [JUDGE_ORIGIN_QUESTION];
+  let matchedQuestions: ZhihuLink[] = [JUDGE_LEV_ORIGIN];
   let profileCaption = "";
 
   if (profile === "novice") {
     sessions = [];
-    matchedQuestions = [JUDGE_ORIGIN_QUESTION];
+    matchedQuestions = [JUDGE_LEV_ORIGIN];
     profileCaption =
-      "0 历史记录的新手：首页直接用真实知乎争议破冰，引导建立第一块「利润与现金流」认知支点。";
+      "0 历史记录的 L1 新手：不扔市盈率或财务报表术语，直接从「2 倍杠杆跌 10% 涨 10% 怎么还亏钱」这种高共鸣真实困惑破冰。";
   } else if (profile === "intermediate") {
     sessions = [
+      makeSession({
+        id: "sb-lev",
+        nodeId: "FIN-LEVERAGE",
+        nodeName: "杠杆产品与波动损耗",
+        title: "买 2 倍杠杆产品，昨天跌 10% 今天涨 10%，怎么我还亏钱了？",
+        createdAt: twoDaysAgo - 3600 * 1000,
+        lens: JUDGE_LEV_STORY.lens,
+        independent: true,
+        originQuestion: JUDGE_LEV_ORIGIN,
+      }),
       makeSession({
         id: "sb-profit",
         nodeId: "FIN-PROFIT",
         nodeName: "企业盈利与现金",
-        title: "财报净利润这么高，为什么现金流反而很差？",
+        title: "老板天天发喜报说今年赚翻了，为什么年底连年终奖都发不出？",
         createdAt: twoDaysAgo,
         lens: JUDGE_STORY.lens,
         independent: true,
@@ -494,7 +775,7 @@ export function buildJudgeProfileProgress(
         id: "sb-eps",
         nodeId: "FIN-EPS",
         nodeName: "每股收益与盈利口径",
-        title: "公司总利润涨了，每股收益和分红就一定跟着涨吗？",
+        title: "公司盘子越做越大、多赚了一倍，为什么老股东那份反倒变薄还没分红？",
         createdAt: now - 4 * 3600 * 1000,
         lens: epsLens,
         independent: true,
@@ -502,14 +783,24 @@ export function buildJudgeProfileProgress(
     ];
     matchedQuestions = [JUDGE_PE_QUESTION, JUDGE_PE_TRANSFER];
     profileCaption =
-      "已独立通过「利润与现金流」与「每股收益」：确定性调度器自动推进到下一站「低市盈率价值陷阱」，并匹配更高阶的知乎真实估值争议题。";
+      "已通关 L1 杠杆损耗 → L2 现金流 → L3 防摊薄：确定性调度器自然推进到 L4 老手排雷「地板价高分红价值陷阱」，并匹配更高阶的知乎估值争议题。";
   } else if (profile === "due24h_pass") {
     sessions = [
+      makeSession({
+        id: "sb-lev-due",
+        nodeId: "FIN-LEVERAGE",
+        nodeName: "杠杆产品与波动损耗",
+        title: "买 2 倍杠杆产品，昨天跌 10% 今天涨 10%，怎么我还亏钱了？",
+        createdAt: twoDaysAgo,
+        lens: JUDGE_LEV_STORY.lens,
+        independent: true,
+        originQuestion: JUDGE_LEV_ORIGIN,
+      }),
       makeSession({
         id: "sb-profit-due",
         nodeId: "FIN-PROFIT",
         nodeName: "企业盈利与现金",
-        title: "财报净利润这么高，为什么现金流反而很差？",
+        title: "老板天天发喜报说今年赚翻了，为什么年底连年终奖都发不出？",
         createdAt: dayAgo,
         lens: JUDGE_STORY.lens,
         independent: true,
@@ -519,14 +810,14 @@ export function buildJudgeProfileProgress(
     ];
     matchedQuestions = [JUDGE_TARGET_QUESTION];
     profileCaption =
-      "模拟满 24 小时后完成全新无辅助回访并通过：节点从 Independent 晋升为 Retained（隔天已内化），并解锁向下一节点进阶。";
+      "模拟满 24 小时后完成全新无辅助回访并通过：节点从 Independent 晋升为 Retained（隔天已内化），并解锁向下一阶进阶。";
   } else {
     sessions = [
       makeSession({
         id: "sb-profit-fail",
         nodeId: "FIN-PROFIT",
         nodeName: "企业盈利与现金",
-        title: "财报净利润这么高，为什么现金流反而很差？",
+        title: "老板天天发喜报说今年赚翻了，为什么年底连年终奖都发不出？",
         createdAt: dayAgo,
         lens: JUDGE_STORY.lens,
         independent: true,
@@ -545,10 +836,10 @@ export function buildJudgeProfileProgress(
     matchedQuestions,
     profileCaption,
     draftSample: buildZhihuDraft({
-      questionTitle: JUDGE_ORIGIN_QUESTION.title,
-      stance: JUDGE_GRADING_PRESETS.strong.stance,
-      checkpoints: JUDGE_STORY.lens.checkpoints.slice(0, 2),
-      reasoning: JUDGE_GRADING_PRESETS.strong.prose,
+      questionTitle: JUDGE_LEV_ORIGIN.title,
+      stance: JUDGE_LEV_GRADING_PRESETS.strong.stance,
+      checkpoints: JUDGE_LEV_STORY.lens.checkpoints.slice(0, 2),
+      reasoning: JUDGE_LEV_GRADING_PRESETS.strong.prose,
     }),
   };
 }

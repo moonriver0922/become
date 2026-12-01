@@ -48,6 +48,15 @@
       "version": "2026-11-30-v1",
       "usage": "Two short phrases (23 words total) plus original editorial explanation; copyright retained by FINRA. No full article ingestion or open-license assertion. Checked 2026-11-30.",
       "jurisdiction": "U.S. investor education; article dated 2025-06-30"
+    },
+    {
+      "id": "SEC-LEV-ETF",
+      "title": "Updated Investor Bulletin: Leveraged and Inverse ETFs",
+      "issuer": "U.S. SEC / Investor.gov",
+      "url": "https://www.investor.gov/introduction-investing/investor-alerts-bulletins/updated-investor-bulletin-leveraged-and-inverse-etfs",
+      "version": "2026-12-01-v1",
+      "usage": "Original editorial summaries based on official SEC Investor.gov guidance on daily reset and compounding risk. Checked 2026-12-01.",
+      "jurisdiction": "U.S. investor education; single-day reset mechanics apply similarly to 2x leveraged ETPs such as HK 7709-style products, not investment advice"
     }
   ],
   "passages": [
@@ -144,6 +153,40 @@
         "PE",
         "P/E"
       ]
+    },
+    {
+      "id": "P-LEV-RESET",
+      "sourceId": "SEC-LEV-ETF",
+      "locator": "Daily Objectives and Daily Reset overview",
+      "text": "SEC Investor.gov summary (not a verbatim copy): Leveraged and inverse ETFs are specialized products designed to seek multiples (such as 2x or -2x) of the daily performance of an index or benchmark on a single trading day. Editorial learning context: 单日杠杆产品每日收盘按新净值重新调整敞口（每日复位），目标只锚定单个交易日，不保证多日或长期累计收益等于标的涨幅的固定倍数。",
+      "sha256": "c5041eec2887ee57ea3e7f609a9915ff3aa8f4e315499d5915386833d5d7ae5e",
+      "keywords": [
+        "杠杆",
+        "杠杆ETF",
+        "两倍做多",
+        "每日复位",
+        "再平衡",
+        "单日",
+        "leveraged",
+        "daily reset"
+      ]
+    },
+    {
+      "id": "P-LEV-DRAG",
+      "sourceId": "SEC-LEV-ETF",
+      "locator": "Compounding and Volatility Risk section",
+      "text": "SEC Investor.gov risk summary (not a verbatim copy): Because leveraged ETFs reset daily, compounding and market volatility over periods longer than one day can cause returns to diverge significantly from the stated multiple, and investors can lose money even when the underlying benchmark ends flat or rises. Editorial learning context: 震荡行情下高波动会放大复利衰减（波动率损耗），因此每日复位杠杆产品通常不适合作为长期“买入并持有”底仓，教学中仅解释产品结构风险，不构成个股或基金买卖建议。",
+      "sha256": "6c154859c0ed9f2e9c342076b20aa7ce294244691c8a0e411e4e56f896f2d885",
+      "keywords": [
+        "波动率损耗",
+        "复利衰减",
+        "震荡",
+        "长期持有",
+        "杠杆",
+        "亏钱",
+        "volatility",
+        "compounding"
+      ]
     }
   ],
   "nodes": [
@@ -212,16 +255,18 @@
           "teaser": "拆解股价、总股本与整体市值之间的真实换算边界。"
         }
       ],
+      "level": 1,
+      "stageLabel": "L1 · 新手破冰",
       "starterHook": {
-        "hookHeadline": "为什么市值更高的公司，股价反而更便宜？",
-        "hookSubtitle": "5 分钟看穿「低股价错觉」与每股所有权份数",
+        "hookHeadline": "同样花 1 万块，10 块钱一股真的比 100 块钱一股便宜吗？",
+        "hookSubtitle": "人人刚开户都会踩的错觉：单价高低 ≠ 公司贵贱",
         "goal": "区分单股交易价格与公司整体所有权规模，避免按股价高低误判公司贵贱",
-        "why": "看股票、听同事聊公司期权或看财报新闻时，一眼识破只看单股价格的常见误区。",
+        "why": "刚接触股票、聊公司期权或看市场新闻时，先破除“低价股便宜、容易翻倍”的直觉陷阱。",
         "scenario": "两张一样大的披萨：A 店切成 10 块、每块卖 12 元；B 店切成 4 块、每块卖 25 元。",
-        "prompt": "凭直觉，只看“单块售价”能判断哪张披萨整张更贵吗？",
-        "optionA": "可以，12 元的明显比 25 元的便宜",
-        "optionB": "不行，还得看总共切了多少块（总份数）",
-        "lensPreview": "股权份数与单价透镜"
+        "prompt": "只看「单块标价」，能判断 A 店整张披萨比 B 店更便宜吗？",
+        "optionA": "可以，12 块明显比 25 块便宜一半",
+        "optionB": "不行，得乘上总共切了多少块才算数",
+        "lensPreview": "切蛋糕份数透镜"
       }
     },
     {
@@ -303,16 +348,18 @@
           "teaser": "追踪利润变成真金白银中间到底卡在哪些科目，该核查哪张表。"
         }
       ],
+      "level": 2,
+      "stageLabel": "L2 · 看穿假象",
       "starterHook": {
-        "hookHeadline": "财报净利润这么高，为什么现金流反而很差？",
-        "hookSubtitle": "5 分钟看穿「账面赚钱却没现金」的商业两本账",
+        "hookHeadline": "老板天天发喜报说今年赚翻了，为什么年底连年终奖都发不出？",
+        "hookSubtitle": "从打工人与股民的常见踩坑切入，看穿「账面赚钱 vs 真有钱」",
         "goal": "区分营收、账面净利润与真实经营现金流，识别只靠净利润推断公司宽裕的论证漏洞",
-        "why": "看公司财报、新闻报道或评估雇主/行业景气度时，分清“纸面富贵”和“真金白银”。",
-        "scenario": "假设你开了家包子铺：今天大客户打白条拉走了 10 万元包子，你买面粉肉馅现付了 6 万元现金。",
-        "prompt": "今晚关门盘账，你觉得今天自己是“净赚了 4 万”，还是“兜里少了 6 万”？",
+        "why": "无论是评估公司靠不靠谱，还是看上市公司喜报，分清「纸面富贵」和「真金白银」。",
+        "scenario": "你开了家连锁供应店：大客户打白条拉走了 10 万元货，你买原料现付了 6 万元现金。",
+        "prompt": "今晚关门盘账，你觉得今天是「净赚了 4 万」，还是「兜里少了 6 万」？",
         "optionA": "净赚了 4 万，白纸黑字欠条在手",
-        "optionB": "兜里少了 6 万，明天买面粉现金都悬",
-        "lensPreview": "利润现金流照妖镜"
+        "optionB": "兜里少了 6 万，明天进货发工资都悬",
+        "lensPreview": "真假赚钱照妖镜"
       }
     },
     {
@@ -389,16 +436,18 @@
           "teaser": "每股收益（EPS）高，是不是等于发到股东手里的分红股息就一定高？总利润涨了每股一定多赚吗？"
         }
       ],
+      "level": 3,
+      "stageLabel": "L3 · 进阶拆解",
       "starterHook": {
-        "hookHeadline": "公司总利润涨了，每股收益和分红就一定跟着涨吗？",
-        "hookSubtitle": "5 分钟看清「每股盈利分母猫腻」与股息的区别",
+        "hookHeadline": "公司盘子越做越大、多赚了一倍，为什么老股东那份反倒变薄还没分红？",
+        "hookSubtitle": "看穿「蛋糕变大但分蛋糕的人更多」的摊薄与分红误区",
         "goal": "理解归属普通股的每股收益（EPS）与期间加权股数，分清 EPS、总利润与实际分红",
-        "why": "听闻公司“利润创历史新高”或讨论收息时，立刻看穿增发摊薄和把盈利当分红的误区。",
-        "scenario": "一家合伙咖啡店去年净利润 100 万、共 10 股；今年净利润涨到 140 万，但年中新引入投资人多发了 10 股。",
-        "prompt": "凭直觉，老股东手里的“每一股”今年摊到的利润比去年更多了吗？",
+        "why": "听闻公司并购扩张、利润创新高，或看到「吃股息」讨论时，算清落到自己那一份到底变厚还是变薄。",
+        "scenario": "一家合伙店去年赚了 100 万、共 10 份股；今年总利润涨到 140 万，但年中又拉新合伙人多发了 10 份股。",
+        "prompt": "老股东手里「每一份」今年摊到的利润，比去年更多了吗？",
         "optionA": "多了，毕竟公司总利润实打实涨了 40%",
-        "optionB": "未必变多，分蛋糕的股数增加了，还要看时间加权口径",
-        "lensPreview": "每股口径防摊薄透镜"
+        "optionB": "未必变多，分蛋糕的份数涨得更快",
+        "lensPreview": "防摊薄分蛋糕透镜"
       }
     },
     {
@@ -493,16 +542,115 @@
           "teaser": "回到最基础的股价与每股盈利倍数，理顺比较口径。"
         }
       ],
+      "level": 4,
+      "stageLabel": "L4 · 老手排雷",
       "starterHook": {
-        "hookHeadline": "市盈率够低、分红够高的股票长期拿着，能稳赚不赔吗？",
-        "hookSubtitle": "5 分钟识破「低估值陷阱」与市盈率的失灵边界",
+        "hookHeadline": "一只跌成「5 年回本还高分红」的地板价龙头，为什么老手劝别抄底？",
+        "hookSubtitle": "避开真实投资里最容易套人的「假便宜」与周期陷阱",
         "goal": "在同口径正 EPS 前提下正确解读市盈率（P/E），识别低倍数背后的基本面恶化风险",
-        "why": "面对“历史最低市盈率”“捡便宜”这类市场讨论时，不被静态倍数误导，知道先核验什么。",
-        "scenario": "商场里两家奶茶店转让：A 店按去年利润算只要 5 年回本（P/E=5），B 店要 15 年回本（P/E=15），但 A 店门口的写字楼下个月就要整体搬迁。",
-        "prompt": "看到 5 倍超低回本倍数，能直接断定 A 店比 B 店更“便宜划算”吗？",
-        "optionA": "能，5 年回本摆在眼前，数字越低越安全",
-        "optionB": "不能，去年盈利未必能持续，基本面恶化会让低倍数变成陷阱",
-        "lensPreview": "低估值排雷透镜"
+        "why": "面对市场里“历史最低价”“稳赚不赔吃高息”的诱惑时，一眼识别是不是踩进了价值陷阱。",
+        "scenario": "两家生意转让：A 店按去年利润算 5 年就能回本，B 店要 15 年回本，但 A 店门口的写字楼下个月就要搬空。",
+        "prompt": "看到 5 年超短回本周期，能直接断定 A 店比 B 店更「便宜划算」吗？",
+        "optionA": "能，5 年回本摆在眼前，越低越安全",
+        "optionB": "不能，去年赚得多不代表明年还能赚，假便宜最坑人",
+        "lensPreview": "假便宜排雷透镜"
+      }
+    },
+    {
+      "id": "FIN-LEVERAGE",
+      "name": "杠杆产品与波动损耗",
+      "core": false,
+      "level": 1,
+      "stageLabel": "L1 · 新手破冰",
+      "prerequisites": [],
+      "objectives": [
+        {
+          "id": "FIN-LEV-O1",
+          "description": "理解单日杠杆产品（如 2 倍做多 ETF）的每日复位机制，不把单日倍数直接外推成长期多日倍数"
+        },
+        {
+          "id": "FIN-LEV-O2",
+          "description": "识别震荡行情下的复利衰减（波动率损耗），解释为何标的先跌后涨甚至回到原点时杠杆产品仍会亏钱"
+        },
+        {
+          "id": "FIN-LEV-O3",
+          "description": "指出杠杆产品不适合无脑长期拿住的边界条件，并提出具体的风险核验项，不给出买卖建议"
+        }
+      ],
+      "misconceptions": [
+        "两倍杠杆跌 10% 再涨 10% 能打平回本",
+        "标的长期涨 10%，两倍杠杆 ETF 一定长期涨 20%",
+        "杠杆 ETF 可以像普通指数基金一样长期定投躺赢"
+      ],
+      "query": "杠杆 ETF 两倍做多 每日复位 波动率损耗 震荡 长期持有",
+      "rubric": {
+        "id": "R-FIN-LEVERAGE",
+        "version": "2026-12-01-v1",
+        "criteria": [
+          {
+            "id": "FIN-LEV-C1",
+            "description": "解释单日杠杆产品的每日复位机制，区分单日倍数与多日累计收益",
+            "critical": true
+          },
+          {
+            "id": "FIN-LEV-C2",
+            "description": "指出剧烈波动/震荡造成的复利衰减（波动率损耗）会导致标的回原点仍亏损",
+            "critical": true
+          },
+          {
+            "id": "FIN-LEV-C3",
+            "description": "说明其不适合长期买入并持有的风险边界与核验要点，不把产品机制当买卖建议",
+            "critical": true
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "FIN-LEV-O1",
+          "criterionId": "FIN-LEV-C1",
+          "passageIds": ["P-LEV-RESET"]
+        },
+        {
+          "objectiveId": "FIN-LEV-O2",
+          "criterionId": "FIN-LEV-C2",
+          "passageIds": ["P-LEV-DRAG"]
+        },
+        {
+          "objectiveId": "FIN-LEV-O3",
+          "criterionId": "FIN-LEV-C3",
+          "passageIds": ["P-LEV-RESET", "P-LEV-DRAG"]
+        }
+      ],
+      "zhihuQuestions": [
+        {
+          "id": "zhihu-2093467407721424393",
+          "title": "请教一下各位，用5%利息的资金上杠杆长期持有纳指，可以这样操作吗？",
+          "url": "https://www.zhihu.com/question/2093467407721424393",
+          "role": "hook",
+          "verifiedAt": "2026-12-01",
+          "source": "verified_seed",
+          "teaser": "上杠杆长期拿大盘或买 2 倍杠杆 ETF，为什么震荡和波动会悄悄吃掉本金？"
+        },
+        {
+          "id": "zhihu-2099850512648750451",
+          "title": "价值投资，到底该不该加杠杆？",
+          "url": "https://www.zhihu.com/question/2099850512648750451",
+          "role": "transfer",
+          "verifiedAt": "2026-12-01",
+          "source": "verified_seed",
+          "teaser": "从波动放大与本金回撤边界出发，判断长期投资中杠杆的隐形代价。"
+        }
+      ],
+      "starterHook": {
+        "hookHeadline": "买 2 倍杠杆产品（如两倍做多海力士 7709），昨天跌 10% 今天涨 10%，怎么我还亏钱了？",
+        "hookSubtitle": "零专业门槛！亲手算清震荡行情是怎么悄悄吃掉你本金的",
+        "goal": "看懂两倍杠杆产品为何会在先跌后涨的震荡里持续亏钱，掌握波动损耗与持有边界",
+        "why": "刷到港股 7709、美股 2x/3x 杠杆 ETF 想搏反弹前，先算明白为什么「方向看对了照样可能亏」。",
+        "scenario": "你拿 100 块买了一只 2 倍杠杆产品（比如港股常见的两倍做多海力士这类单日杠杆 ETF）：第 1 天标的跌了 10%，第 2 天标的又涨回 10%。",
+        "prompt": "两天一跌一涨几乎打平，你觉得你账户里现在还剩多少钱？",
+        "optionA": "差不多还是 100 块，一跌一涨互相抵消了",
+        "optionB": "不仅没回本，还凭空亏掉了一截（只剩 96 块）",
+        "lensPreview": "杠杆磨损排雷透镜"
       }
     }
   ]

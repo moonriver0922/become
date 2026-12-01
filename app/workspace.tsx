@@ -273,6 +273,7 @@ export default function Become() {
             configured={state.config.configured}
             curriculum={state.curriculum}
             progress={state.progress}
+            onLiveZhihuProbe={probeZhihu}
             openSession={(sid) => {
               setId(sid);
               setPage("studio");

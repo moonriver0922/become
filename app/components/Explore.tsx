@@ -5,6 +5,7 @@ import VoiceInput from "./VoiceInput";
 import { loadInterest, saveInterest } from "../../src/client/interest-draft";
 import type { LearnerProgressSummary } from "../../src/domain/learner-model";
 import type { CatalogEntry } from "../../src/server/finance-pack";
+import type { ZhihuDiscoveryResult } from "../../src/server/zhihu/questions";
 
 type MinimalCatalogItem = Pick<CatalogEntry, "id" | "name" | "prerequisites"> &
   Partial<Omit<CatalogEntry, "id" | "name" | "prerequisites">>;
@@ -15,12 +16,20 @@ const TIER_LABEL: Record<string, string> = {
   retained: "隔天已内化",
 };
 
+const LIVE_ZHIHU_TOPICS = [
+  { label: "杠杆 ETF 亏钱", query: "杠杆 ETF 亏损" },
+  { label: "高股息陷阱", query: "高股息 价值陷阱" },
+  { label: "财报与现金流", query: "净利润 现金流" },
+  { label: "定投还是抄底", query: "指数 定投 抄底" },
+];
+
 export default function Explore({
   run,
   busy,
   configured,
   curriculum = [],
   progress,
+  onLiveZhihuProbe,
   openSession,
   openGrowth,
   openJudge,
@@ -30,6 +39,10 @@ export default function Explore({
   configured: boolean;
   curriculum?: MinimalCatalogItem[];
   progress?: LearnerProgressSummary;
+  onLiveZhihuProbe?: (
+    query: string,
+    nodeId?: string,
+  ) => Promise<ZhihuDiscoveryResult | undefined>;
   openSession?: (id: string) => void;
   openGrowth?: () => void;
   openJudge?: () => void;
@@ -38,6 +51,12 @@ export default function Explore({
     [minutes, setMinutes] = useState(10),
     [depth, setDepth] = useState("practical");
   const [voiceBusy, setVoiceBusy] = useState(false);
+  const [stageFilter, setStageFilter] = useState<"all" | "beginner" | "advanced">(
+    "all",
+  );
+  const [liveTopic, setLiveTopic] = useState<string>("");
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [liveZhihu, setLiveZhihu] = useState<ZhihuDiscoveryResult | null>(null);
   const currentTopic = useRef(topic);
   currentTopic.current = topic;
   useEffect(() => setTopic(loadInterest(sessionStorage)), []);
@@ -53,6 +72,19 @@ export default function Explore({
     (progress?.nodes || []).map((n) => [n.id, n]),
   );
 
+  // Use the full L1->L4 ladder from progress.nodes when present, falling back to curriculum
+  const allCards: MinimalCatalogItem[] =
+    progress && progress.nodes.length > 0 ? progress.nodes : curriculum;
+  const hasTierSplit =
+    allCards.some((c) => (c.level ?? 2) <= 1) &&
+    allCards.some((c) => (c.level ?? 2) >= 2);
+  const visibleCards =
+    stageFilter === "beginner"
+      ? allCards.filter((c) => (c.level ?? 2) <= 1)
+      : stageFilter === "advanced"
+        ? allCards.filter((c) => (c.level ?? 2) >= 2)
+        : allCards;
+
   function launchNode(node: MinimalCatalogItem) {
     void run("create", null, {
       nodeId: node.id,
@@ -60,6 +92,18 @@ export default function Explore({
       ...(node.zhihuHook?.url ? { questionUrl: node.zhihuHook.url } : {}),
       preferences: { minutes, depth },
     });
+  }
+
+  async function fetchZhihuLive(label: string, query: string) {
+    if (!onLiveZhihuProbe) return;
+    setLiveTopic(label);
+    setLiveLoading(true);
+    try {
+      const res = await onLiveZhihuProbe(query);
+      if (res) setLiveZhihu(res);
+    } finally {
+      setLiveLoading(false);
+    }
   }
 
   function handleNextAction() {
@@ -134,14 +178,14 @@ export default function Explore({
       )}
 
       <div className="hero-intro">
-        <h1>今天，想看穿什么问题？</h1>
-        <p className="subtle">选一个真实争议切入，拆透底层逻辑，再用自己的判断检验。</p>
+        <h1>今天，想拆穿什么反直觉问题？</h1>
+        <p className="subtle">从真实市场和生活困惑切入，5 分钟看透底层逻辑，不用死啃术语。</p>
       </div>
 
-      {curriculum.length > 0 && (
+      {allCards.length > 0 && (
         <div className="finance-entry">
-          <div className="row">
-            <span className="eyebrow">知乎真实困惑 · 商业与估值避坑</span>
+          <div className="row entry-head-row">
+            <span className="eyebrow">真实场景分阶探索 · L1 破冰 → L4 排雷</span>
             {openJudge && (
               <button
                 type="button"
@@ -152,8 +196,32 @@ export default function Explore({
               </button>
             )}
           </div>
+          {hasTierSplit && (
+            <div className="stage-filter-bar" role="tablist" aria-label="按阶段筛选问题">
+              {(
+                [
+                  ["all", "全部问题"],
+                  ["beginner", "L1 新手破冰"],
+                  ["advanced", "L2–L4 进阶排雷"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={stageFilter === key}
+                  className={
+                    "stage-filter-btn " + (stageFilter === key ? "active" : "")
+                  }
+                  onClick={() => setStageFilter(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="curiosity-grid">
-            {curriculum.map((n) => {
+            {visibleCards.map((n, idx) => {
               const st = nodeStatusById.get(n.id);
               const statusBadge =
                 st && st.status !== "unseen"
@@ -161,16 +229,26 @@ export default function Explore({
                     ? "待巩固"
                     : TIER_LABEL[st.status]
                   : null;
+              const isFeatured =
+                stageFilter === "all" && visibleCards.length >= 5 && idx === 0;
+              const level = n.level ?? 2;
               return (
                 <button
                   type="button"
-                  className="curiosity-card"
+                  className={
+                    "curiosity-card" + (isFeatured ? " featured-hook" : "")
+                  }
                   key={n.id}
                   disabled={busy || voiceBusy || !configured}
                   onClick={() => launchNode(n)}
                 >
                   <div className="curiosity-card-top">
-                    <span className="kw-pill">{n.name}</span>
+                    <span className={"stage-pill level-" + level}>
+                      {n.stageLabel || n.name}
+                    </span>
+                    {isFeatured && !statusBadge && (
+                      <span className="pill hot-pill">热门实战</span>
+                    )}
                     {statusBadge && (
                       <span className="pill status-pill">{statusBadge}</span>
                     )}
@@ -180,18 +258,71 @@ export default function Explore({
                   </strong>
                   {n.zhihuHook && (
                     <span className="zhihu-chip">
-                      知乎原题 · {n.zhihuHook.title}
+                      知乎 · {n.zhihuHook.title}
                     </span>
                   )}
                   {n.prerequisites.length > 0 && (
                     <span className="curiosity-prereq">
-                      前置建议：{n.prerequisites.join("、")}
+                      前置：{n.prerequisites.join("、")}
                     </span>
                   )}
                 </button>
               );
             })}
           </div>
+        </div>
+      )}
+
+      {onLiveZhihuProbe && (
+        <div className="live-zhihu-strip" aria-label="从知乎实时发现真实问题">
+          <div className="live-zhihu-head">
+            <span className="eyebrow">知乎现场热议 · 点一个主题拉真问题开拆</span>
+            <div className="live-zhihu-chips">
+              {LIVE_ZHIHU_TOPICS.map((t) => (
+                <button
+                  key={t.label}
+                  type="button"
+                  className={
+                    "chip-toggle " + (liveTopic === t.label ? "active" : "")
+                  }
+                  disabled={liveLoading || busy || !configured}
+                  onClick={() => void fetchZhihuLive(t.label, t.query)}
+                >
+                  {liveLoading && liveTopic === t.label ? "拉取中…" : t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {liveZhihu && liveZhihu.items.length > 0 && (
+            <div className="live-zhihu-list">
+              {liveZhihu.items.slice(0, 3).map((q) => (
+                <div className="live-zhihu-item" key={q.url}>
+                  <button
+                    type="button"
+                    className="live-zhihu-launch"
+                    disabled={busy || voiceBusy || !configured}
+                    onClick={() =>
+                      void run("create", null, {
+                        topic: `${q.title} ${q.url}`,
+                        preferences: { minutes, depth },
+                      })
+                    }
+                  >
+                    <strong>{q.title}</strong>
+                    <span>拆这道真题 →</span>
+                  </button>
+                  <a
+                    className="text-link"
+                    href={q.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    原帖 ↗
+                  </a>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

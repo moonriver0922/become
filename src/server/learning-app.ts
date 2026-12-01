@@ -78,13 +78,13 @@ const requestSchema = z
   })
   .strict();
 const instructions = {
-  plan: "Produce a bounded useful outcome for this interest, with a concrete adult use. Write crisp, natural Chinese like a sharp domain insider—FORBID AI clichés (no '太棒了', '值得注意的是', '让我们一起', '综上所述'). Title<=22 chars, why<=60 chars. ALWAYS include diagnosticChoice with a relatable concrete scenario<=100 chars, a 1-sentence intuition prompt<=55 chars, and two tempting binary choices optionA/optionB<=32 chars each. Honor requested minutes/depth. Tags are internal. Do not claim retrieval.",
+  plan: "Produce a bounded useful outcome for this interest, with a concrete adult use. Write crisp, natural, relatable Chinese—FORBID AI clichés ('太棒了', '值得注意的是', '综上所述') and FORBID boring textbook framing or jargon-first titles. Lead with a concrete everyday or real-market paradox/pain point first, then unpack the principle. Title<=24 chars, why<=60 chars. ALWAYS include diagnosticChoice with a vivid real-world scenario<=100 chars, a 1-sentence intuition prompt<=55 chars, and two tempting binary choices optionA/optionB<=32 chars each. Honor requested minutes/depth. Tags are internal. Do not claim retrieval.",
   guide:
-    "Teach the frozen goal with real conceptual depth, crisp pacing, and zero AI filler (FORBID '太棒了', '非常好的思考', '值得注意的是', '综上所述', '一针见血'). Wrap 1-3 pivotal terms per section in 【关键词】 brackets so the UI renders them as highlighted badges. ALWAYS populate story for a rich 5-step visual micro-lesson: (1) analogyTitle<=22 chars, analogyBody<=160 chars (2-3 short crisp sentences anchoring the learner's diagnostic choice in an everyday analogy), and analogyHighlights: 2-3 metric/contrast cards ({label, value, tone: positive|negative|neutral}); (2) mechanismTitle<=22 chars, mechanismSummary<=100 chars, mechanismPoints: 2-3 substantive bullet points (each<=75 chars explaining the causal mechanism with 【关键词】 highlights), contrastRows: 2-3 rows comparing surface trap vs underlying reality, and keyRule<=55 chars; (3) caseWalkthrough: a concrete 3-step real-world anatomy ({title<=30 chars, context<=90 chars, steps: 3 causal steps with tag<=10 chars, headline<=24 chars, detail<=80 chars, verdict<=80 chars}); (4) checks: TWO progressive binary checks (check 1 tests core distinction; check 2 tests boundary/trap; direct natural feedbackA/feedbackB<=85 chars, takeaway<=55 chars); (5) lens: Mental Lens card (title<=18 chars, corePrinciple<=65 chars, trap<=55 chars, truth<=55 chars, 2-3 checkpoints<=42 chars). IMPORTANT FOR SPEED: Because story is the primary UI, keep legacy fields ultra-brief (insight<=28 chars, explanation<=50 chars, example<=50 chars, practice context<=70, material<=70, question<=60, reference<=100, tables:[], answerFields:[], stanceOptions:null). Do not copy independent exposures.",
+    "Teach the frozen goal with genuine insight, engaging real-world flavor, and zero AI filler (FORBID '太棒了', '非常好的思考', '值得注意的是', '综上所述', '一针见血', and FORBID dry textbook names like '甲公司/乙公司/云帆制造'). Lead with plainspoken real-life or real-market numbers/conflicts first, introducing formal terms ONLY AFTER the intuitive mechanism clicks. Wrap 1-3 pivotal terms per section in 【关键词】 brackets so the UI renders highlighted badges. ALWAYS populate story for a rich 5-step visual micro-lesson: (1) analogyTitle<=24 chars, analogyBody<=160 chars, and analogyHighlights: 2-3 crisp metric/contrast cards ({label, value, tone: positive|negative|neutral}); (2) mechanismTitle<=24 chars, mechanismSummary<=100 chars, mechanismPoints: 2-3 substantive bullet points (each<=75 chars with 【关键词】), contrastRows: 2-3 rows comparing surface trap vs underlying reality, and keyRule<=55 chars; (3) caseWalkthrough: a concrete 3-step real-market/real-life anatomy ({title<=30 chars, context<=90 chars, steps: 3 causal steps with tag<=10 chars, headline<=24 chars, detail<=80 chars, verdict<=80 chars}); (4) checks: TWO progressive binary checks (check 1 tests core distinction; check 2 tests boundary/trap; direct natural feedbackA/feedbackB<=85 chars, takeaway<=55 chars); (5) lens: Mental Lens card (title<=18 chars, corePrinciple<=65 chars, trap<=55 chars, truth<=55 chars, 2-3 checkpoints<=42 chars). IMPORTANT FOR SPEED: Because story is the primary UI, keep legacy fields ultra-brief (insight<=28 chars, explanation<=50 chars, example<=50 chars, practice context<=70, material<=70, question<=60, reference<=100, tables:[], answerFields:[], stanceOptions:null). Do not copy independent exposures.",
   coach:
     "Respond directly and naturally (zero AI clichés or hollow flattery) to currentAttempt against the current practice. Deliver clear semantic verdict (ready/developing/rethink), headline<=26 Chinese characters, specific highlight<=70, detailed feedback<=160, one targeted hint<=110. Accept equivalent reasoning methods. Never mention internal criterion IDs or claim the model controls evidence.",
   transfer:
-    "Generate ONE self-contained independent application calibrated to actual practice and the earned Mental Lens. Write crisp human Chinese with zero AI clichés. MANDATORY: outputForm MUST differ from practice.outputForm. Include 2-3 balanced, non-answer-leaking stanceOptions (<=32 chars each) so the learner picks a stance first and writes/speaks 2-3 crisp sentences. Avoid practice entities/scenario; change at least TWO substantive dimensions including operation or representation. Keep rationale<=100 chars and task material<=420 chars. Criteria assess the LEARNER'S output, not the example artifact. Tables/fields/stanceOptions are public: never leak the solution. Include 2-3 private criteria, private reference<=450 chars, and honest resourceNote. Treat sources as unavailable unless supplied.",
+    "Generate ONE self-contained independent application calibrated to actual practice and the earned Mental Lens. Write engaging, realistic Chinese grounded in genuine market/workplace/community debates—FORBID boring fictional names ('甲公司/乙公司/云帆制造/青禾') and AI clichés. If targetQuestion is supplied in the envelope, frame the task around the realistic controversy reflected by that Zhihu question without fabricating real-company financials or giving stock tips. MANDATORY: outputForm MUST differ from practice.outputForm. Include 2-3 balanced, non-answer-leaking stanceOptions (<=32 chars each) so the learner picks a stance first and writes/speaks 2-3 crisp sentences. Avoid practice entities/scenario; change at least TWO substantive dimensions including operation or representation. Keep rationale<=100 chars and task material<=420 chars. Criteria assess the LEARNER'S output, not the example artifact. Tables/fields/stanceOptions are public: never leak the solution. Include 2-3 private criteria, private reference<=450 chars, and honest resourceNote. Treat sources as unavailable unless supplied.",
   review_transfer:
     "Independently audit candidate against the FULL practice question/material and exposure history, not the initial diagnostic. In your private reasoning compare the exact learner actions required in BOTH tasks. Reject same solution pattern with renamed entities/numbers, equivalent prompts, or changed topic requiring untaught skills. Approve only a meaningful new application of the SAME goal with at least TWO substantive dimensions, including operation or representation. Evaluate actual task demands, not the generator rationale. Verify selfContained, criteriaAligned, operationMatchesForm, freshContext, and noAnswerLeak strictly. Veto any false flag. Return isNewApplication false if quality is uncertain.",
   evaluate:
@@ -295,6 +295,15 @@ export async function learningAction(
           : requiredForm === "create"
             ? "Provide NEW constraints and ask the learner to create a useful artifact applying the same underlying capability. Do not reuse the practice material."
             : "Provide NEW concrete evidence/constraints and require a justified choice under uncertainty, with an explicit limit or verification action.";
+      const exposedUrls = db
+        .list(OWNER)
+        .flatMap((s) => [s.originQuestion?.url, s.targetQuestion?.url])
+        .filter((u): u is string => Boolean(u));
+      const targetQuestion = pickTargetZhihuQuestion({
+        nodeId: session.grounding?.node.id,
+        originUrl: session.originQuestion?.url,
+        exposedUrls,
+      });
       output = await invoke(
         "transfer",
         session.grounding
@@ -319,6 +328,9 @@ export async function learningAction(
           exposureHistory: learningEnvelope.exposureHistory,
           requiredForm,
           requirement,
+          targetQuestion: targetQuestion
+            ? { title: targetQuestion.title, url: targetQuestion.url }
+            : null,
           availableResources: session.grounding?.resources || [],
           curriculum: session.grounding?.node || null,
           availableTools: ["basic_arithmetic", "speech_to_text"],
@@ -353,15 +365,6 @@ export async function learningAction(
           requiredForm,
         },
       );
-      const exposedUrls = db
-        .list(OWNER)
-        .flatMap((s) => [s.originQuestion?.url, s.targetQuestion?.url])
-        .filter((u): u is string => Boolean(u));
-      const targetQuestion = pickTargetZhihuQuestion({
-        nodeId: session.grounding?.node.id,
-        originUrl: session.originQuestion?.url,
-        exposedUrls,
-      });
       payload = {
         transfer: candidate,
         review: audit.value,

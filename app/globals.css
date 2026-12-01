@@ -158,8 +158,8 @@ footer {
   padding: 24px;
 }
 .hero {
-  max-width: 760px;
-  padding: 55px 0 80px;
+  max-width: 860px;
+  padding: 48px 0 80px;
   margin: auto;
 }
 .hero h1 {
@@ -740,7 +740,7 @@ main.wide-main {
 }
 .curiosity-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   margin-top: 14px;
 }
@@ -1080,7 +1080,7 @@ main.wide-main {
 }
 .node-chain {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
   margin-top: 16px;
 }
@@ -1695,4 +1695,153 @@ main.wide-main {
     flex-direction: column;
     align-items: flex-start;
   }
+  .live-zhihu-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* R004 Tiered L1->L4 stage pills, featured hook & live Zhihu intake strip */
+.stage-filter-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.stage-filter-btn {
+  background: #f2f4ec;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.stage-filter-btn.active {
+  background: var(--green);
+  color: white;
+  border-color: var(--green);
+}
+.curiosity-card.featured-hook {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #fbfdf7 0%, #eff6e8 100%);
+  border-color: #b5cda9;
+  padding: 22px 24px;
+}
+.curiosity-card.featured-hook .curiosity-headline {
+  font-size: 20px;
+  line-height: 1.45;
+}
+.stage-pill {
+  display: inline-block;
+  border-radius: 6px;
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.stage-pill.level-1 {
+  background: #f7ebd2;
+  color: #845411;
+  border: 1px solid #e3c993;
+}
+.stage-pill.level-2 {
+  background: #e1efe0;
+  color: #1f5335;
+  border: 1px solid #bdd6ba;
+}
+.stage-pill.level-3 {
+  background: #e3eef3;
+  color: #224e63;
+  border: 1px solid #bdd3de;
+}
+.stage-pill.level-4 {
+  background: #ebe6f4;
+  color: #48336b;
+  border: 1px solid #cdc2e1;
+}
+.hot-pill {
+  background: #f6e4dc;
+  color: #96412b;
+  font-size: 11px;
+  font-weight: 650;
+  padding: 3px 9px;
+}
+.live-zhihu-strip {
+  margin-top: 22px;
+  background: #f6f9f1;
+  border: 1px solid #d5e2ca;
+  border-radius: 14px;
+  padding: 16px 18px;
+}
+.live-zhihu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.live-zhihu-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.live-zhihu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #dfe8d7;
+}
+.live-zhihu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.live-zhihu-launch {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  background: transparent;
+  color: var(--ink);
+  padding: 2px 0;
+  border: 0;
+}
+.live-zhihu-launch:hover:not(:disabled) {
+  filter: none;
+  color: var(--green);
+}
+.live-zhihu-launch strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.live-zhihu-launch span {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--green);
+  font-weight: 600;
+}
+.text-link {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.text-link:hover {
+  color: var(--green);
+  text-decoration: underline;
+}
+.xray-source-block + .xray-source-block {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }

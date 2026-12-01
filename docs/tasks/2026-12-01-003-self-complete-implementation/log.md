@@ -122,3 +122,29 @@
 - Remaining / limitations: Owner restarts `npm start` to experience 0ms instant Finance 5-step guides, faster `low`-effort `transfer`/`review_transfer`, IPv4 connect stability, and 28s `zhihu-cli` discovery.
 - Index status at run end: `awaiting_acceptance`
 - User acceptance: pending owner live speed & experience verification.
+
+## R004
+
+### Start and context
+
+- Time: 2026-12-01 22:48 UTC+8
+- Executor: Antigravity (AI)
+- Goal and authorization: implement owner's product-appeal & tiered-growth feedback (`spec v4`, SC-15..SC-18) on `v2/self-complete-ux`: drop textbook jargon from entry headlines, add real-world L1 2x leveraged ETF volatility drag (`FIN-LEVERAGE`, SEC Investor.gov canonical source + live-verified Zhihu URLs), organize a clear L1->L4 growth ladder, add live Zhihu question discovery directly on Explore, anchor transfer prompts on real controversies, and refresh Judge Tour's flagship demo.
+- Spec baseline: v4
+- Initial state: branch `v2/self-complete-ux` at `71aa16e` (`113/113` tests passing; `v2/finance-alpha` untouched at `2fc184c`). Verified real SEC Investor.gov Leveraged & Inverse ETFs URL and real Zhihu URLs (`2093467407721424393`, `2099850512648750451`) via `search_web` and `zhihu-cli`.
+- Actual changes (`SC-15..SC-18`):
+  1. **Canonical L1 2x Leveraged ETF node & L1->L4 jargon-free ladder (`SC-15`)**: Extended `src/domain/curriculum.ts`, `src/domains/finance/pack.json`, `src/server/finance-pack.ts`, `src/domain/learner-model.ts`, and `src/server/zhihu/questions.ts` with `level` (`1..4`), `stageLabel` (`L1 · 新手破冰` -> `L4 · 老手排雷`), canonical source `SEC-LEV-ETF` (`https://www.investor.gov/introduction-investing/investor-alerts-bulletins/updated-investor-bulletin-leveraged-and-inverse-etfs`), SHA-256-verified passages `P-LEV-RESET` & `P-LEV-DRAG`, and node `FIN-LEVERAGE` (appended at `nodes[4]`, `core: false`, verified real Zhihu URLs `2093467407721424393` & `2099850512648750451`). Rewrote all 5 nodes' `starterHook` titles into everyday/real-market curiosity questions free of textbook jargon walls while keeping `getFinanceCatalog()` at the 3 core nodes (`FIN-PROFIT`, `FIN-EPS`, `FIN-PE`).
+  2. **0ms volatility-drag micro-lesson & real-Zhihu transfer grounding (`SC-16`)**: Authored A/B-tailored 0ms 5-step guide for `FIN-LEVERAGE` (`100 -> 80 -> 96` volatility drag, SEC daily reset, 3-step semiconductor leveraged ETF choppy-market anatomy, 2 progressive checks, `杠杆磨损排雷透镜`) in `src/domains/finance/instant-guides.ts`. Updated `src/server/learning-app.ts` prompts to ban fictional textbook company names (`甲公司/乙公司/云帆制造/青禾`) and jargon-first openings, and moved `targetQuestion` resolution ahead of `invoke("transfer", ...)` so real Zhihu controversies anchor independent transfer tasks.
+  3. **Tiered Explore/Growth UI & live Zhihu intake strip (`SC-17`)**: Upgraded `app/components/Explore.tsx`, `app/workspace.tsx`, `app/components/Growth.tsx`, and `app/globals.css` to render all 5 L1->L4 nodes (with `FIN-LEVERAGE` featured full-width at the top of a symmetrical 1+2+2 grid), stage filter tabs (`全部问题` / `L1 新手破冰` / `L2–L4 进阶排雷`), and a compact one-click live Zhihu discovery strip (`知乎现场热议`) backed by cached `zhihu_discover` that launches any fetched Zhihu question directly into Studio with real URL provenance.
+  4. **Flagship Leveraged ETF Judge Tour (`SC-18`)**: Added `JUDGE_LEV_*` exports & `runJudgeLeverageCheck()` in `src/domain/judge-sandbox.ts` (preserving `JUDGE_STORY` and legacy exports for `instant-guides.ts` and prior tests) and refreshed `app/components/JudgeTour.tsx` Acts 1–5 to lead with the L1 2x leveraged ETF hook, SEC Leveraged ETF X-Ray hashes, 3x-math reskin veto vs 3-year hold critique, 3-tier quantized diff grading, and L1->L4 tiered capability switcher.
+- Verification evidence (2026-12-01 23:04 HKT):
+  - Initial `npm test` caught a test property name typo (`r.passageId`/`r.url` instead of `r.id`/`r.source.url` in the new `SC-15` assertion; all 113 prior tests passed); fixed the assertion in `tests/self-complete-v2.test.ts`.
+  - `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" npm test` -> **114/114 pass, 0 fail** (`3.3s`).
+  - `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" npm run typecheck` (`tsc --noEmit`) -> exit 0.
+  - `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" npm run build` (`next build && node scripts/check-build.mjs`) -> exit 0; zero `.env`/`.data` traces and zero banned server markers in client static chunks.
+- Deviations & honest limits:
+  - No live browser run was re-attempted (browser subagent origin approval previously timed out) and no live paid LLM transfer call was executed for `FIN-LEVERAGE`; live visual inspection, real-world transfer wording quality, live `zhihu_discover` UI latency, and owner product acceptance remain with the owner after restarting `npm start`.
+- Completed: 2026-12-01 23:04 HKT. Status returned to `awaiting_acceptance` on branch `v2/self-complete-ux`.
+- Handoff:
+  - Completed: R001–R004 all implemented, tested (`114/114`), typechecked, built, and verified clean on `v2/self-complete-ux` (`v2/finance-alpha` untouched at `2fc184c`).
+  - Next steps: owner restarts `npm start` and tests the new L1 2x leveraged ETF hook, L1->L4 filter tabs, live Zhihu intake strip, and refreshed Judge Tour; owner decides whether to accept `2026-12-01-003-self-complete-implementation` and whether/when to merge or push.

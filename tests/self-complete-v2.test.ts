@@ -9,7 +9,11 @@ import {
   learningState,
   type Generator,
 } from "../src/server/learning-app";
-import { getAllFinanceNodes } from "../src/server/finance-pack";
+import {
+  getAllFinanceNodes,
+  getFinanceCatalog,
+  selectFinanceNode,
+} from "../src/server/finance-pack";
 import {
   clearZhihuQuestionCache,
   discoverZhihuQuestions,
@@ -26,7 +30,9 @@ import { deriveLearnerProgress } from "../src/domain/learner-model";
 import {
   buildJudgeProfileProgress,
   JUDGE_GRADING_PRESETS,
+  JUDGE_LEV_GRADING_PRESETS,
   JUDGE_STORY,
+  runJudgeLeverageCheck,
   runJudgeQuoteCheck,
 } from "../src/domain/judge-sandbox";
 import Explore from "../app/components/Explore";
@@ -644,4 +650,112 @@ test("SC-12..SC-14: stage effort routing, 0ms instant 5-step Finance guides for 
   const timeoutIdx = capturedArgs.indexOf("--timeout");
   assert.ok(timeoutIdx >= 0);
   assert.equal(capturedArgs[timeoutIdx + 1], "28s");
+});
+
+test("SC-15..SC-18: FIN-LEVERAGE L1 hook, 0ms volatility-drag guide, L1->L4 tiered Explore/Growth, live Zhihu intake, and flagship Judge Tour", () => {
+  // SC-15: 5 tiered nodes sorted L1->L4 with FIN-LEVERAGE first, while 3-core catalog stays intact
+  const allNodes = getAllFinanceNodes();
+  assert.equal(allNodes.length, 5);
+  assert.equal(allNodes[0].id, "FIN-LEVERAGE");
+  assert.equal(allNodes[0].level, 1);
+  assert.equal(allNodes[0].stageLabel, "L1 · 新手破冰");
+  assert.deepEqual(
+    allNodes.map((n) => n.id),
+    ["FIN-LEVERAGE", "FIN-OWNERSHIP", "FIN-PROFIT", "FIN-EPS", "FIN-PE"],
+  );
+  assert.equal(getFinanceCatalog().length, 3);
+
+  // MiniSearch retrieval resolves canonical SEC Leveraged ETF passages cleanly
+  const levSnap = selectFinanceNode("FIN-LEVERAGE");
+  assert.equal(levSnap.node.id, "FIN-LEVERAGE");
+  assert.ok(levSnap.resources.some((r) => r.id === "P-LEV-RESET"));
+  assert.ok(levSnap.resources.some((r) => r.id === "P-LEV-DRAG"));
+  assert.ok(
+    levSnap.resources.some(
+      (r) =>
+        r.source.url ===
+        "https://www.investor.gov/introduction-investing/investor-alerts-bulletins/updated-investor-bulletin-leveraged-and-inverse-etfs",
+    ),
+  );
+
+  // SC-16: FIN-LEVERAGE opens 0ms instant 5-step guide tailored to A/B choice
+  const db = new LearningStore(":memory:");
+  try {
+    const created = db.command("local", "c-lev", "create", null, {
+      nodeId: "FIN-LEVERAGE",
+      instantStart: true,
+    });
+    const s0 = db.get("local", created.id);
+    assert.equal(
+      s0.originQuestion?.url,
+      "https://www.zhihu.com/question/2093467407721424393",
+    );
+    db.command("local", "d-lev", "diagnose", created.id, {
+      text: "直觉选择 A：差不多还是 100 块",
+      instantGuide: true,
+    });
+    const s1 = db.get("local", created.id);
+    assert.equal(s1.stage, "practice");
+    assert.equal(s1.runs.length, 0);
+    assert.ok(s1.guide?.story?.analogyBody.includes("96 块"));
+    assert.equal(s1.guide?.story?.lens.title, "杠杆磨损排雷透镜");
+    assert.deepEqual(s1.guideSourceIds, ["P-LEV-RESET", "P-LEV-DRAG"]);
+  } finally {
+    db.close();
+  }
+
+  // SC-17: Explore renders L1->L4 tiered cards, featured 7709 hook, stage filter tabs, and live Zhihu intake
+  const progress = deriveLearnerProgress(allNodes, [], Date.now());
+  const exploreHtml = renderToStaticMarkup(
+    createElement(Explore, {
+      run: async () => {},
+      busy: false,
+      configured: true,
+      curriculum: getFinanceCatalog(),
+      progress,
+      onLiveZhihuProbe: async () => undefined,
+    }),
+  );
+  assert.ok(exploreHtml.includes("L1 · 新手破冰"));
+  assert.ok(exploreHtml.includes("L4 · 老手排雷"));
+  assert.ok(exploreHtml.includes("两倍做多海力士 7709"));
+  assert.ok(exploreHtml.includes("featured-hook"));
+  assert.ok(exploreHtml.includes("L1 新手破冰"));
+  assert.ok(exploreHtml.includes("知乎现场热议"));
+  assert.equal(exploreHtml.includes("已掌握"), false);
+
+  // SC-18: Flagship Leveraged ETF Judge Tour grading tiers + X-Ray + zero banned markers
+  const levWeak = runJudgeLeverageCheck(JUDGE_LEV_GRADING_PRESETS.weak.prose);
+  assert.equal(levWeak.eligible, false);
+  assert.equal(levWeak.quantized.tier, "starting");
+  const levPartial = runJudgeLeverageCheck(
+    JUDGE_LEV_GRADING_PRESETS.partial.prose,
+  );
+  assert.equal(levPartial.eligible, false);
+  assert.equal(levPartial.quantized.tier, "partial");
+  const levStrong = runJudgeLeverageCheck(
+    JUDGE_LEV_GRADING_PRESETS.strong.prose,
+  );
+  assert.equal(levStrong.eligible, true);
+  assert.equal(levStrong.quantized.tier, "mastered");
+  assert.equal(levStrong.quantized.score, 100);
+
+  const judgeHtml = renderToStaticMarkup(
+    createElement(JudgeTour, {
+      nodes: allNodes,
+      onLiveZhihuProbe: async () => undefined,
+      onExitToExplore: () => {},
+    }),
+  );
+  assert.ok(judgeHtml.includes("2 倍杠杆产品"));
+  assert.ok(judgeHtml.includes("Updated Investor Bulletin: Leveraged and Inverse ETFs"));
+  assert.ok(judgeHtml.includes("c5041eec2887ee57"));
+  for (const forbidden of [
+    "Primary excerpt:",
+    "FIN-PROFIT-C1",
+    "OPENAI_API_KEY",
+    "transfer-large",
+  ]) {
+    assert.equal(judgeHtml.includes(forbidden), false);
+  }
 });

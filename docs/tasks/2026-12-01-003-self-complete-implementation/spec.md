@@ -2,8 +2,8 @@
 
 - Task ID: 2026-12-01-003-self-complete-implementation
 - Created: 2026-12-01 (Asia/Hong_Kong, UTC+8)
-- Spec version: v3
-- Request source: owner's explicit execution approval (`"可以开始执行了"`) on 2026-12-01 (`v1`), owner's live-trial UX feedback (`v2`), and owner's approval (`"认可"`) on 2026-12-01 22:09 UTC+8 (`v3`: stage-based reasoning effort, slimmed dynamic guide + 0ms instant Finance 5-step story guides, IPv4-first connect-timeout fix, and widened Zhihu CLI timeout).
+- Spec version: v4
+- Request source: owner's approval (`v1`), live-trial UX feedback (`v2`), latency fix approval (`v3`), and owner's product-appeal feedback on 2026-12-01 22:38–22:42 UTC+8 (`v4`: replace jargon-first textbook framing with engaging everyday/real-market hooks, add zero-jargon L1 leveraged-ETF volatility drag node backed by SEC Investor.gov, structure L1->L4 tiered progression so beginners aren't hit with accounting jargon up front, and surface live Zhihu real-question discovery on Explore & real-controversy transfer prompts).
 - Authorization: implement Slices 1–4 sequentially on dedicated branch `v2/self-complete-ux` (keeping Codex's synced `v2/finance-alpha` at `2fc184c` untouched), preserving existing OpenAI credentials/model/500-day cap, `.data/become.sqlite` records, and zero remote pushes or public deployments.
 - [Plan](plan.md) · [Execution log](log.md) · Task index: `docs/tasks/README.md`
 
@@ -46,6 +46,10 @@ Deliver the full self-complete V2 product upgrade specified in [become-v2-self-c
 | SC-12 | Stage-based reasoning effort | Fast stages (`plan`, `guide`, `coach`, `transfer`, `review_transfer`) step `medium`/`high` down to `low` effort while preserving full configured effort for `evaluate` & `compatibility` (and preserving `auto`/`none`/`low` verbatim); `stamp.effort` records actual effort used |
 | SC-13 | 0ms instant 5-step guides for Finance nodes + slim dynamic guide | Clicking A/B on Card 0 for curated Finance nodes opens a tailored, canonically source-verified 5-step micro-lesson in `<5ms` without blocking on OpenAI; dynamic `guide` prompt trims duplicate legacy prose to cut token latency |
 | SC-14 | Transport & Zhihu CLI timeout resilience | `learning-model.ts` enables Node built-in IPv4-first DNS + 500ms Happy Eyeballs timeout to avoid 10s Undici IPv6 connect hangs; `zhihu-cli` discovery timeout widens from `10s/12s` to `28s/30s` while staying non-blocking |
+| SC-15 | Zero-jargon L1 Leveraged ETF node & canonical SEC grounding | Pack includes `FIN-LEVERAGE` (`level: 1`, `stageLabel: "L1 · 新手破冰"`) backed by official U.S. SEC / Investor.gov Leveraged & Inverse ETFs guidance, SHA-256 passage hashes, verified real Zhihu URLs, and 0ms instant 5-step guide (`100 -> 80 -> 96` volatility drag); existing 3-core-node chain remains intact |
+| SC-16 | Tiered jargon-free hooks (L1 -> L4) on Explore & Growth | All 5 nodes present compelling jargon-free everyday/real-market headlines grouped by growth stage (`L1 新手破冰` -> `L2 看穿假象` -> `L3 进阶拆解` -> `L4 老手排雷`), introducing formal terms after intuition rather than at the door |
+| SC-17 | Live Zhihu real-question intake & real-controversy transfer | Explore includes a live Zhihu real-question discovery strip (`zhihu_discover`) that lets users click any fetched real Zhihu question to start exploring; transfer prompts forbid fictional textbook company names and anchor directly on real-world/Zhihu controversies |
+| SC-18 | Flagship Judge Tour refresh | Judge Tour showcases the irresistible `FIN-LEVERAGE` 2x leveraged ETF hook (`跌 10% 再涨 10% 怎么还亏？`), SEC Leveraged ETF X-Ray hashes, 3-tier quantized grading, and L1 -> L4 tiered growth progression |
 
 ## Discipline impact
 
@@ -64,3 +68,4 @@ Deliver the full self-complete V2 product upgrade specified in [become-v2-self-c
 | v1 / 2026-12-01 | Initial implementation specification on `v2/self-complete-ux` | Owner explicit approval on 2026-12-01 |
 | v2 / 2026-12-01 | Added SC-08..SC-11 incorporating owner's 6 live-trial UX refinements (keyword visual highlights, anti-AI-cliché & low small-text clutter, richer 5-step principle/case input pacing, deterministic tiered percentage + right/wrong diff feedback) | Owner live-trial feedback on 2026-12-01 21:43 UTC+8 |
 | v3 / 2026-12-01 | Added SC-12..SC-14 addressing latency and timeouts (stage-based effort routing, 0ms instant Finance 5-step guides + slim dynamic guide, IPv4-first connect tuning, 28s/30s Zhihu CLI timeout) | Owner explicit approval (`"认可"`) on 2026-12-01 22:09 UTC+8 |
+| v4 / 2026-12-01 | Added SC-15..SC-18 replacing jargon-first textbook cards with a zero-jargon L1->L4 growth ladder led by real-world 2x leveraged ETF volatility drag (SEC Investor.gov), live Zhihu real-question intake on Explore, real-controversy transfer prompts, and refreshed Judge Tour flagship case | Owner feedback on 2026-12-01 22:38–22:42 UTC+8 |

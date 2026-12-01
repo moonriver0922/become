@@ -7,6 +7,8 @@ export type CatalogNodeRef = {
   id: string;
   name: string;
   core: boolean;
+  level?: number;
+  stageLabel?: string;
   prerequisites: string[];
   prerequisiteIds: string[];
   hookHeadline?: string;
@@ -19,6 +21,8 @@ export type NodeProgress = {
   id: string;
   name: string;
   core: boolean;
+  level?: number;
+  stageLabel?: string;
   prerequisites: string[];
   prerequisiteIds: string[];
   status: NodeTier;

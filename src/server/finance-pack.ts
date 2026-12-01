@@ -6,6 +6,8 @@ export type CatalogEntry = {
   id: string;
   name: string;
   core: boolean;
+  level: number;
+  stageLabel: string;
   prerequisites: string[];
   prerequisiteIds: string[];
   hookHeadline?: string;
@@ -27,28 +29,37 @@ let cached:
 function service() {
   if (!cached) {
     const pack = getFinancePack();
-    const allNodes: CatalogEntry[] = pack.nodes.map((n) => {
-      const zhihuQuestions = n.zhihuQuestions || [];
-      return {
-        id: n.id,
-        name: n.name,
-        core: n.core,
-        prerequisites: n.prerequisites.map(
-          (id) => pack.nodes.find((p) => p.id === id)!.name,
-        ),
-        prerequisiteIds: [...n.prerequisites],
-        ...(n.starterHook
-          ? {
-              hookHeadline: n.starterHook.hookHeadline,
-              hookSubtitle: n.starterHook.hookSubtitle,
-              lensPreview: n.starterHook.lensPreview,
-            }
-          : {}),
-        zhihuHook:
-          zhihuQuestions.find((q) => q.role === "hook") || zhihuQuestions[0],
-        zhihuQuestions,
-      };
-    });
+    const allNodes: CatalogEntry[] = pack.nodes
+      .map((n) => {
+        const zhihuQuestions = n.zhihuQuestions || [];
+        return {
+          id: n.id,
+          name: n.name,
+          core: n.core,
+          level: n.level ?? (n.core ? 2 : 1),
+          stageLabel: n.stageLabel || (n.core ? "进阶" : "L1 · 新手破冰"),
+          prerequisites: n.prerequisites.map(
+            (id) => pack.nodes.find((p) => p.id === id)!.name,
+          ),
+          prerequisiteIds: [...n.prerequisites],
+          ...(n.starterHook
+            ? {
+                hookHeadline: n.starterHook.hookHeadline,
+                hookSubtitle: n.starterHook.hookSubtitle,
+                lensPreview: n.starterHook.lensPreview,
+              }
+            : {}),
+          zhihuHook:
+            zhihuQuestions.find((q) => q.role === "hook") || zhihuQuestions[0],
+          zhihuQuestions,
+        };
+      })
+      .sort((a, b) => {
+        if (a.level !== b.level) return a.level - b.level;
+        if (a.id === "FIN-LEVERAGE") return -1;
+        if (b.id === "FIN-LEVERAGE") return 1;
+        return 0;
+      });
     cached = {
       retriever: new LocalKnowledgeRetriever(pack),
       allNodes,

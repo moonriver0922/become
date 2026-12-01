@@ -98,6 +98,8 @@ export const packSchema = z
               .min(1),
             zhihuQuestions: z.array(zhihuQuestionSchema).optional(),
             starterHook: starterHookSchema.optional(),
+            level: z.number().int().min(1).max(4).optional(),
+            stageLabel: z.string().min(1).max(40).optional(),
           })
           .strict(),
       )

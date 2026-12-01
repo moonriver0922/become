@@ -23,6 +23,7 @@ export type ZhihuDiscoveryResult = {
 };
 
 const NODE_RELEVANCE_TERMS: Record<string, string[]> = {
+  "FIN-LEVERAGE": ["杠杆", "etf", "做多", "波动", "爆仓", "纳指", "损耗", "倍", "基金"],
   "FIN-OWNERSHIP": ["股价", "市值", "股本", "股票", "股权", "所有权"],
   "FIN-PROFIT": ["利润", "净利润", "现金流", "营收", "财报", "应收"],
   "FIN-EPS": ["每股收益", "eps", "股息", "分红", "摊薄", "增发", "普通股", "利润"],
