@@ -15,12 +15,14 @@ import {
 import { buildZhihuDraft } from "../../src/domain/general";
 import type { CatalogNodeRef } from "../../src/domain/learner-model";
 import type { ZhihuDiscoveryResult } from "../../src/server/zhihu/questions";
+import AssessmentResult from "./AssessmentResult";
+import HighlightedText from "./HighlightedText";
 
 const ACTS = [
-  { id: 0, title: "一 · 知乎真问题切入", sub: "真实社区议题 → 知识图谱" },
-  { id: 1, title: "二 · 剥洋葱原理微课", sub: "0 打字负担学透底层机制" },
-  { id: 2, title: "三 · 防换皮与引证评估", sub: "程序网关 + 原文子串校验" },
-  { id: 3, title: "四 · 跨会话与 24h 演化", sub: "多画像调度 + 差异化推题" },
+  { id: 0, title: "一 · 真问题切入", sub: "知乎原题 → 知识图谱" },
+  { id: 1, title: "二 · 5 步原理微课", sub: "类比 · 原理 · 案例 · 辨析 · 透镜" },
+  { id: 2, title: "三 · 防换皮与量化反馈", sub: "网关拦截 + 分档对比" },
+  { id: 3, title: "四 · 跨会话与 24h 演化", sub: "多画像调度 + 推题变化" },
   { id: 4, title: "五 · 首尾呼应回知乎", sub: "验证原话 → 回答草稿" },
 ];
 
@@ -50,10 +52,10 @@ export default function JudgeTour({
   );
   const [probing, setProbing] = useState(false);
 
-  // Act 2 interactive state
+  // Act 2 interactive 5-step state
   const [hookPick, setHookPick] = useState<"A" | "B" | null>(null);
   const [cardStep, setCardStep] = useState(0);
-  const [checkPick, setCheckPick] = useState<"A" | "B" | null>(null);
+  const [checkPicks, setCheckPicks] = useState<Record<string, "A" | "B">>({});
 
   // Act 3 interactive state
   const [reskinView, setReskinView] = useState<"vetoed" | "approved">("vetoed");
@@ -95,7 +97,7 @@ export default function JudgeTour({
     }
   }
 
-  function applyPreset(kind: "weak" | "strong") {
+  function applyPreset(kind: "weak" | "partial" | "strong") {
     const p = JUDGE_GRADING_PRESETS[kind];
     setSelectedStance(p.stance);
     setProse(p.prose);
@@ -106,11 +108,10 @@ export default function JudgeTour({
     <section className="judge-tour">
       <div className="judge-banner" role="region" aria-label="评委导览沙盒说明">
         <div>
-          <span className="eyebrow">🎯 评委 3 分钟全链路专门通道 · 独立演示沙盒</span>
-          <h1>看穿 Become 的六大闭环与底层硬核机制</h1>
+          <span className="eyebrow">🎯 评委 3 分钟专门通道 · 独立演示沙盒</span>
+          <h1>亲手验证 Become 的六大闭环与底层机制</h1>
           <p className="subtle">
-            正常用户按天渐进积累；本通道完全隔离本地真实数据库（零写入、零污染），让你在 3 分钟内亲手验证：
-            <strong>这不是 Prompt 包装，而是由权威源冻结、防换皮网关、原文引证与确定性状态机驱动的长期学习系统。</strong>
+            本沙盒完全隔离本地真实数据库（零写入），3 分钟即可直观看清权威源冻结、防换皮网关、分档量化引证与跨会话确定性调度。
           </p>
         </div>
         <div className="judge-banner-actions">
@@ -119,9 +120,13 @@ export default function JudgeTour({
             className="secondary"
             onClick={() => setShowXray((v) => !v)}
           >
-            {showXray ? "收起机制透视镜" : "展开机制透视镜 🔍"}
+            {showXray ? "收起透视镜" : "展开透视镜 🔍"}
           </button>
-          <button type="button" className="text-button" onClick={onExitToExplore}>
+          <button
+            type="button"
+            className="text-button"
+            onClick={onExitToExplore}
+          >
             返回真实体验 →
           </button>
         </div>
@@ -147,13 +152,11 @@ export default function JudgeTour({
         <div className="judge-main">
           {act === 0 && (
             <div className="panel">
-              <span className="eyebrow">幕一 · 从鲜活知乎真实争议切入，告别教材目录</span>
-              <h2>真实社区困惑如何锚定到稳定知识图谱？</h2>
+              <h2>从真实知乎争议切入，锚定知识图谱</h2>
               <div className="echo-question-card">
                 <div>
-                  <span className="caption">官方 zhihu-cli 实测核验的真实提问</span>
+                  <span className="kw-pill">知乎实测原题</span>
                   <p className="question">{JUDGE_ORIGIN_QUESTION.title}</p>
-                  <p className="caption">{JUDGE_ORIGIN_QUESTION.reason}</p>
                 </div>
                 <a
                   className="secondary-link"
@@ -165,8 +168,7 @@ export default function JudgeTour({
                 </a>
               </div>
               <p className="prose">
-                普通用户下班后不想看到“第 2 章：财务报表基础”，但会对“为什么公司账面净赚几个亿却没现金？”天然产生好奇。
-                点击卡片后，系统将其映射到有向无环知识图谱（DAG）节点「企业盈利与现金」，并诚实标注前置基础节点「股票与每股价格」。
+                <HighlightedText text="用鲜活的社区争议取代教科书目录：点击问题卡片后，系统将其锚定到【企业盈利与现金】节点，并诚实标注前置基础【股票与每股价格】，0ms 打开直觉破冰。" />
               </p>
               <div className="judge-probe-row">
                 <button
@@ -175,23 +177,23 @@ export default function JudgeTour({
                   disabled={probing}
                   onClick={() => void runProbe()}
                 >
-                  {probing
-                    ? "正在调用官方 Zhihu CLI…"
-                    : "实时测试一次官方知乎问题发现 ↗"}
+                  {probing ? "调用官方 Zhihu CLI…" : "实测一次官方知乎问题发现 ↗"}
                 </button>
                 <button type="button" onClick={() => setAct(1)}>
-                  进入幕二：体验 0 打字剥洋葱微课 →
+                  进入幕二：5 步原理微课 →
                 </button>
               </div>
               {liveResult && (
                 <div className="probe-result">
-                  <span className="caption">
-                    返回模式：{liveResult.mode === "live_api" ? "知乎开放平台实时接口" : "已核验本地种子库"} · {liveResult.note}
-                  </span>
+                  <p className="subtle">{liveResult.note}</p>
                   <ul>
                     {liveResult.items.slice(0, 3).map((q) => (
                       <li key={q.url}>
-                        <a href={q.url} target="_blank" rel="noopener noreferrer">
+                        <a
+                          href={q.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
                           {q.title} ↗
                         </a>
                       </li>
@@ -204,20 +206,24 @@ export default function JudgeTour({
 
           {act === 1 && (
             <div className="panel">
-              <span className="eyebrow">幕二 · 低摩擦「剥洋葱式交互微课」（亲手点 3 下）</span>
               <div className="story-stepper">
-                {["0. 直觉破冰", "1. 两本账拆解", "2. 照妖镜辨析", "3. 思维透镜卡"].map(
-                  (label, i) => (
-                    <button
-                      key={label}
-                      type="button"
-                      className={"step-pill " + (cardStep === i ? "active" : "")}
-                      onClick={() => setCardStep(i)}
-                    >
-                      {label}
-                    </button>
-                  ),
-                )}
+                {[
+                  "0. 破冰",
+                  "1. 类比",
+                  "2. 原理",
+                  "3. 案例解剖",
+                  "4. 两轮辨析",
+                  "5. 思维透镜",
+                ].map((label, i) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className={"step-pill " + (cardStep === i ? "active" : "")}
+                    onClick={() => setCardStep(i)}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
 
               {cardStep === 0 && (
@@ -260,34 +266,22 @@ export default function JudgeTour({
               {cardStep === 1 && (
                 <div className="story-stage">
                   <h2>{JUDGE_STORY.analogyTitle}</h2>
-                  <p className="prose">{JUDGE_STORY.analogyBody}</p>
-                  <div className="material-table contrast-table">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>维度</th>
-                          <th>常见直觉 / 表象</th>
-                          <th>底层真实机制</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {JUDGE_STORY.contrastRows.map((r, idx) => (
-                          <tr key={idx}>
-                            <th>{r.label}</th>
-                            <td>{r.surface}</td>
-                            <td>{r.reality}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="key-rule-box">
-                    <span className="eyebrow">一句话底层定律</span>
-                    <p>{JUDGE_STORY.keyRule}</p>
-                  </div>
+                  <p className="prose story-body">
+                    <HighlightedText text={JUDGE_STORY.analogyBody} />
+                  </p>
+                  {JUDGE_STORY.analogyHighlights && (
+                    <div className="metric-strip">
+                      {JUDGE_STORY.analogyHighlights.map((m, i) => (
+                        <div className={"metric-card tone-" + m.tone} key={i}>
+                          <span className="metric-label">{m.label}</span>
+                          <strong className="metric-value">{m.value}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <div className="actions">
                     <button type="button" onClick={() => setCardStep(2)}>
-                      继续：1 秒照妖镜辨析 →
+                      看底层原理 →
                     </button>
                   </div>
                 </div>
@@ -295,83 +289,207 @@ export default function JudgeTour({
 
               {cardStep === 2 && (
                 <div className="story-stage">
-                  <p className="prose">{JUDGE_STORY.checks[0].scenario}</p>
-                  <h2>{JUDGE_STORY.checks[0].prompt}</h2>
-                  <div className="binary-options">
-                    <button
-                      type="button"
-                      className={
-                        "binary-option " +
-                        (checkPick === "A" ? "chosen-warn" : "")
-                      }
-                      onClick={() => setCheckPick("A")}
-                    >
-                      <strong>A</strong>
-                      <span>{JUDGE_STORY.checks[0].optionA}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={
-                        "binary-option " +
-                        (checkPick === "B" ? "chosen-good" : "")
-                      }
-                      onClick={() => setCheckPick("B")}
-                    >
-                      <strong>B</strong>
-                      <span>{JUDGE_STORY.checks[0].optionB}</span>
-                    </button>
-                  </div>
-                  {checkPick && (
-                    <div
-                      className={
-                        "practice-signal " +
-                        (checkPick === "B" ? "ready" : "developing")
-                      }
-                    >
-                      <span className="signal-icon">
-                        {checkPick === "B" ? "✓" : "↗"}
-                      </span>
-                      <div>
-                        <h3>
-                          {checkPick === "B"
-                            ? "抓住关键分水岭了！（0 等待即时反馈）"
-                            : "这个直觉很常见，立刻点破盲区："}
-                        </h3>
-                        <p>
-                          {checkPick === "A"
-                            ? JUDGE_STORY.checks[0].feedbackA
-                            : JUDGE_STORY.checks[0].feedbackB}
-                        </p>
-                      </div>
-                    </div>
+                  <h2>{JUDGE_STORY.mechanismTitle}</h2>
+                  <p className="prose">{JUDGE_STORY.mechanismSummary}</p>
+                  {JUDGE_STORY.mechanismPoints && (
+                    <ol className="mechanism-points">
+                      {JUDGE_STORY.mechanismPoints.map((pt, i) => (
+                        <li key={i}>
+                          <HighlightedText text={pt} />
+                        </li>
+                      ))}
+                    </ol>
                   )}
+                  <div className="material-table contrast-table">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>维度</th>
+                          <th>表面直觉</th>
+                          <th>底层机制</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {JUDGE_STORY.contrastRows.map((r, idx) => (
+                          <tr key={idx}>
+                            <th>{r.label}</th>
+                            <td className="cell-surface">
+                              <HighlightedText text={r.surface} />
+                            </td>
+                            <td className="cell-reality">
+                              <HighlightedText text={r.reality} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="key-rule-box">
+                    <p>
+                      <HighlightedText text={JUDGE_STORY.keyRule} />
+                    </p>
+                  </div>
                   <div className="actions">
                     <button type="button" onClick={() => setCardStep(3)}>
-                      查看沉淀的「思维透镜卡」 →
+                      看 3 步真实案例解剖 →
                     </button>
                   </div>
                 </div>
               )}
 
-              {cardStep === 3 && (
+              {cardStep === 3 && JUDGE_STORY.caseWalkthrough && (
+                <div className="story-stage">
+                  <h2>{JUDGE_STORY.caseWalkthrough.title}</h2>
+                  <p className="prose">{JUDGE_STORY.caseWalkthrough.context}</p>
+                  <div className="case-flow">
+                    {JUDGE_STORY.caseWalkthrough.steps.map((st, idx) => (
+                      <div className="case-step-card" key={idx}>
+                        <span className="kw-pill">{st.tag}</span>
+                        <h3>{st.headline}</h3>
+                        <p>
+                          <HighlightedText text={st.detail} />
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="key-rule-box">
+                    <p>
+                      <HighlightedText text={JUDGE_STORY.caseWalkthrough.verdict} />
+                    </p>
+                  </div>
+                  <div className="actions">
+                    <button type="button" onClick={() => setCardStep(4)}>
+                      做两轮照妖镜辨析 →
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {cardStep === 4 && (
+                <div className="story-stage">
+                  <h2>两轮递进式辨析</h2>
+                  {JUDGE_STORY.checks.map((chk, idx) => {
+                    const picked = checkPicks[chk.id];
+                    const hit = picked === chk.recommended;
+                    return (
+                      <div className="binary-check-card" key={chk.id}>
+                        <p className="prose">
+                          <span className="kw-pill">辨析 {idx + 1}</span>{" "}
+                          <HighlightedText text={chk.scenario} />
+                        </p>
+                        <p className="question">{chk.prompt}</p>
+                        <div className="binary-options">
+                          <button
+                            type="button"
+                            className={
+                              "binary-option " +
+                              (picked === "A"
+                                ? chk.recommended === "A"
+                                  ? "chosen-good"
+                                  : "chosen-warn"
+                                : "")
+                            }
+                            onClick={() =>
+                              setCheckPicks((p) => ({ ...p, [chk.id]: "A" }))
+                            }
+                          >
+                            <strong>A</strong>
+                            <span>
+                              <HighlightedText text={chk.optionA} />
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            className={
+                              "binary-option " +
+                              (picked === "B"
+                                ? chk.recommended === "B"
+                                  ? "chosen-good"
+                                  : "chosen-warn"
+                                : "")
+                            }
+                            onClick={() =>
+                              setCheckPicks((p) => ({ ...p, [chk.id]: "B" }))
+                            }
+                          >
+                            <strong>B</strong>
+                            <span>
+                              <HighlightedText text={chk.optionB} />
+                            </span>
+                          </button>
+                        </div>
+                        {picked && (
+                          <div
+                            className={
+                              "practice-signal " + (hit ? "ready" : "developing")
+                            }
+                          >
+                            <span className="signal-icon">
+                              {hit ? "✓" : "↗"}
+                            </span>
+                            <div>
+                              <h3>{hit ? "判断准确" : "换个角度看"}</h3>
+                              <p>
+                                <HighlightedText
+                                  text={
+                                    picked === "A"
+                                      ? chk.feedbackA
+                                      : chk.feedbackB
+                                  }
+                                />
+                              </p>
+                              <p className="takeaway-line">
+                                <HighlightedText text={chk.takeaway} />
+                              </p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <div className="actions">
+                    <button type="button" onClick={() => setCardStep(5)}>
+                      收下思维透镜卡 →
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {cardStep === 5 && (
                 <div className="story-stage">
                   <article className="lens-card featured-lens">
                     <div className="row">
                       <h2>{JUDGE_STORY.lens.title}</h2>
-                      <span className="pill status-pill">自动收纳进成长卡册</span>
+                      <span className="pill status-pill">收入成长卡册</span>
                     </div>
                     <p className="lens-principle">
-                      {JUDGE_STORY.lens.corePrinciple}
+                      <HighlightedText text={JUDGE_STORY.lens.corePrinciple} />
                     </p>
+                    <div className="lens-compare">
+                      <div className="compare-trap">
+                        <span className="compare-label trap">易踩的坑</span>
+                        <p>
+                          <HighlightedText text={JUDGE_STORY.lens.trap} />
+                        </p>
+                      </div>
+                      <div className="compare-truth">
+                        <span className="compare-label truth">底层真相</span>
+                        <p>
+                          <HighlightedText text={JUDGE_STORY.lens.truth} />
+                        </p>
+                      </div>
+                    </div>
                     <ul className="lens-checks">
                       {JUDGE_STORY.lens.checkpoints.map((cp, i) => (
-                        <li key={i}>{cp}</li>
+                        <li key={i}>
+                          <HighlightedText text={cp} />
+                        </li>
                       ))}
                     </ul>
                   </article>
                   <div className="actions">
                     <button type="button" onClick={() => setAct(2)}>
-                      进入幕三：验证防换皮与原文引证评估 →
+                      进入幕三：防换皮与量化反馈 →
                     </button>
                   </div>
                 </div>
@@ -381,7 +499,6 @@ export default function JudgeTour({
 
           {act === 2 && (
             <div className="panel">
-              <span className="eyebrow">幕三 · 为什么这不是“随便聊两句就夸你学会了”</span>
               <h2>1) 双层防换皮网关对照</h2>
               <div className="stance-grid">
                 <button
@@ -401,34 +518,36 @@ export default function JudgeTour({
                   }
                   onClick={() => setReskinView("approved")}
                 >
-                  ✅ 通过审计的真实跨场景迁移
+                  ✅ 通过审计的真实迁移
                 </button>
               </div>
 
               {reskinView === "vetoed" ? (
                 <div className="veto-box">
                   <strong>{JUDGE_ANTI_RESKIN.vetoedCandidate.title}</strong>
-                  <p className="prose">{JUDGE_ANTI_RESKIN.vetoedCandidate.prompt}</p>
+                  <p className="prose">
+                    {JUDGE_ANTI_RESKIN.vetoedCandidate.prompt}
+                  </p>
                   <ul>
-                    {JUDGE_ANTI_RESKIN.vetoedCandidate.vetoReasons.map((r, i) => (
-                      <li key={i}>{r}</li>
-                    ))}
+                    {JUDGE_ANTI_RESKIN.vetoedCandidate.vetoReasons.map(
+                      (r, i) => (
+                        <li key={i}>{r}</li>
+                      ),
+                    )}
                   </ul>
                 </div>
               ) : (
                 <div className="approved-box">
                   <strong>{JUDGE_ANTI_RESKIN.approvedTransfer.title}</strong>
-                  <p className="caption">
-                    迁移维度：{JUDGE_ANTI_RESKIN.approvedTransfer.changedDimensions.join(" · ")}
+                  <p className="prose">
+                    {JUDGE_ANTI_RESKIN.approvedTransfer.material}
                   </p>
-                  <p className="prose">{JUDGE_ANTI_RESKIN.approvedTransfer.material}</p>
                 </div>
               )}
 
-              <h2 className="subhead-gap">2) 亲手测试「原文逐字引证」防放水校验</h2>
-              <p className="subtle">
-                注意：即便选对了立场按钮，评估器也<strong>绝不把预设立场文字当成用户证据</strong>，只验证你亲手写/说的原话子串。
-              </p>
+              <h2 className="subhead-gap">
+                2) 亲手试：3 档量化评分与对错差异对照
+              </h2>
               <div className="judge-probe-row">
                 <button
                   type="button"
@@ -440,6 +559,13 @@ export default function JudgeTour({
                 <button
                   type="button"
                   className="secondary"
+                  onClick={() => applyPreset("partial")}
+                >
+                  {JUDGE_GRADING_PRESETS.partial.label}
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
                   onClick={() => applyPreset("strong")}
                 >
                   {JUDGE_GRADING_PRESETS.strong.label}
@@ -447,7 +573,7 @@ export default function JudgeTour({
               </div>
 
               <label>
-                你的 2~3 句原话理由（可直接修改并实时重测）
+                你的 2~3 句原话理由（可直接修改，实时看档位与对错分栏变化）
                 <textarea
                   rows={3}
                   value={prose}
@@ -458,35 +584,14 @@ export default function JudgeTour({
                 />
               </label>
 
-              <div
-                className={
-                  "practice-signal " + (graded.eligible ? "ready" : "rethink")
-                }
-              >
-                <span className="signal-icon">
-                  {graded.eligible ? "✓" : "↺"}
-                </span>
-                <div>
-                  <h3>{graded.headline}</h3>
-                  <p>{graded.nextAction}</p>
-                </div>
-              </div>
-
-              <div className="judge-criteria-list">
-                {graded.criteria.map((c, idx) => (
-                  <div className="criterion" key={idx}>
-                    <strong>
-                      {c.status === "met" ? "✓" : "未达标"} · {c.label}
-                    </strong>
-                    <p className="subtle">{c.feedback}</p>
-                    {c.quote && <blockquote>原话引证：「{c.quote}」</blockquote>}
-                  </div>
-                ))}
-              </div>
+              <AssessmentResult
+                quantized={graded.quantized}
+                eligible={graded.eligible}
+              />
 
               <div className="actions">
                 <button type="button" onClick={() => setAct(3)}>
-                  进入幕四：切换多画像与 24h 时间状态 →
+                  进入幕四：切换多画像与 24h 演化 →
                 </button>
               </div>
             </div>
@@ -494,18 +599,14 @@ export default function JudgeTour({
 
           {act === 3 && (
             <div className="panel">
-              <span className="eyebrow">幕四 · 确定性状态机与「时间 / 画像切换器」</span>
-              <h2>一键对比：不同证据状态如何改变调度与知乎推题</h2>
-              <p className="subtle">
-                以下全部由生产级确定性引擎 <code>deriveLearnerProgress()</code> 实时派生（沙盒只读预览，不写入真实用户库）。
-              </p>
+              <h2>一键切换画像，观察确定性调度与推题变化</h2>
               <div className="stance-grid profile-switcher">
                 {(
                   [
-                    ["novice", "🌱 新手画像（0 节点）"],
-                    ["intermediate", "🧭 进阶画像（已掌握利润+EPS）"],
-                    ["due24h_pass", "⏱️ 24h 回访通过 → 已内化"],
-                    ["due24h_fail", "🔁 24h 回访波动 → 待巩固"],
+                    ["novice", "🌱 新手（0 节点）"],
+                    ["intermediate", "🧭 进阶（利润+EPS）"],
+                    ["due24h_pass", "⏱️ 24h 回访通过"],
+                    ["due24h_fail", "🔁 24h 回访波动"],
                   ] as [JudgeProfileKey, string][]
                 ).map(([key, label]) => (
                   <button
@@ -544,9 +645,6 @@ export default function JudgeTour({
                       </span>
                     </div>
                     <strong>{node.name}</strong>
-                    <span className="caption">
-                      独立 {node.independentCount} · 内化 {node.retainedCount}
-                    </span>
                   </div>
                 ))}
               </div>
@@ -554,7 +652,7 @@ export default function JudgeTour({
               {profileView.summary.nextAction && (
                 <div className="next-action-banner compact-banner">
                   <div>
-                    <span className="eyebrow">确定性调度器输出动作（非随机推荐）</span>
+                    <span className="eyebrow">确定性调度动作</span>
                     <h3>{profileView.summary.nextAction.headline}</h3>
                     <p className="subtle">
                       {profileView.summary.nextAction.reason}
@@ -564,20 +662,17 @@ export default function JudgeTour({
               )}
 
               <div className="matched-questions-box">
-                <span className="eyebrow">该能力画像匹配的知乎真实问题</span>
+                <span className="eyebrow">当前能力画像匹配的知乎原题</span>
                 {profileView.matchedQuestions.map((q) => (
                   <div className="echo-question-card" key={q.url}>
-                    <div>
-                      <p className="question">{q.title}</p>
-                      <span className="caption">{q.reason}</span>
-                    </div>
+                    <p className="question">{q.title}</p>
                     <a
                       className="secondary-link"
                       href={q.url}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      打开知乎原题 ↗
+                      打开原题 ↗
                     </a>
                   </div>
                 ))}
@@ -585,7 +680,7 @@ export default function JudgeTour({
 
               <div className="actions">
                 <button type="button" onClick={() => setAct(4)}>
-                  进入幕五：首尾呼应回流知乎 →
+                  进入幕五：回流知乎贡献 →
                 </button>
               </div>
             </div>
@@ -593,38 +688,31 @@ export default function JudgeTour({
 
           {act === 4 && (
             <div className="panel">
-              <span className="eyebrow">幕五 · 首尾呼应：从“刷回答的人”成为“有底气的回答者”</span>
-              <h2>带着验证过的判断，回到真实知乎社区</h2>
+              <h2>首尾呼应：带着验证过的判断回到知乎</h2>
               <div className="echo-question-card">
-                <div>
-                  <span className="caption">起点原问题（闭环回响）</span>
-                  <p className="question">{JUDGE_ORIGIN_QUESTION.title}</p>
-                </div>
+                <p className="question">{JUDGE_ORIGIN_QUESTION.title}</p>
                 <a
                   className="secondary-link"
                   href={JUDGE_ORIGIN_QUESTION.url}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  去知乎原帖 ↗
+                  去起点原帖 ↗
                 </a>
               </div>
               <div className="echo-question-card">
-                <div>
-                  <span className="caption">新鲜匹配的同类实战问题（独立防泄题）</span>
-                  <p className="question">{JUDGE_TARGET_QUESTION.title}</p>
-                </div>
+                <p className="question">{JUDGE_TARGET_QUESTION.title}</p>
                 <a
                   className="secondary-link"
                   href={JUDGE_TARGET_QUESTION.url}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  去知乎新帖 ↗
+                  去新匹配原帖 ↗
                 </a>
               </div>
               <label>
-                基于你的已验证原话自动整理的知乎回答草稿（绝不代编未表达观点）
+                个人知乎回答草稿
                 <textarea rows={6} readOnly value={echoDraft} />
               </label>
               <div className="echo-actions">
@@ -640,10 +728,10 @@ export default function JudgeTour({
                     }
                   }}
                 >
-                  {copied ? "✓ 已复制草稿" : "一键复制草稿"}
+                  {copied ? "✓ 已复制草稿" : "复制草稿"}
                 </button>
                 <button type="button" onClick={onExitToExplore}>
-                  退出导览沙盒，开始真实体验 →
+                  退出沙盒，开始真实体验 →
                 </button>
               </div>
             </div>
@@ -652,17 +740,16 @@ export default function JudgeTour({
 
         {showXray && (
           <aside className="xray-panel" aria-label="系统机制透视镜">
-            <span className="eyebrow">🔍 系统机制透视镜 (Architecture X-Ray)</span>
-            <h3>当前步骤的底层工程保障</h3>
+            <span className="eyebrow">🔍 系统机制透视镜</span>
+            <h3>非 Prompt 工程保障</h3>
 
             <div className="xray-card">
-              <strong>1. 权威源原文冻结（非幻觉生成）</strong>
+              <strong>1. 权威源原文冻结</strong>
               {JUDGE_XRAY_SOURCES.map((s) => (
                 <div key={s.url}>
-                  <p className="caption">
-                    {s.issuer} · {s.title}（{s.version}）
+                  <p>
+                    {s.issuer} · {s.title}
                   </p>
-                  <p className="caption">检索引擎：{s.retriever}</p>
                   <ul className="xray-list">
                     {s.passageHashes.map((h) => (
                       <li key={h}>
@@ -670,35 +757,28 @@ export default function JudgeTour({
                       </li>
                     ))}
                   </ul>
-                  <p className="caption">{s.whyLocalCanonical}</p>
-                  <a
-                    className="caption"
-                    href={s.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    核验官方原文页面 ↗
+                  <p>{s.whyLocalCanonical}</p>
+                  <a href={s.url} target="_blank" rel="noopener noreferrer">
+                    核验官方原文 ↗
                   </a>
                 </div>
               ))}
             </div>
 
             <div className="xray-card">
-              <strong>2. 事务与防篡改边界</strong>
+              <strong>2. 事务与防放水边界</strong>
               <ul className="xray-list">
-                <li>SQLite <code>BEGIN IMMEDIATE</code> 原子事务 + 操作幂等哈希</li>
-                <li>生成租约防并发覆盖，取消立即失效迟到回包</li>
-                <li>原始作答与任务快照冻结，源语料更新不追溯改判历史</li>
-                <li>评估器严格校验学习者自写原话子串，不采信空泛表态或预设按钮</li>
+                <li>SQLite <code>BEGIN IMMEDIATE</code> 原子事务 + 幂等哈希</li>
+                <li>生成租约防并发覆盖，原始作答与任务快照不可篡改</li>
+                <li>评估器严格校验用户自写原话子串，并由程序派生分档</li>
               </ul>
             </div>
 
             <div className="xray-card">
-              <strong>3. 诚实边界与数据隔离</strong>
+              <strong>3. 数据隔离与诚实底线</strong>
               <ul className="xray-list">
-                <li>本评委沙盒完全只读隔离，不写入 <code>.data/become.sqlite</code></li>
-                <li>真实模式强制 24 小时实际间隔，绝不用前端模拟时间冒充人类留存</li>
-                <li>知乎贡献坚持自愿手动复制跳转，绝不自动发帖或虚报发布数</li>
+                <li>评委沙盒只读隔离，零写入 <code>.data/become.sqlite</code></li>
+                <li>真实模式强制实际 24h 间隔，不虚构人类留存或自动发帖</li>
               </ul>
             </div>
           </aside>

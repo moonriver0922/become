@@ -33,6 +33,9 @@ import Explore from "../app/components/Explore";
 import Studio from "../app/components/Studio";
 import Growth from "../app/components/Growth";
 import JudgeTour from "../app/components/JudgeTour";
+import HighlightedText from "../app/components/HighlightedText";
+import AssessmentResult from "../app/components/AssessmentResult";
+import { scoreAssessment } from "../src/domain/assessment-feedback";
 import { plan, guide, transfer, review } from "./general-fixtures";
 
 const stamp = {
@@ -157,7 +160,7 @@ test("SC-02 & SC-03: story cards unlock transfer without essay practice, and sca
     assert.equal(afterGuide.stage, "practice");
     assert.ok(afterGuide.guide?.story?.lens.title);
 
-    // Verify SSR renders story card stepper without leaking PRIVATE_REFERENCE
+    // Verify SSR renders 5-step story card stepper with keyword highlights without leaking PRIVATE_REFERENCE
     const studioHtml = renderToStaticMarkup(
       createElement(Studio, {
         session: publicSession(afterGuide),
@@ -165,20 +168,28 @@ test("SC-02 & SC-03: story cards unlock transfer without essay practice, and sca
         busy: false,
       }),
     );
-    assert.ok(studioHtml.includes("1. 生活直觉"));
-    assert.ok(studioHtml.includes("4. 思维透镜"));
+    assert.ok(studioHtml.includes("1. 类比"));
+    assert.ok(studioHtml.includes("3. 案例解剖"));
+    assert.ok(studioHtml.includes("5. 透镜"));
+    assert.ok(studioHtml.includes("kw-pill"));
     assert.equal(studioHtml.includes("PRIVATE_REFERENCE"), false);
 
-    // Complete binary check + collect Mental Lens -> unlocks transfer with ZERO essay turns
+    // Complete both binary checks + collect Mental Lens -> unlocks transfer with ZERO essay turns
     await call("story", id, {
       practiceId: afterGuide.practiceId,
-      step: 2,
+      step: 3,
       checkId: "chk-cash-signal",
       choice: "B",
     });
     await call("story", id, {
       practiceId: afterGuide.practiceId,
       step: 3,
+      checkId: "chk-missing-data",
+      choice: "A",
+    });
+    await call("story", id, {
+      practiceId: afterGuide.practiceId,
+      step: 4,
       collectLens: true,
     });
     assert.equal(db.get("local", id).turns.length, 0);
@@ -285,6 +296,12 @@ test("SC-04: deterministic node progression, returning-user NextBestAction, Ment
       step: 3,
       checkId: "chk-cash-signal",
       choice: "B",
+    });
+    db.command("local", "st1b", "story", s1, {
+      practiceId: db.get("local", s1).practiceId,
+      step: 4,
+      checkId: "chk-missing-data",
+      choice: "A",
       collectLens: true,
     });
     lease = db.begin("local", s1, "transfer", "t1", {});
@@ -483,7 +500,7 @@ test("SC-06: isolated Judge Tour verifies weak vs strong quote grading, multi-pr
       onExitToExplore: () => {},
     }),
   );
-  assert.ok(judgeHtml.includes("评委 3 分钟全链路专门通道"));
+  assert.ok(judgeHtml.includes("评委 3 分钟专门通道"));
   assert.ok(judgeHtml.includes("系统机制透视镜"));
   for (const forbidden of [
     "Primary excerpt:",
@@ -493,4 +510,77 @@ test("SC-06: isolated Judge Tour verifies weak vs strong quote grading, multi-pr
   ]) {
     assert.equal(judgeHtml.includes(forbidden), false);
   }
+});
+
+test("SC-08..SC-11: keyword pills render safely, and quantized tiered scoring splits strengths vs gaps honestly", () => {
+  const pillHtml = renderToStaticMarkup(
+    createElement(HighlightedText, {
+      text: "先看【经营现金流】再对【净利润】，忽略<script>x</script>",
+    }),
+  );
+  assert.ok(pillHtml.includes('<mark class="kw-pill">经营现金流</mark>'));
+  assert.ok(pillHtml.includes('<mark class="kw-pill">净利润</mark>'));
+  assert.equal(pillHtml.includes("<script>x"), false);
+
+  const mastered = scoreAssessment({
+    verdict: "pass",
+    eligible: true,
+    criteria: [
+      { id: "1", description: "a", critical: true, status: "met", quote: "q1", feedback: "ok" },
+      { id: "2", description: "b", critical: true, status: "met", quote: "q2", feedback: "ok" },
+      { id: "3", description: "c", critical: true, status: "met", quote: "q3", feedback: "ok" },
+    ],
+  });
+  assert.equal(mastered.tier, "mastered");
+  assert.ok(mastered.score >= 90);
+  assert.equal(mastered.strengths.length, 3);
+  assert.equal(mastered.gaps.length, 0);
+
+  const assistedPass = scoreAssessment({
+    verdict: "pass",
+    eligible: false,
+    criteria: [
+      { id: "1", description: "a", critical: true, status: "met", quote: "q1", feedback: "ok" },
+      { id: "2", description: "b", critical: true, status: "met", quote: "q2", feedback: "ok" },
+    ],
+  });
+  assert.equal(assistedPass.tier, "solid");
+  assert.ok(assistedPass.score < 90);
+
+  const partial = scoreAssessment({
+    verdict: "needs_work",
+    eligible: false,
+    criteria: [
+      { id: "1", description: "a", critical: true, status: "met", quote: "q1", feedback: "ok" },
+      { id: "2", description: "b", critical: true, status: "undetermined", quote: "", feedback: "gap" },
+      { id: "3", description: "c", critical: true, status: "needs_work", quote: "", feedback: "err" },
+    ],
+  });
+  assert.equal(partial.tier, "partial");
+  assert.ok(partial.score >= 40 && partial.score < 70);
+  assert.equal(partial.strengths.length, 1);
+  assert.equal(partial.gaps.length, 2);
+
+  const starting = scoreAssessment({
+    verdict: "needs_work",
+    eligible: false,
+    criteria: [
+      { id: "1", description: "a", critical: true, status: "needs_work", quote: "", feedback: "err" },
+      { id: "2", description: "b", critical: true, status: "undetermined", quote: "", feedback: "gap" },
+    ],
+  });
+  assert.equal(starting.tier, "starting");
+  assert.ok(starting.score < 40);
+
+  const resultHtml = renderToStaticMarkup(
+    createElement(AssessmentResult, {
+      quantized: partial,
+      eligible: false,
+      nextAction: "补齐【现金流量表】核验项",
+    }),
+  );
+  assert.ok(resultHtml.includes("回答到位的地方（1）"));
+  assert.ok(resultHtml.includes("漏掉或偏了的地方（2）"));
+  assert.ok(resultHtml.includes("摸到门道"));
+  assert.ok(resultHtml.includes('<mark class="kw-pill">现金流量表</mark>'));
 });

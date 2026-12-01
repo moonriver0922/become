@@ -9,7 +9,7 @@ import {
 } from "./task-presentation";
 import { z } from "zod";
 export const PROMPT_VERSION =
-  "general-learning-policy-v2/story-cards-zhihu-v1";
+  "general-learning-policy-v2/story-cards-visual-v2";
 export const RUBRIC_VERSION = "general-evidence-v1";
 export const RECALL_INTERVAL = 86400000;
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -19,6 +19,28 @@ export const diagnosticChoiceSchema = z
     prompt: text(300),
     optionA: text(140),
     optionB: text(140),
+  })
+  .strict();
+export const highlightMetricSchema = z
+  .object({
+    label: text(40),
+    value: text(60),
+    tone: z.enum(["positive", "negative", "neutral"]),
+  })
+  .strict();
+export const caseStepSchema = z
+  .object({
+    tag: text(30),
+    headline: text(80),
+    detail: text(240),
+  })
+  .strict();
+export const caseWalkthroughSchema = z
+  .object({
+    title: text(100),
+    context: text(260),
+    steps: z.array(caseStepSchema).min(2).max(3),
+    verdict: text(220),
   })
   .strict();
 export const storyContrastRowSchema = z
@@ -54,14 +76,22 @@ export const storyGuideSchema = z
   .object({
     analogyTitle: text(100),
     analogyBody: text(650),
+    analogyHighlights: z.array(highlightMetricSchema).min(2).max(3).nullable().optional(),
     mechanismTitle: text(100),
     mechanismSummary: text(500),
+    mechanismPoints: z.array(text(200)).min(2).max(3).nullable().optional(),
     contrastRows: z.array(storyContrastRowSchema).min(2).max(4),
     keyRule: text(240),
+    caseWalkthrough: caseWalkthroughSchema.nullable().optional(),
     checks: z.array(binaryCheckSchema).min(1).max(2),
     lens: mentalLensSchema,
   })
   .strict();
+export const generatedStoryGuideSchema = storyGuideSchema.extend({
+  analogyHighlights: z.array(highlightMetricSchema).min(2).max(3).nullable().default(null),
+  mechanismPoints: z.array(text(200)).min(2).max(3).nullable().default(null),
+  caseWalkthrough: caseWalkthroughSchema.nullable().default(null),
+});
 export const zhihuLinkSchema = z
   .object({
     id: text(80),
@@ -171,7 +201,7 @@ export const guideSchema = z
   })
   .strict();
 export const generatedGuideSchema = guideSchema.extend({
-  story: storyGuideSchema.nullable().default(null),
+  story: generatedStoryGuideSchema.nullable().default(null),
   practice: generatedTaskSchema,
 });
 export const coachingSchema = z

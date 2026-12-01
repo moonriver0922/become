@@ -100,22 +100,32 @@ export default function Explore({
   return (
     <section className="hero">
       {nextAction && (
-        <div className="next-action-banner" role="region" aria-label="继续你的成长路径">
+        <div
+          className="next-action-banner"
+          role="region"
+          aria-label="继续你的成长路径"
+        >
           <div>
             <span className="eyebrow">
               {nextAction.kind === "recall"
                 ? "到期隔天回访"
                 : nextAction.kind === "resume"
-                  ? "接着上次继续"
+                  ? "继续上次探索"
                   : nextAction.kind === "consolidate"
                     ? "优先巩固"
-                    : "为你安排的下一步"}
+                    : "下一步推荐"}
             </span>
             <h2>{nextAction.headline}</h2>
             <p className="subtle">{nextAction.reason}</p>
           </div>
           <button
-            disabled={busy || voiceBusy || (!configured && nextAction.kind !== "resume" && nextAction.kind !== "explore_more")}
+            disabled={
+              busy ||
+              voiceBusy ||
+              (!configured &&
+                nextAction.kind !== "resume" &&
+                nextAction.kind !== "explore_more")
+            }
             onClick={handleNextAction}
           >
             {nextAction.ctaLabel}
@@ -124,22 +134,14 @@ export default function Explore({
       )}
 
       <div className="hero-intro">
-        <span className="eyebrow">从真实好奇开始</span>
         <h1>今天，想看穿什么问题？</h1>
-        <p className="subtle">
-          不用一上来写长篇大论。点几下剥开底层逻辑，带走一张思维透镜，再回到真实问题验证自己的判断。
-        </p>
+        <p className="subtle">选一个真实争议切入，拆透底层逻辑，再用自己的判断检验。</p>
       </div>
 
       {curriculum.length > 0 && (
         <div className="finance-entry">
           <div className="row">
-            <div>
-              <span className="eyebrow">知乎真实困惑 · 商业与财富避坑</span>
-              <p className="caption">
-                每个入口绑定真实知乎提问与权威准则，点击即刻用 2 秒直觉破冰。
-              </p>
-            </div>
+            <span className="eyebrow">知乎真实困惑 · 商业与估值避坑</span>
             {openJudge && (
               <button
                 type="button"
@@ -168,7 +170,7 @@ export default function Explore({
                   onClick={() => launchNode(n)}
                 >
                   <div className="curiosity-card-top">
-                    <span className="pill subtle-pill">{n.name}</span>
+                    <span className="kw-pill">{n.name}</span>
                     {statusBadge && (
                       <span className="pill status-pill">{statusBadge}</span>
                     )}
@@ -176,24 +178,16 @@ export default function Explore({
                   <strong className="curiosity-headline">
                     {n.hookHeadline || n.name}
                   </strong>
-                  {n.hookSubtitle && (
-                    <span className="curiosity-sub">{n.hookSubtitle}</span>
-                  )}
                   {n.zhihuHook && (
                     <span className="zhihu-chip">
                       知乎原题 · {n.zhihuHook.title}
                     </span>
                   )}
-                  <div className="curiosity-meta">
-                    {n.lensPreview && (
-                      <span className="caption">带走：{n.lensPreview}</span>
-                    )}
-                    {n.prerequisites.length > 0 && (
-                      <span className="caption">
-                        建议先了解：{n.prerequisites.join("、")}
-                      </span>
-                    )}
-                  </div>
+                  {n.prerequisites.length > 0 && (
+                    <span className="curiosity-prereq">
+                      前置建议：{n.prerequisites.join("、")}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -208,7 +202,7 @@ export default function Explore({
           void run("create", null, { topic, preferences: { minutes, depth } });
         }}
       >
-        <span className="eyebrow">或者 · 任意话题自由探索</span>
+        <span className="eyebrow">或者 · 输入任何想弄懂的问题</span>
         <label className="sr-only" htmlFor="interest">
           想学的内容
         </label>
@@ -217,7 +211,7 @@ export default function Explore({
           maxLength={1000}
           value={topic}
           onChange={(e) => changeTopic(e.target.value)}
-          placeholder="输入任何想弄懂的概念或困惑，也可以直接粘贴一条知乎问题链接……"
+          placeholder="输入一个概念、困惑，或粘贴一条知乎问题链接……"
           required
           rows={3}
         />
@@ -268,7 +262,7 @@ export default function Explore({
       </form>
       {!configured && (
         <p className="subtle">
-          先到设置中连接学习服务；若只是快速体验完整机制，可直接点击顶部「评委导览」。
+          先到设置中连接服务，或直接点击右上角「评委导览」体验完整流程。
         </p>
       )}
     </section>

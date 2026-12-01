@@ -33,3 +33,8 @@
 ## Plan adjustments
 
 - Automated browser verification against `http://127.0.0.1:3002` hit `BLOCKED / ORIGIN_PERMISSION_REQUIRED` (60s approval timeout). Isolated QA server (`task-246`) started cleanly in 668ms and was stopped afterwards; SSR tests cover `Explore`, `Studio`, `Growth`, and `JudgeTour` markup, while live browser interaction remains with the owner (or a subsequent approved run).
+- **R002 owner live-trial refinement steps (`spec v2`, SC-08..SC-11)**:
+  - [x] 7. Add deterministic `scoreAssessment()` (0–100% score, 4 visual tiers, tier-specific natural copy, split `strengths`/`gaps` diff) in `src/domain/assessment-feedback.ts`, and extend `storyGuideSchema` additively in `src/domain/general.ts` with `analogyHighlights`, `mechanismPoints`, `caseWalkthrough` (`title`, `steps[]` 3-stage causal flow), and 2 progressive binary checks.
+  - [x] 8. Build safe `HighlightedText` component (`app/components/HighlightedText.tsx`) rendering `【关键词】` as tinted pill badges, sharpen anti-AI-cliché prompts in `src/server/learning-app.ts`, and enrich `JUDGE_STORY` / `JudgeTour.tsx` to match.
+  - [x] 9. Upgrade `Studio.tsx`, `Explore.tsx`, `Growth.tsx`, `JudgeTour.tsx`, `AssessmentResult.tsx`, and `globals.css`: add 5-step richer card pacing (including 3-step Case Walkthrough card), visual quantized score gauge + green/amber right-vs-wrong diff cards, and strip redundant `.caption` / parenthetical small-text clutter across all screens.
+  - [x] 10. Expand `tests/self-complete-v2.test.ts` for `SC-08..SC-11`, verify `npm test` (`112/112`), `npm run typecheck`, `npm run build` (`check-build.mjs`), align docs/log, and commit cleanly on `v2/self-complete-ux`.

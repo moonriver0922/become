@@ -5,6 +5,10 @@ import {
   type StoryGuide,
   type ZhihuLink,
 } from "./general";
+import {
+  scoreAssessment,
+  type QuantizedFeedback,
+} from "./assessment-feedback";
 import { deriveLearnerProgress, type CatalogNodeRef } from "./learner-model";
 
 export type JudgeProfileKey = "novice" | "intermediate" | "due24h_pass" | "due24h_fail";
@@ -54,55 +58,105 @@ export const JUDGE_HOOK = {
 };
 
 export const JUDGE_STORY: StoryGuide = {
-  analogyTitle: "其实 A 和 B 都对——这就是商业世界最容易骗人的「两本账」",
+  analogyTitle: "两个直觉都没错——商业世界本来就有「两本账」",
   analogyBody:
-    "包子铺今天确实签下了 10 万收入、扣掉 6 万成本账面赚了 4 万；但因为大客户还没付现，收银机里真金白银反而少了 6 万。把包子铺放大一万倍，就是上市公司财报里最常见的「账面暴赚、现金吃紧」。",
+    "包子铺今天确实签下了 10 万收入、扣掉 6 万成本账面赚了 4 万；但因为大客户还没付现，收银机里真金白银反而少了 6 万。这正是财报里最常见的【账面盈利】与【手头现金】背离。",
+  analogyHighlights: [
+    { label: "赊账卖出", value: "+10 万（白条）", tone: "neutral" },
+    { label: "账面利润", value: "+4 万", tone: "positive" },
+    { label: "真实现金", value: "-6 万", tone: "negative" },
+  ],
   mechanismTitle: "剥开底层机制：利润表 vs 现金流量表",
   mechanismSummary:
-    "美国 SEC 财务报表基础指南明确区分了两张表：利润表统计报告期内的收入与对应成本费用，而现金流量表只追踪真金白银的流入与流出。",
+    "财报把「赚没赚到钱」拆成了两张彼此独立的表，只看一张极容易误判。",
+  mechanismPoints: [
+    "【利润表】按权责发生制记账：只要货发出去、合同生效，哪怕一分钱没到账，也立刻计入收入和利润。",
+    "【现金流量表】只认银行卡真实进出：客户没打款、或者公司先垫资备货，都会让【经营现金流】明显低于净利润。",
+    "【净现比】是老手最常用的照妖镜：长期看经营现金流能不能跟上净利润，才能分辨是真金白银还是纸面富贵。",
+  ],
   contrastRows: [
     {
       label: "记账逻辑",
-      surface: "利润表（面子账）：货发出去、合同生效就算赚",
-      reality: "现金流量表（命根子账）：银行卡真实进出才算数",
+      surface: "【利润表】：货发出去就算赚，不管收没收到钱",
+      reality: "【现金流量表】：银行卡真实进出才算数",
     },
     {
       label: "包子铺结果",
-      surface: "账面净利润 +4 万元（看似宽裕）",
-      reality: "经营现金净流出 -6 万元（明天买原料承压）",
+      surface: "账面净利润 +4 万元",
+      reality: "经营现金净流出 -6 万元",
     },
     {
-      label: "大公司常见猫腻",
-      surface: "年底压货冲营收，净利润同比增长 80%",
-      reality: "钱卡在应收账款和存货里，经营现金流为负",
+      label: "风险信号",
+      surface: "净利润同比增长 80%",
+      reality: "钱卡在【应收账款】与【存货】里，现金流转负",
     },
   ],
-  keyRule: "利润是会计「算出来的成绩单」，经营现金流才是公司「能不能活过明天的氧气」。",
+  keyRule: "【利润】是会计算出来的成绩单，【经营现金流】才是公司活过明天的氧气。",
+  caseWalkthrough: {
+    title: "真实场景解剖：一家高增长公司是怎么“账面暴赚却暴雷”的？",
+    context:
+      "把包子铺放大一万倍，看看上市公司财报里最典型的三步传导链条：",
+    steps: [
+      {
+        tag: "① 表面利好",
+        headline: "年底放宽账期，向经销商疯狂压货",
+        detail:
+          "为了冲高年报业绩，公司允许经销商先拿货、明年再结款。财报上的【营收】和【净利润】立刻大涨 60%。",
+      },
+      {
+        tag: "② 暗流涌动",
+        headline: "利润全变成了「应收账款」白条",
+        detail:
+          "仓库发了货，但银行卡没进钱；同时工厂还得现付原料和工资，导致【经营现金流】持续为负。",
+      },
+      {
+        tag: "③ 最终显形",
+        headline: "回款逾期，突然爆出欠薪或资金链紧张",
+        detail:
+          "只要下游卖不动货开始赖账，曾经风光无限的账面利润瞬间计提坏账——只看利润表的人完全来不及避坑。",
+      },
+    ],
+    verdict: "看懂这三步，就能明白为什么财报分析必须把【利润表】和【现金流量表】交叉对照。",
+  },
   checks: [
     {
       id: "chk-cash-signal",
       scenario:
-        "某快消公司年报称「今年营收增长 35%，净利润大涨 42%」，但附注显示经营活动现金流连续两年远低于净利润，且应收账款翻倍。",
-      prompt: "老手看到这组信号时，下面哪条判断站得住脚？",
-      optionA: "A. 利润大涨就说明公司现金极度充裕，可以直接放心发高额分红",
-      optionB: "B. 警惕「纸面富贵」，需立刻核查现金流量表与应收账款回款质量",
+        "某制造企业年报显示「营收涨 35%，净利润涨 42%」，但【经营活动现金流】连续两年不到净利润的三分之一，且【应收账款】翻倍。",
+      prompt: "面对这组信号，哪条判断站得住脚？",
+      optionA: "利润大涨说明公司现金充裕，可以放心发高额分红",
+      optionB: "警惕【纸面富贵】，优先核查现金流量表与回款质量",
       recommended: "B",
       feedbackA:
-        "小心踩坑！营收和净利润增长不能独自推出现金充裕——如果增长靠赊销堆出来，账面利润越高，垫出去的现金反而越多。",
+        "容易踩坑。利润增长不能直接推出现金充裕——靠赊销堆出来的利润越高，垫出去的现金反而越多。",
       feedbackB:
-        "一针见血！利润和现金流严重背离时，必须把现金流量表和回款周期对照来看，才能分辨是真赚钱还是白条增长。",
-      takeaway: "看财报防雷第一动作：拿「经营现金流」对照「净利润」，绝不单看利润表下结论。",
+        "抓准了。利润和现金流严重背离时，必须对照现金流量表与应收账款周期，才能分辨是不是白条增长。",
+      takeaway: "利润高 ≠ 现金足，先对【经营现金流】再下结论。",
+    },
+    {
+      id: "chk-missing-data",
+      scenario:
+        "一条快讯只写了「A 公司上半年净利润 1.8 亿元，比去年多赚 5000 万」，没有任何现金流量表或成本变动说明。",
+      prompt: "仅凭这条快讯，最稳妥的结论是什么？",
+      optionA: "无法判断现金是否充裕，需要补查【现金流量表】和费用口径",
+      optionB: "多赚了 5000 万，说明公司账上现金至少多了 5000 万",
+      recommended: "A",
+      feedbackA:
+        "判断稳健。承认缺失资料的边界，并指出真正能区分结论的核验报表，是避免被片面快讯带偏的关键。",
+      feedbackB:
+        "把账面利润直接等价成现金增加了。没有现金流量表支撑时，账上现金可能持平甚至减少。",
+      takeaway: "缺关键报表时先声明【资料边界】，指出下一步核验项。",
     },
   ],
   lens: {
     title: "利润现金流照妖镜",
-    corePrinciple: "利润衡量报告期内的账面盈利，经营现金流衡量真正落袋的生存底气。",
-    trap: "把“营收大涨 / 净利润新高”直接等同于“公司不缺钱”。",
-    truth: "赊销、备货与大额垫资会让账面盈利与真实手头现金出现剧烈背离。",
+    corePrinciple: "【利润】衡量账面盈利，【经营现金流】衡量真金白银的生存底气。",
+    trap: "把“营收大涨 / 净利润新高”直接当成“公司不缺钱”。",
+    truth: "赊销与垫资会让账面盈利和手头现金剧烈背离。",
     checkpoints: [
-      "区分营收、成本费用后的净利润与经营现金净流入",
-      "经营现金流长期低于净利润时，优先核查应收账款与存货变化",
-      "材料未给出完整现金流明细时，诚实声明边界并提出下一步核验项",
+      "区分【营收】、扣除成本后的【净利润】与【经营现金净流入】",
+      "利润远高于现金流时，优先核查【应收账款】与【存货】",
+      "资料不全时明确声明【判断边界】，提出关键核验项",
     ],
   },
 };
@@ -155,29 +209,35 @@ export const JUDGE_ANTI_RESKIN = {
 
 export const JUDGE_GRADING_PRESETS = {
   weak: {
-    label: "填入「只猜立场、理由空泛」作答（观察如何拒发证据）",
+    label: "空泛作答（~25%）",
     stance: "论证不成立：利润与营收增长不能推出现金宽裕",
-    prose: "我觉得这段快讯太乐观了，公司可能有点风险，大家应该谨慎看待，不要轻易相信。",
+    prose: "我觉得这段快讯太乐观了，公司可能有点风险，大家应该谨慎看待。",
+  },
+  partial: {
+    label: "答对一半（~50%）",
+    stance: "论证不成立：利润与营收增长不能推出现金宽裕",
+    prose: "净利润增长不等于现金流充裕，账面赚的钱可能还没真正收回现金。",
   },
   strong: {
-    label: "填入「有理有据」作答（观察原文精确子串引证）",
+    label: "扎实完整（100%）",
     stance: "论证不成立：利润与营收增长不能推出现金宽裕",
     prose:
-      "快讯把营收增长和账面净利润直接等同于现金充裕，但收入不等于利润，净利润也不等于经营现金流到账。由于快讯缺少现金流量表数据，无法判断资金是否真宽裕，下一步必须核查经营活动现金净流入以及应收账款与存货的变动。",
+      "快讯把营收增长和账面净利润直接等同于现金充裕，但收入不等于利润，净利润也不等于经营现金流到账。由于快讯缺少现金流量表数据，无法判断资金是否真宽裕，下一步必须核查经营活动现金净流入以及应收账款与存货变动。",
   },
 };
 
 export type JudgeEvalPreview = {
   verdict: "pass" | "needs_work";
   eligible: boolean;
-  headline: string;
+  quantized: QuantizedFeedback;
   criteria: {
-    label: string;
+    id: string;
+    description: string;
+    critical: boolean;
     status: "met" | "undetermined";
     quote: string;
     feedback: string;
   }[];
-  nextAction: string;
 };
 
 export function runJudgeQuoteCheck(prose: string): JudgeEvalPreview {
@@ -202,41 +262,48 @@ export function runJudgeQuoteCheck(prose: string): JudgeEvalPreview {
   ]);
   const criteria: JudgeEvalPreview["criteria"] = [
     {
-      label: "区分营收与净利润口径",
+      id: "j-1",
+      description: "区分【营收】与【净利润】口径",
+      critical: true,
       status: q1 ? "met" : "undetermined",
       quote: q1,
       feedback: q1
-        ? "原话明确区分了营收与账面利润概念。"
-        : "未在你的原话中找到对营收与净利润区别的具体说明（不采信空泛表态）。",
+        ? "拆清了收入增长与账面利润的区别。"
+        : "原话未区分营收与净利润，容易把收入高直接当成赚大钱。",
     },
     {
-      label: "区分账面利润与真实经营现金流",
+      id: "j-2",
+      description: "区分【账面利润】与【经营现金流】",
+      critical: true,
       status: q2 ? "met" : "undetermined",
       quote: q2,
       feedback: q2
-        ? "原话准确指出账面利润不能直接推出现金充裕。"
-        : "未在原话中明确拆解净利润与经营现金流的背离关系。",
+        ? "点破了净利润不能独自推出现金充裕。"
+        : "缺少净利润与真实经营现金流的对比说明。",
     },
     {
-      label: "指出缺失资料边界并提出关键核验项",
+      id: "j-3",
+      description: "指出【缺失边界】与下一步核验项",
+      critical: true,
       status: q3 ? "met" : "undetermined",
       quote: q3,
       feedback: q3
-        ? "给出了有区分力的下一步核验方向与资料边界。"
-        : "缺少可执行的核验指标（如经营现金流、应收账款等）与边界说明。",
+        ? "给出了明确的报表核验方向与资料边界。"
+        : "缺少可执行的下一步核验指标（如现金流量表、应收账款）。",
     },
   ];
   const allMet = criteria.every((c) => c.status === "met");
-  return {
-    verdict: allMet ? "pass" : "needs_work",
+  const verdict = allMet ? "pass" : "needs_work";
+  const quantized = scoreAssessment({
+    verdict,
     eligible: allMet,
-    headline: allMet
-      ? "独立应用已验证 · 授予「企业盈利与现金」Independent 证据"
-      : "证据不足（防放水拦截）· 暂不授予独立能力证据",
     criteria,
-    nextAction: allMet
-      ? "证据已写入该节点，并自动排入真实 24 小时后的隔天内化回访队列；下方已生成你的知乎回答草稿。"
-      : "即便点对了立场按钮，评估器也只认你亲手写/说的原话子串——请补充利润与现金流的区别及需核验的报表指标。",
+  });
+  return {
+    verdict,
+    eligible: allMet,
+    quantized,
+    criteria,
   };
 }
 

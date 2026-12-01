@@ -2,8 +2,8 @@
 
 - Task ID: 2026-12-01-003-self-complete-implementation
 - Created: 2026-12-01 (Asia/Hong_Kong, UTC+8)
-- Spec version: v1
-- Request source: owner's explicit execution approval (`"可以开始执行了"`) on 2026-12-01 following accepted design `2026-12-01-002-self-complete-design` (`D-024`).
+- Spec version: v2
+- Request source: owner's explicit execution approval (`"可以开始执行了"`) on 2026-12-01 (`v1`), plus owner's live-trial feedback on 2026-12-01 21:43 UTC+8 (`v2`: visual keyword highlights, anti-AI-cliché/minimal-small-text cleanup, richer principle & real-case teaching pacing, and deterministic quantized tiered score + visual right/wrong diff feedback).
 - Authorization: implement Slices 1–4 sequentially on dedicated branch `v2/self-complete-ux` (keeping Codex's synced `v2/finance-alpha` at `2fc184c` untouched), preserving existing OpenAI credentials/model/500-day cap, `.data/become.sqlite` records, and zero remote pushes or public deployments.
 - [Plan](plan.md) · [Execution log](log.md) · Task index: `docs/tasks/README.md`
 
@@ -39,6 +39,10 @@ Deliver the full self-complete V2 product upgrade specified in [become-v2-self-c
 | SC-05 | Query real Zhihu questions via `src/server/zhihu/questions.ts` | Official `zhihu-cli` adapter returns canonical `https://www.zhihu.com/question/...` items with TTL caching and exposure exclusion, and degrades honestly to verified seeds when unconfigured or rate-limited |
 | SC-06 | Walk through all 5 acts of `评委导览` (`JudgeTour`) and toggle profile/24h switcher & X-Ray drawer | Judges experience the full 5-act loop, anti-reskin veto vs. valid transfer comparison, quote-backed grading pass/fail comparison, and multi-profile/24h scheduling shifts in <3 minutes with zero mutations to `.data/become.sqlite` and zero private server markers in client bundles |
 | SC-07 | Full verification gate | All 106 existing tests + new slice regressions pass, `npm run typecheck`, `npm run build` (including `scripts/check-build.mjs`), isolated live/CLI checks where applicable, and operated browser verification pass |
+| SC-08 | Visual emphasis & keyword highlighting | Key concepts marked with `【关键词】` (and contrast metrics) render as tinted pill highlights with strong visual hierarchy across teaching cards, feedback, and Judge Tour |
+| SC-09 | Concise natural tone & minimal small text | Stage prompts forbid AI filler/clichés; UI eliminates redundant `.caption`/parenthetical disclaimers so screens provide clean guidance without visual clutter |
+| SC-10 | Richer principle & case pacing | Interactive micro-lesson expands to 5 comfortable visual steps (analogy + key contrasts -> dual-column mechanism + structured principle points -> 3-step real-case anatomy walkthrough -> 2 progressive binary checks -> Mental Lens) for deeper input without prose walls |
+| SC-11 | Quantized tiered result & right/wrong diff | Program deterministically derives an honest 0–100% completion score and 4-tier visual verdict (`<40%`, `40–69%`, `70–89%`, `90–100%`) with tier-specific natural copy, followed by a visual side-by-side / split breakdown of what was right vs. what needs work (preserving strict `eligible` evidence rules) |
 
 ## Discipline impact
 
@@ -55,3 +59,4 @@ Deliver the full self-complete V2 product upgrade specified in [become-v2-self-c
 | Version / date | Change | Authorization |
 | --- | --- | --- |
 | v1 / 2026-12-01 | Initial implementation specification on `v2/self-complete-ux` | Owner explicit approval on 2026-12-01 |
+| v2 / 2026-12-01 | Added SC-08..SC-11 incorporating owner's 6 live-trial UX refinements (keyword visual highlights, anti-AI-cliché & low small-text clutter, richer 5-step principle/case input pacing, deterministic tiered percentage + right/wrong diff feedback) | Owner live-trial feedback on 2026-12-01 21:43 UTC+8 |

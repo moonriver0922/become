@@ -332,7 +332,7 @@ export class LearningStore {
           const allAnswered = checks.every((c) => nextAnswers[c.id] === "A" || nextAnswers[c.id] === "B");
           const requestedStep =
             typeof input.step === "number" && Number.isInteger(input.step)
-              ? Math.max(0, Math.min(3, input.step))
+              ? Math.max(0, Math.min(4, input.step))
               : current.step;
           const collectLens = input.collectLens === true && allAnswered;
           s.storyProgress = {

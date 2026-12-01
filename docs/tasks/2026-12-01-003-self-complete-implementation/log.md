@@ -51,3 +51,39 @@
 - Next step: Owner runs `npm run dev` (or `npm start`) on branch `v2/self-complete-ux` and tries both a real Zhihu curiosity card and the top-right `评委导览` 5-act tour; decide on any UX polish, merge with Codex's `v2/finance-alpha`, or GitHub sync.
 - Index status at run end: `awaiting_acceptance`
 - User acceptance: pending owner trial and acceptance.
+
+## R002
+
+### Start and context
+
+- Time: 2026-12-01 21:44 UTC+8
+- Executor: Antigravity (AI)
+- Goal and authorization: address all 6 owner live-trial feedback points (`spec v2`, SC-08..SC-11) on `v2/self-complete-ux`: stronger visual emphasis with keyword pill highlights, anti-AI-cliché prompt & minimal small-text cleanup, richer 5-step principle & 3-stage real-case teaching input, and deterministic quantized percentage tiers + right/wrong visual diff feedback.
+- Spec baseline: v2
+- Initial state: branch `v2/self-complete-ux` at `b8b46c2` (`111/111` tests passing; `v2/finance-alpha` untouched at `2fc184c`).
+
+### Execution and changes
+
+| Step / checkpoint | Actual operation, result, and evidence | Files / decisions / issues |
+| --- | --- | --- |
+| 1. Deterministic quantized scoring & right/wrong diff | Added `scoreAssessment()` to `src/domain/assessment-feedback.ts` deriving an honest 0–100% score, 4 visual tiers (`<40%` `starting`, `40–69%` `partial`, `70–89%` `solid`, `90–100%` `mastered`), tier-specific natural Chinese copy, strict non-eligible caps, and split `strengths`/`gaps` arrays. Built shared `app/components/AssessmentResult.tsx` | Works retroactively on existing completed assessments without DB migration |
+| 2. Visual keyword highlights & 5-step richer pacing | Built XSS-safe `app/components/HighlightedText.tsx` rendering `【关键词】` as tinted `.kw-pill` badges; extended `storyGuideSchema` / `generatedStoryGuideSchema` in `src/domain/general.ts` with `analogyHighlights`, `mechanismPoints`, and 3-step `caseWalkthrough`; updated `learning-store.ts` step bounds (`0..4`) and sharpened anti-AI-cliché prompts in `src/server/learning-app.ts` | Preserves 100% compatibility with existing 4-step/legacy snapshots |
+| 3. Small-text cleanup & Judge Tour parity | Removed redundant `.caption` / parenthetical disclaimers across `Explore.tsx`, `Studio.tsx`, `Growth.tsx`, and `JudgeTour.tsx`; enriched `JUDGE_STORY` with contrast metrics, 3 mechanism points, 3-step real-case walkthrough, and 2 progressive binary checks; added 3 live scoring presets (`~25%`, `~50%`, `100%`) in Judge Tour Act 3 | Styled `.kw-pill`, `.metric-strip`, `.case-flow`, `.score-hero` (4 tier palettes), and `.diff-grid` in `app/globals.css` |
+| 4. Tests & build gate | Expanded `tests/self-complete-v2.test.ts` with `SC-08..SC-11` coverage; ran `npm test` (`112/112`), `npm run typecheck`, and `npm run build` (`scripts/check-build.mjs`) — all passed | Note: `.data/become.sqlite` now naturally contains the owner's own live trial session recorded prior to R002; zero AI writes touched `.data/become.sqlite` during R002 |
+
+### Verification evidence
+
+| Criterion / check | Actual command or operation | Actual result, evidence, and limitations |
+| --- | --- | --- |
+| SC-01..SC-11 automated suite | `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" npm test` | **Passed**: `112/112` (0 failures, 3.09s) |
+| Type safety | `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" npm run typecheck` | **Passed**: exit code 0 |
+| Production build & privacy | `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" npm run build` | **Passed**: compiled in 2.0s; `scripts/check-build.mjs` confirmed 0 private traces/markers in client JS |
+| Live LLM / visual browser re-trial | Owner local restart (`npm start`) | Pending owner's second walkthrough (0 OpenAI calls spent in R002) |
+
+### Handoff and run end
+
+- End/interruption time: 2026-12-01 21:57 UTC+8
+- Completed: All 6 owner live-trial refinements implemented, tested (`112/112`), built cleanly, and committed locally on `v2/self-complete-ux` (`v2/finance-alpha` still untouched at `2fc184c`).
+- Remaining / limitations: Owner restarts `npm start` (production build was regenerated) to experience the updated visual emphasis, 5-step pacing, reduced small-text clutter, and quantized diff feedback; live LLM generation tone check and final product acceptance remain with the owner.
+- Index status at run end: `awaiting_acceptance`
+- User acceptance: pending owner second-pass trial.

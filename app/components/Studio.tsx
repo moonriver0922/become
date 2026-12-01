@@ -1,5 +1,6 @@
 "use client";
 import { practiceSignal } from "../../src/domain/practice-feedback";
+import { scoreAssessment } from "../../src/domain/assessment-feedback";
 import { useEffect, useState } from "react";
 import {
   buildZhihuDraft,
@@ -9,6 +10,8 @@ import {
 } from "../../src/domain/general";
 import type { Run } from "./types";
 import Answer from "./Answer";
+import AssessmentResult from "./AssessmentResult";
+import HighlightedText from "./HighlightedText";
 import SourceDisclosure from "./SourceDisclosure";
 import TaskMaterial from "./TaskMaterial";
 import VoiceInput from "./VoiceInput";
@@ -38,7 +41,7 @@ function TaskCard({
       <p className="question prose">{task.question}</p>
       <details>
         <summary>材料说明</summary>
-        <p className="caption">{task.resourceNote}</p>
+        <p className="subtle">{task.resourceNote}</p>
       </details>
     </div>
   );
@@ -55,22 +58,44 @@ function StoryCardDeck({
   run: Run;
   busy: boolean;
 }) {
-  const [step, setStep] = useState(s.storyProgress?.step ?? 0);
+  const hasCase = Boolean(story.caseWalkthrough?.steps?.length);
+  const stepsMeta = hasCase
+    ? [
+        { id: 0, label: "1. 类比", kind: "analogy" as const },
+        { id: 1, label: "2. 原理", kind: "mechanism" as const },
+        { id: 2, label: "3. 案例解剖", kind: "case" as const },
+        { id: 3, label: "4. 辨析", kind: "checks" as const },
+        { id: 4, label: "5. 透镜", kind: "lens" as const },
+      ]
+    : [
+        { id: 0, label: "1. 类比", kind: "analogy" as const },
+        { id: 1, label: "2. 原理", kind: "mechanism" as const },
+        { id: 2, label: "3. 辨析", kind: "checks" as const },
+        { id: 3, label: "4. 透镜", kind: "lens" as const },
+      ];
+
+  const checkStepIdx = stepsMeta.find((m) => m.kind === "checks")!.id;
+  const lensStepIdx = stepsMeta.find((m) => m.kind === "lens")!.id;
+
+  const [step, setStep] = useState(
+    Math.min(s.storyProgress?.step ?? 0, lensStepIdx),
+  );
   const [answers, setAnswers] = useState<Record<string, "A" | "B">>(
     s.storyProgress?.checkAnswers || {},
   );
   const [showOptionalPractice, setShowOptionalPractice] = useState(false);
 
   useEffect(() => {
-    setStep(s.storyProgress?.step ?? 0);
+    setStep(Math.min(s.storyProgress?.step ?? 0, lensStepIdx));
     setAnswers(s.storyProgress?.checkAnswers || {});
     setShowOptionalPractice(false);
-  }, [s.id, s.practiceId]);
+  }, [s.id, s.practiceId, lensStepIdx]);
 
   const allChecksAnswered = story.checks.every(
     (c) => answers[c.id] === "A" || answers[c.id] === "B",
   );
-  const maxReachable = allChecksAnswered ? 3 : 2;
+  const maxReachable = allChecksAnswered ? lensStepIdx : checkStepIdx;
+  const activeKind = stepsMeta[step]?.kind || "analogy";
 
   function goStep(next: number, extra: Record<string, unknown> = {}) {
     setStep(next);
@@ -86,7 +111,7 @@ function StoryCardDeck({
     setAnswers(next);
     void run("story", s.id, {
       practiceId: s.practiceId,
-      step: 2,
+      step: checkStepIdx,
       checkId,
       choice,
     });
@@ -95,76 +120,101 @@ function StoryCardDeck({
   async function collectAndAdvance() {
     await run("story", s.id, {
       practiceId: s.practiceId,
-      step: 3,
+      step: lensStepIdx,
       collectLens: true,
     });
     void run("transfer", s.id);
   }
 
-  const labels = ["1. 生活直觉", "2. 底层机制", "3. 照妖镜辨析", "4. 思维透镜"];
-
   return (
     <div className="panel story-deck">
       <div className="story-stepper" role="tablist" aria-label="原理拆解步骤">
-        {labels.map((label, idx) => (
+        {stepsMeta.map((m) => (
           <button
-            key={label}
+            key={m.label}
             type="button"
             role="tab"
-            aria-selected={step === idx}
+            aria-selected={step === m.id}
             className={
               "step-pill " +
-              (step === idx ? "active" : idx < step ? "done" : "")
+              (step === m.id ? "active" : m.id < step ? "done" : "")
             }
-            disabled={idx > maxReachable && idx > step}
-            onClick={() => goStep(idx)}
+            disabled={m.id > maxReachable && m.id > step}
+            onClick={() => goStep(m.id)}
           >
-            {label}
+            {m.label}
           </button>
         ))}
       </div>
 
-      {step === 0 && (
-        <div className="story-stage" key="stage-0">
-          <span className="eyebrow">第一步 · 顺着你的直觉拆开看</span>
+      {activeKind === "analogy" && (
+        <div className="story-stage" key="stage-analogy">
           <h2>{story.analogyTitle}</h2>
-          <p className="prose story-body">{story.analogyBody}</p>
+          <p className="prose story-body">
+            <HighlightedText text={story.analogyBody} />
+          </p>
+          {story.analogyHighlights && story.analogyHighlights.length > 0 && (
+            <div className="metric-strip">
+              {story.analogyHighlights.map((m, idx) => (
+                <div className={"metric-card tone-" + m.tone} key={idx}>
+                  <span className="metric-label">{m.label}</span>
+                  <strong className="metric-value">{m.value}</strong>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="actions">
             <button type="button" onClick={() => goStep(1)}>
-              继续剥开底层机制 →
+              看底层原理 →
             </button>
           </div>
         </div>
       )}
 
-      {step === 1 && (
-        <div className="story-stage" key="stage-1">
-          <span className="eyebrow">第二步 · 看穿表象背后的运行规律</span>
+      {activeKind === "mechanism" && (
+        <div className="story-stage" key="stage-mechanism">
           <h2>{story.mechanismTitle}</h2>
-          <p className="prose">{story.mechanismSummary}</p>
+          <p className="prose">
+            <HighlightedText text={story.mechanismSummary} />
+          </p>
+          {story.mechanismPoints && story.mechanismPoints.length > 0 && (
+            <ol className="mechanism-points">
+              {story.mechanismPoints.map((pt, idx) => (
+                <li key={idx}>
+                  <HighlightedText text={pt} />
+                </li>
+              ))}
+            </ol>
+          )}
           <div className="material-table contrast-table">
             <table>
               <thead>
                 <tr>
                   <th>维度</th>
-                  <th>常见直觉 / 表象</th>
-                  <th>底层真实机制</th>
+                  <th>表面直觉</th>
+                  <th>底层机制</th>
                 </tr>
               </thead>
               <tbody>
                 {story.contrastRows.map((row, idx) => (
                   <tr key={idx}>
                     <th>{row.label}</th>
-                    <td>{row.surface}</td>
-                    <td>{row.reality}</td>
+                    <td className="cell-surface">
+                      <HighlightedText text={row.surface} />
+                    </td>
+                    <td className="cell-reality">
+                      <HighlightedText text={row.reality} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <div className="key-rule-box">
-            <span className="eyebrow">一句话底层定律</span>
-            <p>{story.keyRule}</p>
+            <span className="eyebrow">核心定律</span>
+            <p>
+              <HighlightedText text={story.keyRule} />
+            </p>
           </div>
           <div className="actions">
             <button
@@ -172,26 +222,64 @@ function StoryCardDeck({
               className="secondary"
               onClick={() => goStep(0)}
             >
-              ← 回到类比
+              ← 上一步
             </button>
             <button type="button" onClick={() => goStep(2)}>
-              用现实案例试一试 →
+              {hasCase ? "看真实案例解剖 →" : "做两道快问辨析 →"}
             </button>
           </div>
         </div>
       )}
 
-      {step === 2 && (
-        <div className="story-stage" key="stage-2">
-          <span className="eyebrow">第三步 · 1 秒照妖镜辨析（零打字负担）</span>
-          <h2>把原理放回现实争议，点一下看穿透点拨</h2>
+      {activeKind === "case" && story.caseWalkthrough && (
+        <div className="story-stage" key="stage-case">
+          <h2>{story.caseWalkthrough.title}</h2>
+          <p className="prose">
+            <HighlightedText text={story.caseWalkthrough.context} />
+          </p>
+          <div className="case-flow">
+            {story.caseWalkthrough.steps.map((st, idx) => (
+              <div className="case-step-card" key={idx}>
+                <span className="kw-pill">{st.tag}</span>
+                <h3>{st.headline}</h3>
+                <p>
+                  <HighlightedText text={st.detail} />
+                </p>
+              </div>
+            ))}
+          </div>
+          <div className="key-rule-box">
+            <p>
+              <HighlightedText text={story.caseWalkthrough.verdict} />
+            </p>
+          </div>
+          <div className="actions">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => goStep(1)}
+            >
+              ← 回看原理
+            </button>
+            <button type="button" onClick={() => goStep(checkStepIdx)}>
+              进入现实辨析 →
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activeKind === "checks" && (
+        <div className="story-stage" key="stage-checks">
+          <h2>用真实情境验一下直觉</h2>
           {story.checks.map((chk, idx) => {
             const picked = answers[chk.id];
             const hit = picked === chk.recommended;
             return (
               <div className="binary-check-card" key={chk.id}>
-                <p className="caption">辨析 {idx + 1}</p>
-                <p className="prose">{chk.scenario}</p>
+                <p className="prose">
+                  <span className="kw-pill">辨析 {idx + 1}</span>{" "}
+                  <HighlightedText text={chk.scenario} />
+                </p>
                 <p className="question prose">{chk.prompt}</p>
                 <div className="binary-options">
                   <button
@@ -207,7 +295,9 @@ function StoryCardDeck({
                     onClick={() => pickCheck(chk.id, "A")}
                   >
                     <strong>A</strong>
-                    <span>{chk.optionA}</span>
+                    <span>
+                      <HighlightedText text={chk.optionA} />
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -222,7 +312,9 @@ function StoryCardDeck({
                     onClick={() => pickCheck(chk.id, "B")}
                   >
                     <strong>B</strong>
-                    <span>{chk.optionB}</span>
+                    <span>
+                      <HighlightedText text={chk.optionB} />
+                    </span>
                   </button>
                 </div>
                 {picked && (
@@ -236,11 +328,15 @@ function StoryCardDeck({
                       {hit ? "✓" : "↗"}
                     </span>
                     <div>
-                      <h3>{hit ? "抓住关键分水岭了！" : "这个直觉很有代表性，换个角度看："}</h3>
+                      <h3>{hit ? "判断准确" : "换个角度看"}</h3>
                       <p>
-                        {picked === "A" ? chk.feedbackA : chk.feedbackB}
+                        <HighlightedText
+                          text={picked === "A" ? chk.feedbackA : chk.feedbackB}
+                        />
                       </p>
-                      <p className="caption">核心要点：{chk.takeaway}</p>
+                      <p className="takeaway-line">
+                        <HighlightedText text={chk.takeaway} />
+                      </p>
                     </div>
                   </div>
                 )}
@@ -251,61 +347,63 @@ function StoryCardDeck({
             <button
               type="button"
               className="secondary"
-              onClick={() => goStep(1)}
+              onClick={() => goStep(checkStepIdx - 1)}
             >
-              ← 回看机制表
+              ← 上一步
             </button>
             <button
               type="button"
               disabled={!allChecksAnswered}
-              onClick={() => goStep(3, { collectLens: true })}
+              onClick={() => goStep(lensStepIdx, { collectLens: true })}
             >
-              {allChecksAnswered
-                ? "收下你的「思维透镜卡」 →"
-                : "先点选上面的现实辨析"}
+              {allChecksAnswered ? "收下思维透镜卡 →" : "先完成上面的辨析"}
             </button>
           </div>
         </div>
       )}
 
-      {step === 3 && (
-        <div className="story-stage" key="stage-3">
-          <span className="eyebrow">第四步 · 可带走的思维武器已解锁</span>
+      {activeKind === "lens" && (
+        <div className="story-stage" key="stage-lens">
           <article className="lens-card featured-lens">
             <div className="row">
               <h2>{story.lens.title}</h2>
-              <span className="pill status-pill">已收录进我的成长</span>
+              <span className="pill status-pill">已收进成长卡册</span>
             </div>
-            <p className="lens-principle">{story.lens.corePrinciple}</p>
+            <p className="lens-principle">
+              <HighlightedText text={story.lens.corePrinciple} />
+            </p>
             <div className="lens-compare">
-              <div>
-                <span className="caption">容易踩的直觉坑</span>
-                <p>{story.lens.trap}</p>
+              <div className="compare-trap">
+                <span className="compare-label trap">易踩的坑</span>
+                <p>
+                  <HighlightedText text={story.lens.trap} />
+                </p>
               </div>
-              <div>
-                <span className="caption">底层真实逻辑</span>
-                <p>{story.lens.truth}</p>
+              <div className="compare-truth">
+                <span className="compare-label truth">底层真相</span>
+                <p>
+                  <HighlightedText text={story.lens.truth} />
+                </p>
               </div>
             </div>
-            <div className="lens-checkpoints-box">
-              <span className="caption">看问题时的实操抓手</span>
-              <ul className="lens-checks">
-                {story.lens.checkpoints.map((cp, idx) => (
-                  <li key={idx}>{cp}</li>
-                ))}
-              </ul>
-            </div>
+            <ul className="lens-checks">
+              {story.lens.checkpoints.map((cp, idx) => (
+                <li key={idx}>
+                  <HighlightedText text={cp} />
+                </li>
+              ))}
+            </ul>
           </article>
           {s.error && (
             <p role="alert" className="error">
-              思维透镜已解锁。下一步实战任务暂未生成，可以点击下方按钮重试。
+              下一步实战任务暂未生成，点击下方按钮重试即可。
             </p>
           )}
           <div className="actions">
             <button
               type="button"
               className="secondary"
-              onClick={() => goStep(2)}
+              onClick={() => goStep(checkStepIdx)}
             >
               ← 回看辨析
             </button>
@@ -314,7 +412,7 @@ function StoryCardDeck({
               disabled={busy || !!s.pending}
               onClick={() => void collectAndAdvance()}
             >
-              带着这副透镜，去拆解真实问题 →
+              带着透镜去实战拆解 →
             </button>
           </div>
         </div>
@@ -325,7 +423,7 @@ function StoryCardDeck({
         open={showOptionalPractice}
         onToggle={(e) => setShowOptionalPractice(e.currentTarget.open)}
       >
-        <summary>想再做一道自由文字练习让 AI 教练点拨？（可选，不影响进入下一步）</summary>
+        <summary>想再加练一道自由文字题？（可选）</summary>
         <TaskCard task={s.guide!.practice} />
         <Answer
           key={s.id + ":" + s.practiceId + ":optional:" + s.turns.length}
@@ -333,7 +431,7 @@ function StoryCardDeck({
           run={run}
           action="practice"
           task={s.guide!.practice}
-          label="提交给 AI 教练看看"
+          label="提交练习"
           busy={busy}
         />
       </details>
@@ -395,7 +493,7 @@ function ScaffoldedIndependent({
     <form className="scaffolded-form" onSubmit={handleSubmit}>
       {stances.length > 0 && (
         <div className="scaffold-step">
-          <span className="eyebrow">第 1 步 · 先点选你的核心判断（1 秒定调）</span>
+          <span className="eyebrow">1. 先选你的核心判断</span>
           <div className="stance-grid">
             {stances.map((opt) => (
               <button
@@ -413,7 +511,7 @@ function ScaffoldedIndependent({
 
       {lens && lens.checkpoints.length > 0 && (
         <div className="scaffold-step">
-          <span className="eyebrow">第 2 步 · 勾选你调用的思维透镜抓手（可选支架）</span>
+          <span className="eyebrow">2. 勾选你用到的判断抓手</span>
           <div className="checkpoint-chips">
             {lens.checkpoints.map((cp) => {
               const active = checkpoints.includes(cp);
@@ -425,7 +523,7 @@ function ScaffoldedIndependent({
                   onClick={() => toggleCheckpoint(cp)}
                 >
                   {active ? "✓ " : "＋ "}
-                  {cp}
+                  <HighlightedText text={cp} />
                 </button>
               );
             })}
@@ -470,7 +568,7 @@ function ScaffoldedIndependent({
 
       <div className="scaffold-step">
         <label htmlFor="scaffold-prose">
-          第 {lens ? "3" : "2"} 步 · 用大白话写或说出 2~3 句核心理由（评估仅依据你的原话引证）
+          {lens ? "3." : "2."} 用自己的话写或说 2~3 句理由
         </label>
         <textarea
           id="scaffold-prose"
@@ -478,7 +576,7 @@ function ScaffoldedIndependent({
           maxLength={8000}
           value={prose}
           onChange={(e) => setProse(e.target.value)}
-          placeholder="不用写长文：点出最关键的逻辑漏洞，并说明下一步该核查什么证据即可（支持语音口述）。"
+          placeholder="点出最关键的逻辑漏洞，说明下一步该核查什么证据即可（支持语音输入）。"
         />
         <VoiceInput
           disabled={busy}
@@ -501,7 +599,7 @@ function ScaffoldedIndependent({
             (stances.length > 0 && !stance)
           }
         >
-          提交判断，回看精准反馈 →
+          提交，查看量化反馈 →
         </button>
       </div>
     </form>
@@ -557,12 +655,14 @@ export default function Studio({
         })
       : a?.contribution.text || "";
 
+  const quantized = a?.assessment ? scoreAssessment(a.assessment) : null;
+
   return (
     <section className="studio">
       <div className="section-heading">
         <div>
           <span className="eyebrow">
-            {s.mode === "recall" ? "24 小时延迟回访" : "本次探索"}
+            {s.mode === "recall" ? "24 小时回访" : "本次探索"}
           </span>
           <h1>{s.plan?.title || s.topic}</h1>
         </div>
@@ -573,7 +673,7 @@ export default function Studio({
 
       {s.originQuestion && (
         <div className="origin-question-bar">
-          <span className="caption">源起知乎真实问题</span>
+          <span className="kw-pill">知乎原题</span>
           <a
             href={s.originQuestion.url}
             target="_blank"
@@ -585,7 +685,7 @@ export default function Studio({
       )}
 
       <div className="progress" aria-label="学习进度">
-        {["直觉破冰", "原理微课", "独立实战", "回响与贡献"].map((t, i) => (
+        {["直觉破冰", "原理微课", "独立实战", "反馈与回响"].map((t, i) => (
           <span
             key={t}
             className={
@@ -605,12 +705,12 @@ export default function Studio({
         <div className="panel waiting" role="status">
           <span className="spinner" />{" "}
           {s.pending.operation === "evaluate"
-            ? "正在对照你的原话做精准引证反馈…"
+            ? "正在核对你的判断与依据…"
             : s.pending.operation === "transfer"
-              ? "正在为你准备跨场景独立实战任务…"
+              ? "正在生成跨场景实战题…"
               : s.pending.operation === "coach"
                 ? "正在核对你的思路…"
-                : "正在为你展开剥洋葱原理卡片…"}
+                : "正在准备原理与案例卡片…"}
           <button
             className="text-button"
             onClick={() =>
@@ -640,12 +740,10 @@ export default function Studio({
 
       {s.stage === "diagnostic" && (
         <div className="panel diagnostic-panel">
-          <span className="eyebrow">2 秒直觉破冰 · 不用打字</span>
-          <p className="subtle">{s.plan?.why}</p>
           {s.plan?.diagnosticChoice ? (
             <div className="binary-hook">
               <p className="prose hook-scenario">
-                {s.plan.diagnosticChoice.scenario}
+                <HighlightedText text={s.plan.diagnosticChoice.scenario} />
               </p>
               <h2>{s.plan.diagnosticChoice.prompt}</h2>
               <div className="binary-options">
@@ -677,7 +775,7 @@ export default function Studio({
                 </button>
               </div>
               <details>
-                <summary>或者，用自己的话补充直觉（可选）</summary>
+                <summary>或用文字补充直觉</summary>
                 <Answer
                   session={s}
                   run={run}
@@ -828,14 +926,14 @@ export default function Studio({
 
       {s.stage === "independent" && s.task && (
         <div className="panel">
-          <span className="eyebrow">独立实战 · 带着思维透镜拆解新场景</span>
           {s.mentalLens && (
             <details className="pinned-lens" open>
-              <summary>已装备思维透镜：{s.mentalLens.title}</summary>
-              <p className="caption">{s.mentalLens.corePrinciple}</p>
+              <summary>思维透镜 · {s.mentalLens.title}</summary>
               <ul className="lens-checks compact">
                 {s.mentalLens.checkpoints.map((cp, i) => (
-                  <li key={i}>{cp}</li>
+                  <li key={i}>
+                    <HighlightedText text={cp} />
+                  </li>
                 ))}
               </ul>
             </details>
@@ -856,7 +954,7 @@ export default function Studio({
               action="submit"
               key={s.id + ":independent:" + s.task.id}
               task={s.task}
-              label="提交，回看我的理解"
+              label="提交，查看反馈"
               input={{ taskId: s.task.id }}
               busy={busy}
             />
@@ -867,14 +965,14 @@ export default function Studio({
               disabled={busy}
               onClick={() => void run("help", s.id, { taskId: s.task!.id })}
             >
-              还需要一点帮助
+              需要帮助
             </button>
             <button
               className="text-button"
               disabled={busy}
               onClick={() => void run("transfer", s.id)}
             >
-              换一道新场景
+              换一道题
             </button>
           </div>
         </div>
@@ -882,66 +980,33 @@ export default function Studio({
 
       {(s.stage === "submitted" || s.stage === "complete") && a && (
         <div className="panel">
-          <details open={s.stage === "submitted"}>
-            <summary>查看这次题目与原始作答</summary>
-            <TaskCard task={a.task} />
-            <p className="caption">原始作答（不可覆盖存档）</p>
-            <p className="prose original">{a.text}</p>
-          </details>
-          {a.assessment && (
+          {a.assessment && quantized && (
             <>
-              <div className="result">
-                <span className="eyebrow">
-                  {a.assessment.eligible ? "独立应用 · 已记录能力证据" : "本次精准反馈"}
-                </span>
-                <h2>{a.assessment.summary}</h2>
-                <p className="prose">{a.assessment.nextAction}</p>
-              </div>
-              <details open>
-                <summary>原文精确引证明细（对照你的原话）</summary>
-                {a.assessment.criteria.map((c) => (
-                  <div key={c.id} className="criterion">
-                    <strong>
-                      {c.status === "met"
-                        ? "✓"
-                        : c.status === "needs_work"
-                          ? "待巩固"
-                          : "待确认"}{" "}
-                      · {c.description}
-                    </strong>
-                    <p className="subtle">{c.feedback}</p>
-                    {c.quote && <blockquote>「{c.quote}」</blockquote>}
-                  </div>
-                ))}
-                {a.assessment.expression && (
-                  <p className="caption">表达建议：{a.assessment.expression}</p>
-                )}
-              </details>
+              <AssessmentResult
+                quantized={quantized}
+                eligible={a.assessment.eligible}
+                nextAction={a.assessment.nextAction}
+                expression={a.assessment.expression}
+              />
 
               <div className="zhihu-echo-panel">
-                <span className="eyebrow">首尾呼应 · 带着你的判断回到知乎</span>
-                <h3>整理你的个人见解草稿（自愿手动分享，不自动发布）</h3>
+                <span className="eyebrow">首尾呼应 · 回到知乎</span>
                 {echoQuestion && (
                   <div className="echo-question-card">
-                    <div>
-                      <span className="caption">
-                        {s.targetQuestion ? "匹配的知乎真实待答问题" : "最初吸引你的知乎原问题"}
-                      </span>
-                      <p className="question">{echoQuestion.title}</p>
-                    </div>
+                    <p className="question">{echoQuestion.title}</p>
                     <a
                       className="secondary-link"
                       href={echoQuestion.url}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      去知乎原问题 ↗
+                      去知乎原题 ↗
                     </a>
                   </div>
                 )}
                 <SavedText
                   key={a.id + "contribution:" + a.contribution.text.length}
-                  label="我的知乎回答草稿（基于你刚才的真实原话整理，可自由润色）"
+                  label="知乎回答草稿"
                   value={autoDraft}
                   savedValue={a.contribution.text}
                   save={(text) =>
@@ -981,17 +1046,19 @@ export default function Studio({
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        也看看起点原问题 ↗
+                        打开起点原问题 ↗
                       </a>
                     )}
                 </div>
               </div>
 
               <details>
-                <summary>回看后的单独修订笔记（不覆盖原始证据）</summary>
+                <summary>查看原题与原始作答</summary>
+                <TaskCard task={a.task} />
+                <p className="prose original">{a.text}</p>
                 <SavedText
                   key={a.id + "revision"}
-                  label="回看后的修改"
+                  label="回看修订笔记"
                   value={a.revision}
                   savedValue={a.revision}
                   save={(text) =>
@@ -999,12 +1066,20 @@ export default function Studio({
                   }
                 />
               </details>
+
               <div className="actions">
                 <button disabled={busy} onClick={() => void run("retry", s.id)}>
-                  再换一个新场景练练
+                  再换一个新场景
                 </button>
               </div>
             </>
+          )}
+          {!a.assessment && (
+            <details open>
+              <summary>本次题目与原始作答</summary>
+              <TaskCard task={a.task} />
+              <p className="prose original">{a.text}</p>
+            </details>
           )}
         </div>
       )}
@@ -1057,8 +1132,11 @@ function SavedText({
           maxLength={16000}
         />
       </label>
-      <button className="secondary" disabled={text === savedValue || !text.trim()}>
-        保存草稿
+      <button
+        className="secondary"
+        disabled={text === savedValue || !text.trim()}
+      >
+        保存
       </button>
     </form>
   );
