@@ -1,0 +1,57 @@
+# Self-Complete Low-Friction Experience & Judge Tour Implementation Specification
+
+- Task ID: 2026-12-01-003-self-complete-implementation
+- Created: 2026-12-01 (Asia/Hong_Kong, UTC+8)
+- Spec version: v1
+- Request source: owner's explicit execution approval (`"可以开始执行了"`) on 2026-12-01 following accepted design `2026-12-01-002-self-complete-design` (`D-024`).
+- Authorization: implement Slices 1–4 sequentially on dedicated branch `v2/self-complete-ux` (keeping Codex's synced `v2/finance-alpha` at `2fc184c` untouched), preserving existing OpenAI credentials/model/500-day cap, `.data/become.sqlite` records, and zero remote pushes or public deployments.
+- [Plan](plan.md) · [Execution log](log.md) · Task index: `docs/tasks/README.md`
+
+## Background and goal
+
+Deliver the full self-complete V2 product upgrade specified in [become-v2-self-complete-design.md](../../specs/become-v2-self-complete-design.md) across four sequential vertical slices:
+1. Real Zhihu curiosity hooks + low-friction 4-card interactive micro-lesson + collectible Mental Lens;
+2. Lightweight scaffolded independent transfer (`1A`: stance + lens checkpoints + 2–3 sentences) + server-side Zhihu CLI question discovery + exact-quote integrity strictly over learner prose + Zhihu contribution echo;
+3. Deterministic cross-session node capability graph (`unseen` -> `guided` -> `independent` -> `retained` / `needsConsolidation`), returning-user `NextBestAction`, Mental Lens Deck, and cascade-safe deletion recomputation;
+4. Isolated 3-Minute **Judge Tour (`评委导览通道`)** with 5 interactive acts, Architecture X-Ray, and profile/24h state switcher.
+
+## Scope
+
+- Deliverables:
+  - Verified real Zhihu question hooks & instant Card 0 starters in `src/domains/finance/pack.json` and `src/domain/curriculum.ts` (keeping `pack.nodes.filter(n => n.core)` unchanged and all passage SHA-256 hashes valid).
+  - Additive Zod contracts in `src/domain/general.ts` (`diagnosticChoice`, `storyCards`, `mentalLens`, `stanceOptions`, `originQuestion`, `targetQuestion`, `learnerProse` quote isolation).
+  - Deterministic cross-session learner model in `src/domain/learner-model.ts` (node tiers, prerequisite status, Mental Lens deck, `NextBestAction` scheduler, cascade-safe deletion recomputation).
+  - Thin cached official `zhihu-cli` question discovery/matching adapter in `src/server/zhihu/questions.ts` with verified seed fallback and exposure filtering.
+  - Updated orchestration/prompts in `src/server/learning-app.ts` and `src/server/learning-store.ts`.
+  - Upgraded Chinese UI in `app/workspace.tsx`, `app/components/{Explore,Studio,Growth,Answer,JudgeTour}.tsx`, and `app/globals.css`.
+  - Comprehensive unit, integration, adversarial, and UI regression tests covering all slices plus zero regressions across the existing 106 tests.
+- Outside this task:
+  - Modifying `v2/finance-alpha` or `main`, pushing to GitHub, public deployment, auto-publishing to Zhihu, or mutating real user records in `.data/become.sqlite`.
+
+## Acceptance criteria
+
+| ID | Input / action / check | Observable expected result |
+| --- | --- | --- |
+| SC-01 | Click a Finance Zhihu curiosity card or submit any free topic | Finance card opens Card 0 binary intuition hook instantaneously (`0ms` model wait) with real verified `zhihu.com/question/...` provenance; free topic enters the same low-friction binary + story-card workflow without claiming Finance certification |
+| SC-02 | Walk through `guide` story cards (`analogy`, `mechanism`, `binaryCheck`, `mentalLens`) | Progressive card-by-card rendering, instant binary feedback without forced essay retries, canonical source links preserved, and Mental Lens earned & stored; legacy sessions still render cleanly |
+| SC-03 | Submit scaffolded independent transfer (`stance` + optional checkpoints + short reasoning prose) | Program enforces exact-substring quote checks strictly against learner-authored reasoning prose (`learnerProse`), never crediting UI stance labels; valid submission earns `Independent` evidence and surfaces **Echo & Respond on Zhihu** draft + canonical link |
+| SC-04 | Complete multiple sessions, delayed recall, and session deletion | `learner-model.ts` deterministically derives `unseen`/`guided`/`independent`/`retained`/`needsConsolidation`, populates `Explore` `NextBestAction` for returning learners, renders 4-node Capability Map + Mental Lens Deck in `Growth`, and recomputes cleanly with zero ghost mastery upon session deletion |
+| SC-05 | Query real Zhihu questions via `src/server/zhihu/questions.ts` | Official `zhihu-cli` adapter returns canonical `https://www.zhihu.com/question/...` items with TTL caching and exposure exclusion, and degrades honestly to verified seeds when unconfigured or rate-limited |
+| SC-06 | Walk through all 5 acts of `评委导览` (`JudgeTour`) and toggle profile/24h switcher & X-Ray drawer | Judges experience the full 5-act loop, anti-reskin veto vs. valid transfer comparison, quote-backed grading pass/fail comparison, and multi-profile/24h scheduling shifts in <3 minutes with zero mutations to `.data/become.sqlite` and zero private server markers in client bundles |
+| SC-07 | Full verification gate | All 106 existing tests + new slice regressions pass, `npm run typecheck`, `npm run build` (including `scripts/check-build.mjs`), isolated live/CLI checks where applicable, and operated browser verification pass |
+
+## Discipline impact
+
+| Discipline | Required output |
+| --- | --- |
+| Product | Cohesive 6-pillar adult learning experience + 3-minute hackathon Judge Tour |
+| Design | Low-friction binary/card interactions, visual Capability Map, Mental Lens Deck, Zhihu Echo panel, calm green/ivory styling |
+| Engineering | Additive contracts, deterministic learner projection, cached `zhihu-cli` adapter, isolated Judge Tour sandbox, clean branch `v2/self-complete-ux` |
+| Testing | Automated tests for every slice + regression preservation of all 106 baseline tests + artifact privacy check + browser walkthrough |
+| Maintenance | Preserved `.data/become.sqlite` (online backup verified), zero model/budget changes, clear Antigravity-vs-Codex Git history |
+
+## Spec change history
+
+| Version / date | Change | Authorization |
+| --- | --- | --- |
+| v1 / 2026-12-01 | Initial implementation specification on `v2/self-complete-ux` | Owner explicit approval on 2026-12-01 |
