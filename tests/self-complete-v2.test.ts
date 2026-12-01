@@ -36,6 +36,7 @@ import JudgeTour from "../app/components/JudgeTour";
 import HighlightedText from "../app/components/HighlightedText";
 import AssessmentResult from "../app/components/AssessmentResult";
 import { scoreAssessment } from "../src/domain/assessment-feedback";
+import { stageEffort } from "../src/server/learning-model";
 import { plan, guide, transfer, review } from "./general-fixtures";
 
 const stamp = {
@@ -583,4 +584,64 @@ test("SC-08..SC-11: keyword pills render safely, and quantized tiered scoring sp
   assert.ok(resultHtml.includes("漏掉或偏了的地方（2）"));
   assert.ok(resultHtml.includes("摸到门道"));
   assert.ok(resultHtml.includes('<mark class="kw-pill">现金流量表</mark>'));
+});
+
+test("SC-12..SC-14: stage effort routing, 0ms instant 5-step Finance guides for all 4 nodes, and 28s Zhihu CLI timeout", async () => {
+  // SC-12: stageEffort routes fast stages to low while keeping evaluate/compatibility strict
+  assert.equal(stageEffort("guide", "medium"), "low");
+  assert.equal(stageEffort("transfer", "high"), "low");
+  assert.equal(stageEffort("review_transfer", "medium"), "low");
+  assert.equal(stageEffort("evaluate", "medium"), "medium");
+  assert.equal(stageEffort("evaluate", "high"), "high");
+  assert.equal(stageEffort("compatibility", "medium"), "medium");
+  assert.equal(stageEffort("guide", "auto"), "auto");
+  assert.equal(stageEffort("guide", "none"), "none");
+
+  // SC-13: all 4 Finance nodes open tailored A/B 5-step source-verified guides in 0 model calls
+  const db = new LearningStore(":memory:");
+  try {
+    for (const nodeId of ["FIN-OWNERSHIP", "FIN-PROFIT", "FIN-EPS", "FIN-PE"]) {
+      const created = db.command("local", `c-${nodeId}`, "create", null, {
+        nodeId,
+        instantStart: true,
+      });
+      db.command("local", `d-${nodeId}`, "diagnose", created.id, {
+        text: "直觉选择 B：测试分流",
+        instantGuide: true,
+      });
+      const s = db.get("local", created.id);
+      assert.equal(s.stage, "practice");
+      assert.equal(s.runs.length, 0);
+      assert.ok(s.guide?.story?.caseWalkthrough?.steps.length);
+      assert.equal(s.guide?.story?.checks.length, 2);
+      assert.deepEqual(
+        s.guide?.practice.criteria,
+        s.grounding?.node.rubric.criteria,
+      );
+      assert.ok((s.guideSourceIds || []).length >= 1);
+
+      // Optional dynamic AI refresh works cleanly
+      db.command("local", `r-${nodeId}`, "refresh_guide", created.id, {});
+      assert.equal(db.get("local", created.id).stage, "preparing");
+    }
+  } finally {
+    db.close();
+  }
+
+  // SC-14: zhihu-cli discovery passes widened 28s timeout
+  clearZhihuQuestionCache();
+  let capturedArgs: string[] = [];
+  await discoverZhihuQuestions({
+    query: "净利润 现金流",
+    nodeId: "FIN-PROFIT",
+    env: { ZHIHU_ACCESS_SECRET: "present" },
+    runner: async (args) => {
+      capturedArgs = args;
+      return JSON.stringify({ Code: 0, Data: { Items: [] } });
+    },
+    now: 9000,
+  });
+  const timeoutIdx = capturedArgs.indexOf("--timeout");
+  assert.ok(timeoutIdx >= 0);
+  assert.equal(capturedArgs[timeoutIdx + 1], "28s");
 });

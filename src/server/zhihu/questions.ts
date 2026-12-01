@@ -73,7 +73,7 @@ const defaultRunner: ZhihuRunner = async (args, env) => {
   const bin = env.ZHIHU_CLI_PATH || DEFAULT_CLI_PATH;
   const { stdout } = await execFileAsync(bin, args, {
     env: env as NodeJS.ProcessEnv,
-    timeout: 12000,
+    timeout: 30000,
     maxBuffer: 512 * 1024,
   });
   return stdout;
@@ -115,7 +115,7 @@ export async function discoverZhihuQuestions(options: {
         "--count",
         String(count),
         "--timeout",
-        "10s",
+        "28s",
       ],
       env,
     );

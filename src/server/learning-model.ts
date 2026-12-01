@@ -1,3 +1,5 @@
+import dns from "node:dns";
+import net from "node:net";
 import OpenAI from "openai";
 import { z } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
@@ -5,6 +7,29 @@ import { modelConfig, type Env } from "./model-config";
 import { ProviderOutputError } from "./ai-errors";
 import { SYSTEM_POLICY } from "./learning-policy";
 import { PROMPT_VERSION } from "../domain/general";
+
+// Avoid macOS/TUN IPv6 stalls that trigger Undici's 10s connect timeout.
+try {
+  dns.setDefaultResultOrder("ipv4first");
+  if (typeof net.setDefaultAutoSelectFamilyAttemptTimeout === "function") {
+    net.setDefaultAutoSelectFamilyAttemptTimeout(500);
+  }
+} catch {}
+
+const FAST_STAGES = new Set([
+  "plan",
+  "guide",
+  "coach",
+  "transfer",
+  "review_transfer",
+]);
+
+export function stageEffort(stage: string, configured: string): string {
+  if (configured === "auto" || configured === "none" || configured === "low") {
+    return configured;
+  }
+  return FAST_STAGES.has(stage) ? "low" : configured;
+}
 export function modelClient(env: Env = process.env, fetcher?: typeof fetch) {
   const c = modelConfig(env);
   if (!c.configured) throw Error("请先在设置中粘贴 API Key。");
@@ -33,12 +58,24 @@ export async function structured<T extends z.ZodType>(
   fetcher?: typeof fetch,
 ) {
   const c = modelConfig(env);
+  const effectiveEffort = stageEffort(stage, c.effort);
   const deadline = AbortSignal.timeout(c.timeoutMs);
   const combined = signal ? AbortSignal.any([signal, deadline]) : deadline;
   const stream = modelClient(env, fetcher).responses.stream(
     {
       model: c.model,
-      ...(c.effort === "auto" ? {} : { reasoning: { effort: c.effort } }),
+      ...(effectiveEffort === "auto"
+        ? {}
+        : {
+            reasoning: {
+              effort: effectiveEffort as
+                | "none"
+                | "low"
+                | "medium"
+                | "high"
+                | "xhigh",
+            },
+          }),
       store: false,
       max_output_tokens: c.maxOutputTokens,
       input: [
@@ -64,7 +101,7 @@ export async function structured<T extends z.ZodType>(
     value: schema.parse(response.output_parsed) as z.infer<T>,
     stamp: {
       model: response.model,
-      effort: c.effort,
+      effort: effectiveEffort,
       promptVersion: PROMPT_VERSION,
       at: Date.now(),
     },

@@ -1671,6 +1671,20 @@ main.wide-main {
   color: var(--muted);
   font-size: 14px;
 }
+.story-footer-tools {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.story-footer-tools > details {
+  flex: 1;
+  min-width: 240px;
+}
+.story-footer-tools > .text-button {
+  margin-top: 26px;
+}
 @media (max-width: 900px) {
   .metric-strip,
   .case-flow,

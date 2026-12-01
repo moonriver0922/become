@@ -2,8 +2,8 @@
 
 - Task ID: 2026-12-01-003-self-complete-implementation
 - Created: 2026-12-01 (Asia/Hong_Kong, UTC+8)
-- Spec version: v2
-- Request source: owner's explicit execution approval (`"可以开始执行了"`) on 2026-12-01 (`v1`), plus owner's live-trial feedback on 2026-12-01 21:43 UTC+8 (`v2`: visual keyword highlights, anti-AI-cliché/minimal-small-text cleanup, richer principle & real-case teaching pacing, and deterministic quantized tiered score + visual right/wrong diff feedback).
+- Spec version: v3
+- Request source: owner's explicit execution approval (`"可以开始执行了"`) on 2026-12-01 (`v1`), owner's live-trial UX feedback (`v2`), and owner's approval (`"认可"`) on 2026-12-01 22:09 UTC+8 (`v3`: stage-based reasoning effort, slimmed dynamic guide + 0ms instant Finance 5-step story guides, IPv4-first connect-timeout fix, and widened Zhihu CLI timeout).
 - Authorization: implement Slices 1–4 sequentially on dedicated branch `v2/self-complete-ux` (keeping Codex's synced `v2/finance-alpha` at `2fc184c` untouched), preserving existing OpenAI credentials/model/500-day cap, `.data/become.sqlite` records, and zero remote pushes or public deployments.
 - [Plan](plan.md) · [Execution log](log.md) · Task index: `docs/tasks/README.md`
 
@@ -43,6 +43,9 @@ Deliver the full self-complete V2 product upgrade specified in [become-v2-self-c
 | SC-09 | Concise natural tone & minimal small text | Stage prompts forbid AI filler/clichés; UI eliminates redundant `.caption`/parenthetical disclaimers so screens provide clean guidance without visual clutter |
 | SC-10 | Richer principle & case pacing | Interactive micro-lesson expands to 5 comfortable visual steps (analogy + key contrasts -> dual-column mechanism + structured principle points -> 3-step real-case anatomy walkthrough -> 2 progressive binary checks -> Mental Lens) for deeper input without prose walls |
 | SC-11 | Quantized tiered result & right/wrong diff | Program deterministically derives an honest 0–100% completion score and 4-tier visual verdict (`<40%`, `40–69%`, `70–89%`, `90–100%`) with tier-specific natural copy, followed by a visual side-by-side / split breakdown of what was right vs. what needs work (preserving strict `eligible` evidence rules) |
+| SC-12 | Stage-based reasoning effort | Fast stages (`plan`, `guide`, `coach`, `transfer`, `review_transfer`) step `medium`/`high` down to `low` effort while preserving full configured effort for `evaluate` & `compatibility` (and preserving `auto`/`none`/`low` verbatim); `stamp.effort` records actual effort used |
+| SC-13 | 0ms instant 5-step guides for Finance nodes + slim dynamic guide | Clicking A/B on Card 0 for curated Finance nodes opens a tailored, canonically source-verified 5-step micro-lesson in `<5ms` without blocking on OpenAI; dynamic `guide` prompt trims duplicate legacy prose to cut token latency |
+| SC-14 | Transport & Zhihu CLI timeout resilience | `learning-model.ts` enables Node built-in IPv4-first DNS + 500ms Happy Eyeballs timeout to avoid 10s Undici IPv6 connect hangs; `zhihu-cli` discovery timeout widens from `10s/12s` to `28s/30s` while staying non-blocking |
 
 ## Discipline impact
 
@@ -60,3 +63,4 @@ Deliver the full self-complete V2 product upgrade specified in [become-v2-self-c
 | --- | --- | --- |
 | v1 / 2026-12-01 | Initial implementation specification on `v2/self-complete-ux` | Owner explicit approval on 2026-12-01 |
 | v2 / 2026-12-01 | Added SC-08..SC-11 incorporating owner's 6 live-trial UX refinements (keyword visual highlights, anti-AI-cliché & low small-text clutter, richer 5-step principle/case input pacing, deterministic tiered percentage + right/wrong diff feedback) | Owner live-trial feedback on 2026-12-01 21:43 UTC+8 |
+| v3 / 2026-12-01 | Added SC-12..SC-14 addressing latency and timeouts (stage-based effort routing, 0ms instant Finance 5-step guides + slim dynamic guide, IPv4-first connect tuning, 28s/30s Zhihu CLI timeout) | Owner explicit approval (`"认可"`) on 2026-12-01 22:09 UTC+8 |

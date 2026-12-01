@@ -418,23 +418,35 @@ function StoryCardDeck({
         </div>
       )}
 
-      <details
-        className="optional-deep-practice"
-        open={showOptionalPractice}
-        onToggle={(e) => setShowOptionalPractice(e.currentTarget.open)}
-      >
-        <summary>想再加练一道自由文字题？（可选）</summary>
-        <TaskCard task={s.guide!.practice} />
-        <Answer
-          key={s.id + ":" + s.practiceId + ":optional:" + s.turns.length}
-          session={s}
-          run={run}
-          action="practice"
-          task={s.guide!.practice}
-          label="提交练习"
-          busy={busy}
-        />
-      </details>
+      <div className="story-footer-tools">
+        <details
+          className="optional-deep-practice"
+          open={showOptionalPractice}
+          onToggle={(e) => setShowOptionalPractice(e.currentTarget.open)}
+        >
+          <summary>想再加练一道自由文字题？（可选）</summary>
+          <TaskCard task={s.guide!.practice} />
+          <Answer
+            key={s.id + ":" + s.practiceId + ":optional:" + s.turns.length}
+            session={s}
+            run={run}
+            action="practice"
+            task={s.guide!.practice}
+            label="提交练习"
+            busy={busy}
+          />
+        </details>
+        {s.nodeId && (
+          <button
+            type="button"
+            className="text-button"
+            disabled={busy || !!s.pending}
+            onClick={() => void run("refresh_guide", s.id)}
+          >
+            换一套 AI 实时生成案例 ↻
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -754,6 +766,7 @@ export default function Studio({
                   onClick={() =>
                     void run("diagnose", s.id, {
                       text: `直觉选择 A：${s.plan!.diagnosticChoice!.optionA}`,
+                      instantGuide: true,
                     })
                   }
                 >
@@ -767,6 +780,7 @@ export default function Studio({
                   onClick={() =>
                     void run("diagnose", s.id, {
                       text: `直觉选择 B：${s.plan!.diagnosticChoice!.optionB}`,
+                      instantGuide: true,
                     })
                   }
                 >

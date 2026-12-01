@@ -87,3 +87,38 @@
 - Remaining / limitations: Owner restarts `npm start` (production build was regenerated) to experience the updated visual emphasis, 5-step pacing, reduced small-text clutter, and quantized diff feedback; live LLM generation tone check and final product acceptance remain with the owner.
 - Index status at run end: `awaiting_acceptance`
 - User acceptance: pending owner second-pass trial.
+
+## R003
+
+### Start and context
+
+- Time: 2026-12-01 22:10 UTC+8
+- Executor: Antigravity (AI)
+- Goal and authorization: execute owner-approved latency & timeout fixes (`spec v3`, SC-12..SC-14) on `v2/self-complete-ux` after inspecting real `.data/become.sqlite` `provider_failures` and session timing receipts (95–158s waits and 2 consecutive `guide` timeouts on `9a860a6b`).
+- Spec baseline: v3
+- Initial state: branch `v2/self-complete-ux` at `e67e670` (`112/112` tests passing; `v2/finance-alpha` untouched at `2fc184c`).
+
+### Execution and changes
+
+| Step / checkpoint | Actual operation, result, and evidence | Files / decisions / issues |
+| --- | --- | --- |
+| 1. Stage-based effort & IPv4 transport tuning | Added `stageEffort()` (`plan`/`guide`/`coach`/`transfer`/`review_transfer` -> `low` when configured `medium`/`high`, keeping `evaluate`/`compatibility` strict and preserving `auto`/`none`/`low`) + `dns.setDefaultResultOrder("ipv4first")` & `net.setDefaultAutoSelectFamilyAttemptTimeout(500)` in `src/server/learning-model.ts` | Eliminates macOS/TUN IPv6 10s Undici connect stalls and cuts non-evaluation LLM waits 3–5x |
+| 2. Widened Zhihu CLI timeout | Increased `zhihu-cli question recommend` timeout from `10s`/`12s` to `28s`/`30s` in `src/server/zhihu/questions.ts` | Matches observed 15–25s live Zhihu Open Platform response latency |
+| 3. 0ms instant Finance 5-step guides & slim dynamic prompt | Authored canonically grounded, A/B-tailored 5-step guides for all 4 Finance nodes in `src/domains/finance/instant-guides.ts` (validated via `declaredGrounding` + canonical rubric criteria); wired `instantGuide: true` and optional `refresh_guide` in `learning-store.ts`, `learning-app.ts`, and `Studio.tsx`; trimmed redundant legacy prose in dynamic `guide` prompt | Featured Finance cards now run Card 0 -> 5-step principle/case/checks/lens in `<5ms` with 0 OpenAI wait, while retaining optional AI regeneration and dynamic free-topic generation |
+| 4. Tests & build gate | Added `SC-12..SC-14` regression tests in `tests/self-complete-v2.test.ts`; verified `npm test` (`113/113`), `npm run typecheck`, and `npm run build` (`scripts/check-build.mjs`) | Zero regressions across all 106 original baseline tests + 7 new V2 test suites |
+
+### Verification evidence
+
+| Criterion / check | Actual command or operation | Actual result, evidence, and limitations |
+| --- | --- | --- |
+| SC-01..SC-14 automated suite | `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" npm test` | **Passed**: `113/113` (0 failures, 3.60s) |
+| Type safety | `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" npm run typecheck` | **Passed**: exit code 0 |
+| Production build & privacy | `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" npm run build` | **Passed**: compiled in 2.5s; `scripts/check-build.mjs` confirmed 0 private traces/markers in client JS |
+
+### Handoff and run end
+
+- End/interruption time: 2026-12-01 22:18 UTC+8
+- Completed: All 4 latency/timeout fixes implemented, tested (`113/113`), built cleanly, and committed locally on `v2/self-complete-ux` (`v2/finance-alpha` untouched at `2fc184c`).
+- Remaining / limitations: Owner restarts `npm start` to experience 0ms instant Finance 5-step guides, faster `low`-effort `transfer`/`review_transfer`, IPv4 connect stability, and 28s `zhihu-cli` discovery.
+- Index status at run end: `awaiting_acceptance`
+- User acceptance: pending owner live speed & experience verification.

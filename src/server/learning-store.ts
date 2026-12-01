@@ -2,6 +2,7 @@ import { snapshotHash } from "../domain/curriculum";
 import { financeResourceNote } from "../domain/provenance";
 import { selectFinanceNode } from "./finance-pack";
 import { declaredGrounding, verifyFrozenTask } from "./retrieval/local";
+import { instantGuideForNode } from "../domains/finance/instant-guides";
 import {
   validatePresentation,
   restoreDraft,
@@ -308,7 +309,35 @@ export class LearningStore {
           s.diagnosis = content.parse(input.text);
           s.draft = "";
           s.draftState = null;
+          const instant =
+            input.instantGuide === true && s.grounding
+              ? instantGuideForNode(s.grounding.node.id, s.diagnosis)
+              : null;
+          if (instant && s.grounding) {
+            const g = declaredGrounding(s.grounding, instant.sourceIds);
+            const built = guideSchema.parse(instant.guide);
+            built.practice.criteria = structuredClone(g.node.rubric.criteria);
+            built.practice.resourceNote = financeResourceNote;
+            validatePresentation(built.practice);
+            s.guideSourceIds = g.declaredSourceIds;
+            s.guide = built;
+            s.practiceId = uid();
+            s.turns = [];
+            s.storyProgress = {
+              step: 0,
+              checkAnswers: {},
+              completedAt: null,
+              lensCollectedAt: null,
+            };
+            s.stage = "practice";
+          } else {
+            s.stage = "preparing";
+          }
+        } else if (action === "refresh_guide") {
+          if (s.stage !== "practice") throw Error("当前步骤无法重新生成讲解。");
           s.stage = "preparing";
+          s.draft = "";
+          s.draftState = null;
         } else if (action === "story") {
           if (
             s.stage !== "practice" ||
