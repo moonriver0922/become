@@ -16,5 +16,16 @@
     "freshProductionBuild": "not run: documentation/synchronization only; previous task verified the unchanged source build",
     "modelCalls": "not run/not needed; no model budget used"
   },
-  "publication": "pending; actual ref equality will be appended after push"
+  "publication": {
+    "checkedAt": "2026-12-01T17:00:49+08:00",
+    "localHead": "67134212ea75db49fe96c242c1bf5cdd5e144661",
+    "remoteBranchHead": "67134212ea75db49fe96c242c1bf5cdd5e144661",
+    "exactEquality": true,
+    "mainUnchanged": "4da614e3c08bc45d32858d99679ac63944395c2b",
+    "visibilityAfter": "private",
+    "defaultBranchAfter": "main",
+    "remoteBranchCreated": true,
+    "push": "normal non-force git push --set-upstream origin v2/finance-alpha succeeded",
+    "handoffRecord": "This verified receipt is committed afterward; the final record commit is also pushed and compared before delivery."
+  }
 }
