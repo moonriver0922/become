@@ -4,6 +4,32 @@ const id = z.string().min(1).max(80);
 const criterion = z
   .object({ id, description: z.string().min(1), critical: z.boolean() })
   .strict();
+export const zhihuQuestionSchema = z
+  .object({
+    id,
+    title: z.string().min(1).max(200),
+    url: z.url().startsWith("https://www.zhihu.com/question/"),
+    role: z.enum(["hook", "transfer"]),
+    verifiedAt: z.string().min(1).max(32),
+    source: z.enum(["verified_seed", "live_api"]),
+    teaser: z.string().min(1).max(240),
+  })
+  .strict();
+export const starterHookSchema = z
+  .object({
+    hookHeadline: z.string().min(1).max(120),
+    hookSubtitle: z.string().min(1).max(200),
+    goal: z.string().min(1).max(300),
+    why: z.string().min(1).max(300),
+    scenario: z.string().min(1).max(500),
+    prompt: z.string().min(1).max(240),
+    optionA: z.string().min(1).max(140),
+    optionB: z.string().min(1).max(140),
+    lensPreview: z.string().min(1).max(80),
+  })
+  .strict();
+export type PackZhihuQuestion = z.infer<typeof zhihuQuestionSchema>;
+export type StarterHook = z.infer<typeof starterHookSchema>;
 export const packSchema = z
   .object({
     id,
@@ -70,6 +96,8 @@ export const packSchema = z
                   .strict(),
               )
               .min(1),
+            zhihuQuestions: z.array(zhihuQuestionSchema).optional(),
+            starterHook: starterHookSchema.optional(),
           })
           .strict(),
       )
@@ -128,6 +156,7 @@ export function validatePack(raw: unknown): DomainPack {
     unique(n.objectives.map((o) => o.id));
     unique(n.rubric.criteria.map((c) => c.id));
     unique(n.bindings.map((b) => b.objectiveId));
+    if (n.zhihuQuestions) unique(n.zhihuQuestions.map((q) => q.id));
     for (const b of n.bindings) {
       if (
         !n.objectives.some((o) => o.id === b.objectiveId) ||

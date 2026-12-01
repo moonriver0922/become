@@ -1,37 +1,72 @@
 import raw from "../domains/finance/pack.json";
-import { validatePack } from "../domain/curriculum";
+import { validatePack, type PackZhihuQuestion } from "../domain/curriculum";
 import { LocalKnowledgeRetriever } from "./retrieval/local";
 import { LearningRuleError } from "../domain/general";
+export type CatalogEntry = {
+  id: string;
+  name: string;
+  core: boolean;
+  prerequisites: string[];
+  prerequisiteIds: string[];
+  hookHeadline?: string;
+  hookSubtitle?: string;
+  lensPreview?: string;
+  zhihuHook?: PackZhihuQuestion;
+  zhihuQuestions: PackZhihuQuestion[];
+};
 export function getFinancePack() {
   return validatePack(raw);
 }
 let cached:
   | {
       retriever: LocalKnowledgeRetriever;
-      catalog: { id: string; name: string; prerequisites: string[] }[];
+      allNodes: CatalogEntry[];
+      catalog: CatalogEntry[];
     }
   | undefined;
 function service() {
   if (!cached) {
     const pack = getFinancePack();
+    const allNodes: CatalogEntry[] = pack.nodes.map((n) => {
+      const zhihuQuestions = n.zhihuQuestions || [];
+      return {
+        id: n.id,
+        name: n.name,
+        core: n.core,
+        prerequisites: n.prerequisites.map(
+          (id) => pack.nodes.find((p) => p.id === id)!.name,
+        ),
+        prerequisiteIds: [...n.prerequisites],
+        ...(n.starterHook
+          ? {
+              hookHeadline: n.starterHook.hookHeadline,
+              hookSubtitle: n.starterHook.hookSubtitle,
+              lensPreview: n.starterHook.lensPreview,
+            }
+          : {}),
+        zhihuHook:
+          zhihuQuestions.find((q) => q.role === "hook") || zhihuQuestions[0],
+        zhihuQuestions,
+      };
+    });
     cached = {
       retriever: new LocalKnowledgeRetriever(pack),
-      catalog: pack.nodes
-        .filter((n) => n.core)
-        .map((n) => ({
-          id: n.id,
-          name: n.name,
-          prerequisites: n.prerequisites.map(
-            (id) => pack.nodes.find((n) => n.id === id)!.name,
-          ),
-        })),
+      allNodes,
+      catalog: allNodes.filter((n) => n.core),
     };
   }
   return cached;
 }
-export function getFinanceCatalog() {
+export function getFinanceCatalog(): CatalogEntry[] {
   try {
     return service().catalog;
+  } catch {
+    return [];
+  }
+}
+export function getAllFinanceNodes(): CatalogEntry[] {
+  try {
+    return service().allNodes;
   } catch {
     return [];
   }
@@ -47,7 +82,7 @@ export function selectFinanceNode(nodeId: unknown) {
   }
   if (
     typeof nodeId !== "string" ||
-    !current.catalog.some((n) => n.id === nodeId)
+    !current.allNodes.some((n) => n.id === nodeId)
   )
     throw new LearningRuleError(
       "这个学习节点尚未开放，请选择已有节点或自由探索。",

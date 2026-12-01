@@ -1,6 +1,12 @@
 import { verifyGrounding, KnowledgeIntegrityError } from "../domain/curriculum";
-import { getFinanceCatalog } from "./finance-pack";
+import { getAllFinanceNodes, getFinanceCatalog } from "./finance-pack";
 import { declaredGrounding, verifyFrozenTask } from "./retrieval/local";
+import { deriveLearnerProgress } from "../domain/learner-model";
+import {
+  discoverZhihuQuestions,
+  pickTargetZhihuQuestion,
+  type ZhihuDiscoveryResult,
+} from "./zhihu/questions";
 import {
   coachingOutputSchema,
   normalizeCoaching,
@@ -16,6 +22,7 @@ import {
   RUBRIC_VERSION,
   taskSchema,
   generatedTaskSchema,
+  generatedPlanSchema,
   generatedGuideSchema,
   generatedTransferReviewSchema,
   transferForm,
@@ -43,6 +50,7 @@ const requestSchema = z
     action: z.enum([
       "create",
       "diagnose",
+      "story",
       "practice",
       "help",
       "submit",
@@ -61,6 +69,7 @@ const requestSchema = z
       "evaluate",
       "models",
       "settings",
+      "zhihu_discover",
     ]),
     id: z.string().max(100).nullable().default(null),
     operationId: z.string().min(1).max(100),
@@ -68,17 +77,17 @@ const requestSchema = z
   })
   .strict();
 const instructions = {
-  plan: "Produce a bounded useful outcome for this interest, with a concrete adult use. Describe the transferable capability, not a mandatory output form for every future task. Chinese title<=24 characters, why<=80 characters, one low-pressure diagnostic. Honor requested minutes/depth. No fixed subject restriction. Broad topics: choose an explicit small slice the learner can revise. Tags are internal. Do not claim retrieval.",
+  plan: "Produce a bounded useful outcome for this interest, with a concrete adult use. Describe the transferable capability, not a mandatory output form for every future task. Chinese title<=24 characters, why<=80 characters. ALWAYS include diagnosticChoice with a relatable everyday or counter-intuitive scenario<=100 Chinese characters, a 1-sentence intuition prompt<=60 characters, and two tempting binary choices optionA/optionB<=35 characters each so the learner starts with a single low-pressure click rather than typing an essay. Honor requested minutes/depth. No fixed subject restriction. Broad topics: choose an explicit small slice the learner can revise. Tags are internal. Do not claim retrieval.",
   guide:
-    "Teach the frozen goal using the ACTUAL diagnostic, any previous failed attempts and preferences. insight<=60 Chinese characters, explanation<=350, example<=220. A recognizable purposeful scenario, not decorative invented names. Label illustrative material. Do not demand multiple calculation methods just to restate the same understanding. Provide ledger facts and let learners choose an equivalent method; fields ask only essential outputs, not repetitive intermediate calculations. Practice must exercise the core skill with 2-4 assessable criteria and a private correct reference. resourceNote describes only provenance/illustrative assumptions, never learner profiling, rubric status or implementation. When numeric quantities must be compared or calculated, put their original facts in tables with units and provide optional labeled answerFields (number/text/choice, with units/options). Do not put computed answers in tables or placeholders. Keep material for assumptions, not a duplicate numeric paragraph. For other tasks use empty arrays. Basic arithmetic scratchpad and speech-to-text are available; assess reasoning rather than mental arithmetic. Sufficient self-contained material: do not require unavailable data or tools. Do not copy any independent exposure. If consolidation requested, change the representation or step size.",
+    "Teach the frozen goal deeply yet effortlessly using the ACTUAL diagnostic, any previous failed attempts and preferences. ALWAYS populate story for a 4-step peeling-the-onion interactive micro-lesson (never a dull textbook wall): (1) analogyTitle<=24 chars and analogyBody<=160 chars validating why the learner's diagnostic intuition feels natural and anchoring it in an everyday analogy; (2) mechanismTitle<=24 chars, mechanismSummary<=140 chars, 2-3 crisp contrastRows comparing surface/common trap vs underlying reality/mechanism, and a memorable keyRule<=60 chars; (3) checks: 1-2 realistic binary discrimination checks (id, scenario<=130 chars, prompt<=70 chars, optionA/optionB<=45 chars, recommended A|B, immediate penetrating feedbackA/feedbackB<=110 chars, takeaway<=70 chars); (4) lens: a collectible Mental Lens card (title<=20 chars, corePrinciple<=80 chars, trap<=70 chars, truth<=70 chars, 2-3 practical checkpoints<=50 chars each). Also fill concise insight<=60, explanation<=280, example<=200 and practice with 2-4 assessable criteria and a private correct reference (used as the baseline for later transfer novelty checks). resourceNote describes only provenance/illustrative assumptions. When numeric quantities must be compared, put original facts in tables with units and optional answerFields; otherwise empty arrays. Do not copy any independent exposure.",
   coach:
     "Respond to currentAttempt, the actual learner output STRING, against the current practice. First deliver a clear semantic verdict (ready/developing/rethink), headline<=30 Chinese characters and a specific demonstrated highlight<=80; detailed feedback<=180, one targeted hint<=120. Open responses are evaluated by concepts/reasoning/conditions, NEVER exact reference wording or a required explanation order. Accept mathematically equivalent methods such as net cash flow versus component decomposition. If the central understanding is demonstrated, verdict ready; optional extra detail is not a gate and must not demand another attempt. A right number with genuinely missing essential reasoning is developing; a critical misconception/numeric error is rethink. Do not add another exercise to an already ready response. Change representation/step size if confused. Never mention internal criterion IDs or claim the model controls evidence. No independent evidence. Do not introduce a new unrelated topic.",
   transfer:
-    "Generate ONE self-contained independent application, calibrated to actual practice. MANDATORY: outputForm MUST differ from practice.outputForm. If practice created an artifact, supply a FLAWED artifact to critique/diagnose; do not ask to produce another equivalent artifact. If practice explained, require a decision or critique with supplied evidence. All required material must be concrete. Avoid practice material, entities and scenario. Change at least TWO substantive dimensions, including the reasoning operation or representation. DO NOT reuse the same reasoning template with different names/numbers. Go from explaining to critiquing/diagnosing/deciding/creating where appropriate. Keep scope within the goal; no surprise prerequisite. Consider ALL exposure history and avoid equivalent solutions. Keep rationale <=120 Chinese characters and task material <=500 Chinese characters. Criteria must assess the LEARNER'S requested output, not the supplied example artifact. For critique, assess identified issues/evidence/consequences; do not simply grade whether the supplied artifact follows creation rules. Use tables with units for numeric data and optional answerFields for structured outputs; otherwise empty arrays. Tables/fields are public: never include the private solution, expected values or answer hints. Learners may use a basic arithmetic scratchpad or dictate their reasoning. Include concrete material and an actionable question, 2-3 private criteria, private reference <=500 Chinese characters and honest resourceNote. Exclude answer hints from public context/material/question. For recall use the same underlying capability with a fresh application. Treat sources as unavailable unless supplied.",
+    "Generate ONE self-contained independent application, calibrated to actual practice and the learner's earned Mental Lens. MANDATORY: outputForm MUST differ from practice.outputForm. If practice created an artifact, supply a FLAWED artifact to critique/diagnose; do not ask to produce another equivalent artifact. If practice explained, require a decision or critique with supplied evidence. Include 2-3 clear, balanced, non-answer-leaking stanceOptions (<=35 Chinese characters each) so the learner can pick a judgment stance first and explain their reasoning in 2-3 concise sentences. All required material must be concrete and relatable to real adult or community discussions. Avoid practice material, entities and scenario. Change at least TWO substantive dimensions, including the reasoning operation or representation. DO NOT reuse the same reasoning template with different names/numbers. Keep rationale <=120 Chinese characters and task material <=450 Chinese characters. Criteria must assess the LEARNER'S requested output, not the supplied example artifact. Use tables with units for numeric data and optional answerFields for structured outputs; otherwise empty arrays. Tables/fields/stanceOptions are public: never include the private solution, expected values or answer hints. Include concrete material and an actionable question, 2-3 private criteria, private reference <=500 Chinese characters and honest resourceNote. For recall use the same underlying capability with a fresh application. Treat sources as unavailable unless supplied.",
   review_transfer:
     "Independently audit candidate against the FULL practice question/material and exposure history, not the initial diagnostic. In your private reasoning compare the exact learner actions required in BOTH tasks. Do not assume the practice was merely a generic note or request; read it. A rewritten email for the same two tasks is NOT new. Reject same solution pattern with renamed entities/numbers, equivalent prompts, or changed topic requiring untaught skills. Approve only a meaningful new application of the SAME goal with at least TWO substantive dimensions, including operation or representation. Evaluate actual task demands, not the generator rationale. selfContained means the public material actually contains all required facts, not placeholders or a claim that data exists. criteriaAligned means frozen criteria assess the learner's requested critique/decision/creation, not the supplied example itself. operationMatchesForm means the question actually requires the declared action, not a relabelled explanation. freshContext means different case facts and purpose, not the practice case restated from another role. noAnswerLeak means no public context/material/table/answer field/option reveals the solution the learner must derive. Given facts may legitimately match reference numbers, but a completed answer or full reference repetition is not task material. Veto any false flag. Return isNewApplication false if quality is uncertain.",
   evaluate:
-    "Evaluate ONLY originalOutput (the learner answer STRING) against frozenTask criteria/reference and the requested outputForm. Never grade the supplied problem material, earlier practice, or reference as the learner answer. For critique, assess the learner's critique of the artifact, not the artifact itself. Each criterion must quote an EXACT substring from original (no rephrasing); empty quote means no support, never met. Incorrect assertion => needs_work; insufficient or ambiguous => undetermined. Never infer unstated competence. Avoid evaluating fluency as conceptual correctness. Return EVERY criterion exactly once. Feedback<=100 Chinese characters each, nextAction<=120. Do not grant evidence; the program decides.",
+    "Evaluate ONLY originalOutput (the learner's own written or transcribed reasoning STRING) against frozenTask criteria/reference and the requested outputForm. Never grade the supplied problem material, earlier practice, pre-selected UI stance labels alone, or reference as the learner answer. For critique, assess the learner's critique of the artifact, not the artifact itself. Each criterion must quote an EXACT substring from originalOutput (no rephrasing); empty quote means no support, never met. Incorrect assertion => needs_work; insufficient or ambiguous => undetermined. Never infer unstated competence. Avoid evaluating fluency as conceptual correctness. Return EVERY criterion exactly once. Feedback<=100 Chinese characters each, nextAction<=120. Do not grant evidence; the program decides.",
 };
 export function learningState(
   db: LearningStore,
@@ -91,9 +100,12 @@ export function learningState(
     attempts: [],
     evidence: [],
   };
+  const rawSessions = db.list(OWNER);
+  const allNodes = getAllFinanceNodes();
   return {
     curriculum: getFinanceCatalog(),
-    sessions: db.list(OWNER).map(publicSession),
+    progress: deriveLearnerProgress(allNodes, rawSessions),
+    sessions: rawSessions.map(publicSession),
     legacy: {
       sessions: legacy.sessions,
       attempts: legacy.attempts,
@@ -116,7 +128,17 @@ export async function learningAction(
   const { action, id, input, operationId } = req;
   let result: { id: string; attemptId?: string; turnId?: string } | undefined,
     message: string | undefined,
-    models: string[] | undefined;
+    models: string[] | undefined,
+    zhihu: ZhihuDiscoveryResult | undefined;
+  if (action === "zhihu_discover") {
+    const query =
+      typeof input.query === "string" && input.query.trim()
+        ? input.query.trim()
+        : "净利润 现金流";
+    const nodeId = typeof input.nodeId === "string" ? input.nodeId : undefined;
+    zhihu = await discoverZhihuQuestions({ query, nodeId, env });
+    return { state: learningState(db, usage, env, archive), zhihu };
+  }
   if (action === "models") {
     try {
       models = await accountModels(env);
@@ -217,7 +239,8 @@ export async function learningAction(
           frozenTask: frozenAttempt.task.data,
           grounding: frozenAttempt.task.grounding || null,
           availableResources: frozenAttempt.task.grounding?.resources || [],
-          originalOutput: frozenAttempt.text,
+          originalOutput: frozenAttempt.learnerProse || frozenAttempt.text,
+          selectedStance: frozenAttempt.stance || null,
           rubricVersion: frozenAttempt.rubricVersion,
           assisted: frozenAttempt.assisted,
           availableTools: ["basic_arithmetic", "speech_to_text"],
@@ -329,15 +352,25 @@ export async function learningAction(
           requiredForm,
         },
       );
+      const exposedUrls = db
+        .list(OWNER)
+        .flatMap((s) => [s.originQuestion?.url, s.targetQuestion?.url])
+        .filter((u): u is string => Boolean(u));
+      const targetQuestion = pickTargetZhihuQuestion({
+        nodeId: session.grounding?.node.id,
+        originUrl: session.originQuestion?.url,
+        exposedUrls,
+      });
       payload = {
         transfer: candidate,
         review: audit.value,
         ...(used ? { sourceIds: used.declaredSourceIds } : {}),
+        ...(targetQuestion ? { targetQuestion } : {}),
       };
     } else {
       const schema =
         operation === "plan"
-          ? planSchema
+          ? generatedPlanSchema
           : operation === "guide"
             ? session.grounding
               ? generatedGuideSchema.extend({
@@ -356,6 +389,7 @@ export async function learningAction(
           insight: raw.insight,
           explanation: raw.explanation,
           example: raw.example,
+          story: raw.story ?? null,
           practice: {
             ...(raw.practice as object),
             criteria: used.node.rubric.criteria,

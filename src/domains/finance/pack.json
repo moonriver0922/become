@@ -191,7 +191,38 @@
           "criterionId": "FIN-OWNERSHIP-C2",
           "passageIds": ["P-OWN", "P-EPS"]
         }
-      ]
+      ],
+      "zhihuQuestions": [
+        {
+          "id": "zhihu-412200071",
+          "title": "为什么市值高的公司反而股价低？",
+          "url": "https://www.zhihu.com/question/412200071",
+          "role": "hook",
+          "verifiedAt": "2026-11-28",
+          "source": "verified_seed",
+          "teaser": "同样花 100 块买股票，10 块钱一股真的比 100 块钱一股更便宜吗？"
+        },
+        {
+          "id": "zhihu-477347222",
+          "title": "公司市值与股价之间有什么关系？为什么有这些关系？",
+          "url": "https://www.zhihu.com/question/477347222",
+          "role": "transfer",
+          "verifiedAt": "2026-11-28",
+          "source": "verified_seed",
+          "teaser": "拆解股价、总股本与整体市值之间的真实换算边界。"
+        }
+      ],
+      "starterHook": {
+        "hookHeadline": "为什么市值更高的公司，股价反而更便宜？",
+        "hookSubtitle": "5 分钟看穿「低股价错觉」与每股所有权份数",
+        "goal": "区分单股交易价格与公司整体所有权规模，避免按股价高低误判公司贵贱",
+        "why": "看股票、听同事聊公司期权或看财报新闻时，一眼识破只看单股价格的常见误区。",
+        "scenario": "两张一样大的披萨：A 店切成 10 块、每块卖 12 元；B 店切成 4 块、每块卖 25 元。",
+        "prompt": "凭直觉，只看“单块售价”能判断哪张披萨整张更贵吗？",
+        "optionA": "可以，12 元的明显比 25 元的便宜",
+        "optionB": "不行，还得看总共切了多少块（总份数）",
+        "lensPreview": "股权份数与单价透镜"
+      }
     },
     {
       "id": "FIN-PROFIT",
@@ -251,7 +282,38 @@
           "criterionId": "FIN-PROFIT-C3",
           "passageIds": ["P-PROFIT", "P-CASH"]
         }
-      ]
+      ],
+      "zhihuQuestions": [
+        {
+          "id": "zhihu-1920461239680739034",
+          "title": "净利润较高，为何现金流却表现不佳？",
+          "url": "https://www.zhihu.com/question/1920461239680739034",
+          "role": "hook",
+          "verifiedAt": "2026-12-01",
+          "source": "verified_seed",
+          "teaser": "财报写着净赚几个亿，年底却拿不出现金发奖甚至资金链紧张，问题出在哪？"
+        },
+        {
+          "id": "zhihu-1905940826376372372",
+          "title": "如何从净利润调节为经营活动现金流？",
+          "url": "https://www.zhihu.com/question/1905940826376372372",
+          "role": "transfer",
+          "verifiedAt": "2026-12-01",
+          "source": "verified_seed",
+          "teaser": "追踪利润变成真金白银中间到底卡在哪些科目，该核查哪张表。"
+        }
+      ],
+      "starterHook": {
+        "hookHeadline": "财报净利润这么高，为什么现金流反而很差？",
+        "hookSubtitle": "5 分钟看穿「账面赚钱却没现金」的商业两本账",
+        "goal": "区分营收、账面净利润与真实经营现金流，识别只靠净利润推断公司宽裕的论证漏洞",
+        "why": "看公司财报、新闻报道或评估雇主/行业景气度时，分清“纸面富贵”和“真金白银”。",
+        "scenario": "假设你开了家包子铺：今天大客户打白条拉走了 10 万元包子，你买面粉肉馅现付了 6 万元现金。",
+        "prompt": "今晚关门盘账，你觉得今天自己是“净赚了 4 万”，还是“兜里少了 6 万”？",
+        "optionA": "净赚了 4 万，白纸黑字欠条在手",
+        "optionB": "兜里少了 6 万，明天买面粉现金都悬",
+        "lensPreview": "利润现金流照妖镜"
+      }
     },
     {
       "id": "FIN-EPS",
@@ -315,7 +377,29 @@
           "criterionId": "FIN-EPS-C3",
           "passageIds": ["P-EPS"]
         }
-      ]
+      ],
+      "zhihuQuestions": [
+        {
+          "id": "zhihu-2062122076798968699",
+          "title": "银行一直吃股息的收息佬，能不能晒一晒年份和收益？",
+          "url": "https://www.zhihu.com/question/2062122076798968699",
+          "role": "hook",
+          "verifiedAt": "2026-12-01",
+          "source": "verified_seed",
+          "teaser": "每股收益（EPS）高，是不是等于发到股东手里的分红股息就一定高？总利润涨了每股一定多赚吗？"
+        }
+      ],
+      "starterHook": {
+        "hookHeadline": "公司总利润涨了，每股收益和分红就一定跟着涨吗？",
+        "hookSubtitle": "5 分钟看清「每股盈利分母猫腻」与股息的区别",
+        "goal": "理解归属普通股的每股收益（EPS）与期间加权股数，分清 EPS、总利润与实际分红",
+        "why": "听闻公司“利润创历史新高”或讨论收息时，立刻看穿增发摊薄和把盈利当分红的误区。",
+        "scenario": "一家合伙咖啡店去年净利润 100 万、共 10 股；今年净利润涨到 140 万，但年中新引入投资人多发了 10 股。",
+        "prompt": "凭直觉，老股东手里的“每一股”今年摊到的利润比去年更多了吗？",
+        "optionA": "多了，毕竟公司总利润实打实涨了 40%",
+        "optionB": "未必变多，分蛋糕的股数增加了，还要看时间加权口径",
+        "lensPreview": "每股口径防摊薄透镜"
+      }
     },
     {
       "id": "FIN-PE",
@@ -379,7 +463,47 @@
           "criterionId": "FIN-PE-C3",
           "passageIds": ["P-LIMIT", "P-PE"]
         }
-      ]
+      ],
+      "zhihuQuestions": [
+        {
+          "id": "zhihu-2076955063067620627",
+          "title": "如果买入市盈率足够低，分红率足够高的股票，并长期持有，是不是能做到稳赚不赔？",
+          "url": "https://www.zhihu.com/question/2076955063067620627",
+          "role": "hook",
+          "verifiedAt": "2026-11-30",
+          "source": "verified_seed",
+          "teaser": "市盈率跌到个位数还高股息，听上去像白捡钱，为什么老手反而警惕「价值陷阱」？"
+        },
+        {
+          "id": "zhihu-1948394179483886989",
+          "title": "PE 几乎是最常见的估值手段，但哪些行业根本不适合用 PE 估值？为什么？",
+          "url": "https://www.zhihu.com/question/1948394179483886989",
+          "role": "transfer",
+          "verifiedAt": "2026-11-30",
+          "source": "verified_seed",
+          "teaser": "从市盈率公式的前提边界出发，判断何时 P/E 会彻底失灵。"
+        },
+        {
+          "id": "zhihu-20245733",
+          "title": "PE （市盈率）是什么意思？",
+          "url": "https://www.zhihu.com/question/20245733",
+          "role": "hook",
+          "verifiedAt": "2026-11-30",
+          "source": "verified_seed",
+          "teaser": "回到最基础的股价与每股盈利倍数，理顺比较口径。"
+        }
+      ],
+      "starterHook": {
+        "hookHeadline": "市盈率够低、分红够高的股票长期拿着，能稳赚不赔吗？",
+        "hookSubtitle": "5 分钟识破「低估值陷阱」与市盈率的失灵边界",
+        "goal": "在同口径正 EPS 前提下正确解读市盈率（P/E），识别低倍数背后的基本面恶化风险",
+        "why": "面对“历史最低市盈率”“捡便宜”这类市场讨论时，不被静态倍数误导，知道先核验什么。",
+        "scenario": "商场里两家奶茶店转让：A 店按去年利润算只要 5 年回本（P/E=5），B 店要 15 年回本（P/E=15），但 A 店门口的写字楼下个月就要整体搬迁。",
+        "prompt": "看到 5 倍超低回本倍数，能直接断定 A 店比 B 店更“便宜划算”吗？",
+        "optionA": "能，5 年回本摆在眼前，数字越低越安全",
+        "optionB": "不能，去年盈利未必能持续，基本面恶化会让低倍数变成陷阱",
+        "lensPreview": "低估值排雷透镜"
+      }
     }
   ]
 }

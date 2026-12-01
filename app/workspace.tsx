@@ -4,8 +4,11 @@ import Explore from "./components/Explore";
 import Studio from "./components/Studio";
 import Growth from "./components/Growth";
 import Settings from "./components/Settings";
+import JudgeTour from "./components/JudgeTour";
 import type { State } from "./components/types";
+import type { ZhihuDiscoveryResult } from "../src/server/zhihu/questions";
 import { clearInterest } from "../src/client/interest-draft";
+
 export default function Become() {
   const [state, setState] = useState<State | null>(null),
     [page, setPage] = useState("explore"),
@@ -16,6 +19,7 @@ export default function Become() {
   const controllers = useRef(new Map<string, AbortController>());
   const activeRequests = useRef(0),
     automated = useRef(new Set<string>());
+
   const update = useCallback((next: State) => {
     setState((prev) => {
       if (!prev) return next;
@@ -28,26 +32,30 @@ export default function Become() {
       };
     });
   }, []);
+
   const refresh = useCallback(async () => {
     const response = await fetch("/api/state", { cache: "no-store" });
     const next = await response.json();
     if (!response.ok) throw Error(next.error || "读取失败");
     update(next);
   }, [update]);
+
   useEffect(() => {
     refresh().catch((e) => setMessage(e.message));
   }, [refresh]);
+
   const run = useCallback(
     async (
       action: string,
       sessionId: string | null,
       input: Record<string, unknown> = {},
     ) => {
-      if (action !== "draft") {
+      const quiet = action === "draft" || action === "story";
+      if (!quiet) {
         activeRequests.current++;
         setBusy(true);
+        setMessage("");
       }
-      if (action !== "draft") setMessage("");
       const operationId = crypto.randomUUID();
       const controller = new AbortController();
       controllers.current.set(operationId, controller);
@@ -92,7 +100,7 @@ export default function Become() {
           setMessage(e instanceof Error ? e.message : "操作未完成，请重试。");
       } finally {
         controllers.current.delete(operationId);
-        if (action !== "draft") {
+        if (!quiet) {
           activeRequests.current--;
           setBusy(activeRequests.current > 0);
         }
@@ -100,7 +108,32 @@ export default function Become() {
     },
     [id, update],
   );
+
+  const probeZhihu = useCallback(
+    async (
+      query: string,
+      nodeId?: string,
+    ): Promise<ZhihuDiscoveryResult | undefined> => {
+      const response = await fetch("/api/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "zhihu_discover",
+          id: null,
+          input: { query, ...(nodeId ? { nodeId } : {}) },
+          operationId: crypto.randomUUID(),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) return undefined;
+      if (data.state) update(data.state);
+      return data.zhihu as ZhihuDiscoveryResult | undefined;
+    },
+    [update],
+  );
+
   const session = state?.sessions.find((s) => s.id === id);
+
   useEffect(() => {
     if (!session || session.pending || session.error || busy) return;
     const action =
@@ -130,6 +163,7 @@ export default function Become() {
       action === "evaluate" ? { attemptId: session.attempts.at(-1)?.id } : {},
     );
   }, [session, busy, run]);
+
   useEffect(() => {
     if (!busy && !state?.sessions.some((s) => s.pending)) return;
     const timer = setInterval(() => {
@@ -137,6 +171,7 @@ export default function Become() {
     }, 1800);
     return () => clearInterval(timer);
   }, [state, busy, refresh]);
+
   return (
     <div className="app-shell">
       <header>
@@ -169,14 +204,24 @@ export default function Become() {
             成长
           </button>
         </nav>
-        <button
-          className={"settings-link " + (page === "settings" ? "selected" : "")}
-          onClick={() => setPage("settings")}
-        >
-          设置
-        </button>
+        <div className="header-right">
+          <button
+            className={"judge-link " + (page === "judge" ? "selected" : "")}
+            onClick={() => setPage("judge")}
+          >
+            评委导览
+          </button>
+          <button
+            className={
+              "settings-link " + (page === "settings" ? "selected" : "")
+            }
+            onClick={() => setPage("settings")}
+          >
+            设置
+          </button>
+        </div>
       </header>
-      <main>
+      <main className={page === "judge" ? "wide-main" : ""}>
         {message && (
           <div className="notice" role="status">
             {message}
@@ -190,11 +235,19 @@ export default function Become() {
             正在读取…
             <button
               className="text-button"
-              onClick={() => void refresh().catch((e) => setMessage(e.message))}
+              onClick={() =>
+                void refresh().catch((e) => setMessage(e.message))
+              }
             >
               重试
             </button>
           </div>
+        ) : page === "judge" ? (
+          <JudgeTour
+            nodes={state.progress?.nodes || []}
+            onLiveZhihuProbe={probeZhihu}
+            onExitToExplore={() => setPage("explore")}
+          />
         ) : page === "settings" ? (
           <Settings state={state} run={run} busy={busy} models={models} />
         ) : page === "growth" ? (
@@ -202,8 +255,8 @@ export default function Become() {
             state={state}
             run={run}
             busy={busy}
-            open={(id) => {
-              setId(id);
+            open={(sid) => {
+              setId(sid);
               setPage("studio");
             }}
           />
@@ -219,10 +272,17 @@ export default function Become() {
             busy={busy}
             configured={state.config.configured}
             curriculum={state.curriculum}
+            progress={state.progress}
+            openSession={(sid) => {
+              setId(sid);
+              setPage("studio");
+            }}
+            openGrowth={() => setPage("growth")}
+            openJudge={() => setPage("judge")}
           />
         )}
       </main>
-      <footer>好奇，理解，然后用起来。</footer>
+      <footer>好奇，看透原理，然后带着判断回到真实问题。</footer>
     </div>
   );
 }

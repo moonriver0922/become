@@ -9,10 +9,100 @@ import {
 } from "./task-presentation";
 import { z } from "zod";
 export const PROMPT_VERSION =
-  "general-learning-policy-v1/stages-v7-finance-grounding";
+  "general-learning-policy-v2/story-cards-zhihu-v1";
 export const RUBRIC_VERSION = "general-evidence-v1";
 export const RECALL_INTERVAL = 86400000;
 const text = (max: number) => z.string().trim().min(1).max(max);
+export const diagnosticChoiceSchema = z
+  .object({
+    scenario: text(600),
+    prompt: text(300),
+    optionA: text(140),
+    optionB: text(140),
+  })
+  .strict();
+export const storyContrastRowSchema = z
+  .object({
+    label: text(60),
+    surface: text(180),
+    reality: text(200),
+  })
+  .strict();
+export const binaryCheckSchema = z
+  .object({
+    id: text(40),
+    scenario: text(450),
+    prompt: text(260),
+    optionA: text(140),
+    optionB: text(140),
+    recommended: z.enum(["A", "B"]),
+    feedbackA: text(300),
+    feedbackB: text(300),
+    takeaway: text(220),
+  })
+  .strict();
+export const mentalLensSchema = z
+  .object({
+    title: text(80),
+    corePrinciple: text(240),
+    trap: text(220),
+    truth: text(220),
+    checkpoints: z.array(text(160)).min(2).max(3),
+  })
+  .strict();
+export const storyGuideSchema = z
+  .object({
+    analogyTitle: text(100),
+    analogyBody: text(650),
+    mechanismTitle: text(100),
+    mechanismSummary: text(500),
+    contrastRows: z.array(storyContrastRowSchema).min(2).max(4),
+    keyRule: text(240),
+    checks: z.array(binaryCheckSchema).min(1).max(2),
+    lens: mentalLensSchema,
+  })
+  .strict();
+export const zhihuLinkSchema = z
+  .object({
+    id: text(80),
+    title: text(200),
+    url: z.url().startsWith("https://www.zhihu.com/question/"),
+    source: z.enum(["verified_seed", "live_api", "user_pasted"]),
+    verifiedAt: text(32),
+    reason: text(200).optional(),
+  })
+  .strict();
+export type DiagnosticChoice = z.infer<typeof diagnosticChoiceSchema>;
+export type BinaryCheck = z.infer<typeof binaryCheckSchema>;
+export type MentalLens = z.infer<typeof mentalLensSchema>;
+export type StoryGuide = z.infer<typeof storyGuideSchema>;
+export type ZhihuLink = z.infer<typeof zhihuLinkSchema>;
+export type StoryProgress = {
+  step: number;
+  checkAnswers: Record<string, "A" | "B">;
+  completedAt: number | null;
+  lensCollectedAt: number | null;
+};
+export function extractZhihuQuestionUrl(input: string): string | null {
+  const match = input.match(/https:\/\/www\.zhihu\.com\/question\/(\d+)/);
+  return match ? `https://www.zhihu.com/question/${match[1]}` : null;
+}
+export function buildZhihuDraft(input: {
+  questionTitle?: string;
+  stance?: string | null;
+  checkpoints?: string[];
+  reasoning: string;
+}): string {
+  const parts: string[] = [];
+  if (input.stance?.trim()) parts.push(`核心判断：${input.stance.trim()}`);
+  parts.push(input.reasoning.trim());
+  if (input.checkpoints?.length) {
+    parts.push(
+      `拆解这个问题的关键抓手：\n${input.checkpoints.map((c) => `- ${c}`).join("\n")}`,
+    );
+  }
+  return parts.filter(Boolean).join("\n\n");
+}
 export const preferencesSchema = z
   .object({
     minutes: z.number().int().min(3).max(60).default(10),
@@ -27,12 +117,20 @@ export const planSchema = z
     why: text(700),
     minutes: z.number().int().min(3).max(60),
     diagnosticQuestion: text(1200),
+    diagnosticChoice: diagnosticChoiceSchema.nullable().optional(),
     assumptions: z.array(text(300)).max(4),
     tags: z.array(text(60)).max(6),
   })
   .strict();
+export const generatedPlanSchema = planSchema.extend({
+  diagnosticChoice: diagnosticChoiceSchema.nullable().default(null),
+});
 export const criterionSchema = z
-  .object({ id: text(40), description: text(500), critical: z.boolean() })
+  .object({
+    id: text(40),
+    description: z.string().trim().min(1).max(500),
+    critical: z.boolean(),
+  })
   .strict();
 export const taskSchema = z
   .object({
@@ -55,21 +153,25 @@ export const taskSchema = z
     resourceNote: text(1000),
     tables: z.array(tableSchema).max(3).optional(),
     answerFields: z.array(answerFieldSchema).max(6).optional(),
+    stanceOptions: z.array(text(120)).max(3).nullable().optional(),
   })
   .strict();
 export const generatedTaskSchema = taskSchema.extend({
   tables: z.array(tableSchema).max(3),
   answerFields: z.array(answerFieldSchema).max(6),
+  stanceOptions: z.array(text(120)).max(3).nullable().default(null),
 });
 export const guideSchema = z
   .object({
     insight: text(400),
     explanation: text(3500),
     example: text(2500),
+    story: storyGuideSchema.nullable().optional(),
     practice: taskSchema,
   })
   .strict();
 export const generatedGuideSchema = guideSchema.extend({
+  story: storyGuideSchema.nullable().default(null),
   practice: generatedTaskSchema,
 });
 export const coachingSchema = z
@@ -171,6 +273,9 @@ export type FrozenTask = {
 export type Attempt = {
   id: string;
   text: string;
+  stance?: string | null;
+  selectedCheckpoints?: string[];
+  learnerProse?: string | null;
   task: FrozenTask;
   assisted: boolean;
   createdAt: number;
@@ -213,6 +318,9 @@ export type PracticeTurn = {
 export type Session = {
   grounding?: Grounding;
   guideSourceIds?: string[];
+  originQuestion?: ZhihuLink | null;
+  targetQuestion?: ZhihuLink | null;
+  storyProgress?: StoryProgress | null;
   id: string;
   topic: string;
   preferences: Preferences;
@@ -256,8 +364,12 @@ export function publicTask(task: Task, sourceBacked = false) {
     question: task.question,
     outputForm: task.outputForm,
     resourceNote: sourceBacked ? financeResourceNote : task.resourceNote,
+    stanceOptions: task.stanceOptions || [],
     ...safePresentation(task),
   };
+}
+export function canStartTransfer(s: Session) {
+  return s.turns.length > 0 || !!s.storyProgress?.completedAt;
 }
 const normalized = (s: string) =>
   s
@@ -331,6 +443,7 @@ export function evaluateEvidence(
   original: string,
   raw: unknown,
   assisted: boolean,
+  quoteSource?: string | null,
 ): Assessment {
   const result = assessmentSchema.parse(raw);
   const ids = task.criteria.map((c) => c.id);
@@ -341,9 +454,13 @@ export function evaluateEvidence(
     result.criteria.some((c) => !ids.includes(c.id))
   )
     throw Error("评估标准未完整对应题目，请重试。");
+  const haystack =
+    typeof quoteSource === "string" && quoteSource.trim().length > 0
+      ? quoteSource
+      : original;
   const criteria = task.criteria.map((c) => {
     const r = result.criteria.find((r) => r.id === c.id)!;
-    const support = r.quote.trim().length > 0 && original.includes(r.quote);
+    const support = r.quote.trim().length > 0 && haystack.includes(r.quote);
     return {
       ...c,
       status: support ? r.status : "undetermined",
@@ -382,6 +499,11 @@ export function publicSession(s: Session) {
         : undefined;
   return {
     sources: publicGrounding(currentGrounding),
+    nodeId: s.grounding?.node.id || null,
+    originQuestion: s.originQuestion || null,
+    targetQuestion: s.targetQuestion || null,
+    storyProgress: s.storyProgress || null,
+    mentalLens: s.guide?.story?.lens || null,
     id: s.id,
     topic: s.topic,
     preferences: s.preferences,
@@ -396,6 +518,7 @@ export function publicSession(s: Session) {
             insight: s.guide.insight,
             explanation: s.guide.explanation,
             example: s.guide.example,
+            story: s.guide.story || null,
             practice: publicTask(s.guide.practice, !!s.grounding),
           }
         : null,
@@ -410,6 +533,9 @@ export function publicSession(s: Session) {
     attempts: s.attempts.map((a) => ({
       id: a.id,
       text: a.text,
+      stance: a.stance || null,
+      selectedCheckpoints: a.selectedCheckpoints || [],
+      learnerProse: a.learnerProse || null,
       task: {
         id: a.task.id,
         ...publicTask(a.task.data, !!s.grounding || !!a.task.grounding),

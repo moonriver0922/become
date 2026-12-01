@@ -29,3 +29,11 @@ The owner approved incremental Finance-first development with general exploratio
 ## Finance starter / task005
 
 An explicit curriculum choice now supplies enterprise profit/cash, EPS and P/E learning nodes with frozen objectives, source bindings and canonical criteria. Free-topic exploration retains its generic behavior; topic words do not silently select Finance. Entries show prerequisite suggestions, not certified completion. Guided practice/independent evidence remains session-level. Long-term learner-node state, scheduling and live Zhihu matching are later phases, not completed by this source-grounding slice.
+
+## Self-complete low-friction experience & Judge Tour / branch `v2/self-complete-ux`
+
+Task `2026-12-01-003-self-complete-implementation` (`D-024`, executed by Antigravity on branch `v2/self-complete-ux`) upgrades the learner experience across all six long-term pillars:
+- **Curiosity entry**: relatable real Zhihu business/wealth pitfalls with verified `zhihu.com/question/...` hooks (instant `0ms` Card 0 binary intuition opening), returning-user deterministic `NextBestAction` banner, and retained universal free-topic / pasted-Zhihu-URL exploration.
+- **Principle-first micro-lesson**: 4-step peeling-the-onion interactive cards (`analogy` -> dual-column `mechanism` contrast -> instant-reveal `binaryCheck` -> collectible `MentalLens` card), eliminating early essay-exam fatigue.
+- **Scaffolded independent transfer & Zhihu echo**: stance selection + optional lens checkpoints + 2–3 sentences of learner reasoning (typed or spoken), strict exact-quote grading over learner prose only, and a prominent post-assessment **Echo & Respond on Zhihu** draft builder with voluntary manual sharing.
+- **Long-term growth & isolated Judge Tour**: deterministic 4-node Capability Map (`unseen` -> `guided` -> `independent` -> `retained` / `needsConsolidation`), unified Mental Lens Deck, cascade-safe deletion recomputation, and an isolated 5-act **Judge Tour (`评委导览`)** sandbox with Architecture X-Ray and multi-profile/24h state switcher. Owner experience acceptance and real 24h human retention remain pending.

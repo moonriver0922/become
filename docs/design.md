@@ -23,3 +23,7 @@ Voice begins only on explicit click and requests microphone permission then. Exp
 ## Finance starter / task005
 
 Explore adds three compact study entries below the arbitrary interest form; prerequisites are suggestions rather than locked mastery labels. Studio keeps its current stages and ready feedback. Optional Knowledge Sources discloses publisher links and an honest local verified-source label; canonical passage text, private rubric and reference never enter the public DTO. General sessions have no source claim. No new dashboard or fake progress percentages.
+
+## Self-complete story cards, Growth armory & Judge Tour / `v2/self-complete-ux`
+
+Explore adapts for returning learners (`NextBestAction` top banner) and replaces dry textbook buttons with real Zhihu curiosity cards. Studio steps through a 2-second binary intuition hook (Card 0), a 4-step story-card deck with instant binary check reveals and a collectible Mental Lens card, a scaffolded independent response composer (stance + lens checkpoints + 2–3 sentences with voice/calculator support), and a visible Zhihu Echo draft panel. Growth displays a 4-node Capability Map, a Mental Lens Deck covering both Finance and free topics, and due 24h recall/draft records. The header provides an isolated `评委导览` sandbox with 5 interactive acts and a toggleable Architecture X-Ray panel. Legacy sessions without `story`/`diagnosticChoice` remain fully renderable.

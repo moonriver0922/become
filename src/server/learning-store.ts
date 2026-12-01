@@ -22,6 +22,9 @@ import {
   validateTransfer,
   assertFreshTask,
   evaluateEvidence,
+  canStartTransfer,
+  extractZhihuQuestionUrl,
+  zhihuLinkSchema,
   RUBRIC_VERSION,
   RECALL_INTERVAL,
   type Session,
@@ -107,6 +110,8 @@ export class LearningStore {
         !a ||
         JSON.stringify([
           a.text,
+          a.learnerProse ?? null,
+          a.stance ?? null,
           a.task,
           a.assisted,
           a.createdAt,
@@ -114,6 +119,8 @@ export class LearningStore {
         ]) !==
           JSON.stringify([
             original.text,
+            original.learnerProse ?? null,
+            original.stance ?? null,
             original.task,
             original.assisted,
             original.createdAt,
@@ -208,7 +215,58 @@ export class LearningStore {
           grounding?.node.name || String(input.topic || ""),
           input.preferences || {},
         );
-        if (grounding) s.grounding = grounding;
+        if (grounding) {
+          s.grounding = grounding;
+          const packQuestions = grounding.node.zhihuQuestions || [];
+          const requestedUrl =
+            typeof input.questionUrl === "string" ? input.questionUrl : null;
+          const matchedQ =
+            (requestedUrl &&
+              packQuestions.find((q) => q.url === requestedUrl)) ||
+            packQuestions.find((q) => q.role === "hook") ||
+            packQuestions[0];
+          if (matchedQ) {
+            s.originQuestion = {
+              id: matchedQ.id,
+              title: matchedQ.title,
+              url: matchedQ.url,
+              source: matchedQ.source,
+              verifiedAt: matchedQ.verifiedAt,
+              reason: matchedQ.teaser,
+            };
+          }
+          if (input.instantStart === true && grounding.node.starterHook) {
+            const h = grounding.node.starterHook;
+            s.plan = {
+              title: h.hookHeadline,
+              goal: h.goal,
+              why: h.why,
+              minutes: s.preferences.minutes,
+              diagnosticQuestion: `${h.scenario}\n${h.prompt}`,
+              diagnosticChoice: {
+                scenario: h.scenario,
+                prompt: h.prompt,
+                optionA: h.optionA,
+                optionB: h.optionB,
+              },
+              assumptions: [],
+              tags: [grounding.node.id],
+            };
+            s.stage = "diagnostic";
+          }
+        } else {
+          const pasted = extractZhihuQuestionUrl(s.topic);
+          if (pasted) {
+            const qid = pasted.split("/").pop() || "custom";
+            s.originQuestion = {
+              id: `zhihu-${qid}`,
+              title: s.topic.replace(pasted, "").trim() || `知乎问题 #${qid}`,
+              url: pasted,
+              source: "user_pasted",
+              verifiedAt: new Date(this.now()).toISOString().slice(0, 10),
+            };
+          }
+        }
         this.insert(owner, s);
         const result = { id: s.id };
         this.remember(owner, op, fingerprint, result);
@@ -251,6 +309,40 @@ export class LearningStore {
           s.draft = "";
           s.draftState = null;
           s.stage = "preparing";
+        } else if (action === "story") {
+          if (
+            s.stage !== "practice" ||
+            input.practiceId !== s.practiceId ||
+            !s.guide?.story
+          )
+            throw Error("原理卡片步骤已变化，请刷新。");
+          const current = s.storyProgress || {
+            step: 0,
+            checkAnswers: {},
+            completedAt: null,
+            lensCollectedAt: null,
+          };
+          const checks = s.guide.story.checks;
+          const nextAnswers = { ...current.checkAnswers };
+          if (typeof input.checkId === "string" && (input.choice === "A" || input.choice === "B")) {
+            if (!checks.some((c) => c.id === input.checkId))
+              throw Error("辨析题标识无效。");
+            nextAnswers[input.checkId] = input.choice;
+          }
+          const allAnswered = checks.every((c) => nextAnswers[c.id] === "A" || nextAnswers[c.id] === "B");
+          const requestedStep =
+            typeof input.step === "number" && Number.isInteger(input.step)
+              ? Math.max(0, Math.min(3, input.step))
+              : current.step;
+          const collectLens = input.collectLens === true && allAnswered;
+          s.storyProgress = {
+            step: requestedStep,
+            checkAnswers: nextAnswers,
+            completedAt:
+              current.completedAt || (allAnswered ? this.now() : null),
+            lensCollectedAt:
+              current.lensCollectedAt || (collectLens ? this.now() : null),
+          };
         } else if (action === "practice") {
           if (
             s.stage !== "practice" ||
@@ -296,9 +388,27 @@ export class LearningStore {
             s.task.data,
             this.exposures(owner).filter((t) => t.id !== s.task!.id),
           );
+          const learnerProse =
+            typeof input.learnerProse === "string" &&
+            input.learnerProse.trim().length > 0
+              ? content.parse(input.learnerProse)
+              : null;
+          const stance =
+            typeof input.stance === "string" && input.stance.trim().length > 0
+              ? z.string().trim().max(200).parse(input.stance)
+              : null;
+          const selectedCheckpoints = Array.isArray(input.selectedCheckpoints)
+            ? z
+                .array(z.string().trim().min(1).max(200))
+                .max(6)
+                .parse(input.selectedCheckpoints)
+            : [];
           const attempt = {
             id: uid(),
             text: content.parse(input.text),
+            ...(stance ? { stance } : {}),
+            ...(selectedCheckpoints.length ? { selectedCheckpoints } : {}),
+            ...(learnerProse ? { learnerProse } : {}),
             task: structuredClone(s.task!),
             assisted: s.mode === "recall" && s.recallAssisted,
             createdAt: this.now(),
@@ -355,6 +465,9 @@ export class LearningStore {
               s.attempts.find((a) => a.id === r.sourceAttemptId)?.task
                 .grounding,
             );
+            child.originQuestion = s.originQuestion
+              ? structuredClone(s.originQuestion)
+              : null;
             Object.assign(child, {
               stage: "preparing",
               plan: s.plan,
@@ -433,7 +546,7 @@ export class LearningStore {
                 s.turns.at(-1)?.id === input.turnId &&
                 s.turns.at(-1)?.response === null
               : operation === "transfer"
-                ? (s.stage === "practice" && s.turns.length > 0) ||
+                ? (s.stage === "practice" && canStartTransfer(s)) ||
                   s.stage === "independent" ||
                   (s.stage === "preparing" &&
                     s.mode === "recall" &&
@@ -486,6 +599,14 @@ export class LearningStore {
         validatePresentation(s.guide.practice);
         s.practiceId = uid();
         s.turns = [];
+        s.storyProgress = guide.story
+          ? {
+              step: 0,
+              checkAnswers: {},
+              completedAt: null,
+              lensCollectedAt: null,
+            }
+          : null;
         s.draft = "";
         s.draftState = null;
         s.stage = "practice";
@@ -522,6 +643,9 @@ export class LearningStore {
         };
         if (grounding)
           s.task.integrityHash = snapshotHash({ data: s.task.data, grounding });
+        if (payload.targetQuestion) {
+          s.targetQuestion = zhihuLinkSchema.parse(payload.targetQuestion);
+        }
         s.exposures.push(s.task);
         s.stage = "independent";
         s.draft = "";
@@ -536,6 +660,7 @@ export class LearningStore {
           a.text,
           payload.judgment,
           a.assisted,
+          a.learnerProse,
         );
         a.evaluatedBy = stamp;
         a.error = null;
