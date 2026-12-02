@@ -11,16 +11,16 @@ type MinimalCatalogItem = Pick<CatalogEntry, "id" | "name" | "prerequisites"> &
   Partial<Omit<CatalogEntry, "id" | "name" | "prerequisites">>;
 
 const TIER_LABEL: Record<string, string> = {
-  guided: "已获透镜",
-  independent: "已独立验证",
-  retained: "隔天已内化",
+  guided: "已学概念",
+  independent: "已独立检验",
+  retained: "隔天已复验",
 };
 
 const LIVE_ZHIHU_TOPICS = [
-  { label: "杠杆 ETF 亏钱", query: "杠杆 ETF 亏损" },
-  { label: "高股息陷阱", query: "高股息 价值陷阱" },
-  { label: "财报与现金流", query: "净利润 现金流" },
-  { label: "定投还是抄底", query: "指数 定投 抄底" },
+  { label: "杠杆 ETF 损耗", query: "杠杆 ETF 亏损" },
+  { label: "高股息与周期", query: "高股息 价值陷阱" },
+  { label: "利润与现金流", query: "净利润 现金流" },
+  { label: "市值与股价", query: "股价低 估值低 市值" },
 ];
 
 export default function Explore({
@@ -178,14 +178,16 @@ export default function Explore({
       )}
 
       <div className="hero-intro">
-        <h1>今天，想拆穿什么反直觉问题？</h1>
-        <p className="subtle">从真实市场和生活困惑切入，5 分钟看透底层逻辑，不用死啃术语。</p>
+        <h1>挑一个反直觉的现实问题，把机制看清</h1>
+        <p className="subtle">
+          先凭直觉判断，再用交互推演与一手资料校准，最后做一道独立检验。
+        </p>
       </div>
 
       {allCards.length > 0 && (
         <div className="finance-entry">
           <div className="row entry-head-row">
-            <span className="eyebrow">真实场景分阶探索 · L1 破冰 → L4 排雷</span>
+            <span className="eyebrow">分阶探索 · 01 直觉反差 → 04 估值与周期</span>
             {openJudge && (
               <button
                 type="button"
@@ -201,8 +203,8 @@ export default function Explore({
               {(
                 [
                   ["all", "全部问题"],
-                  ["beginner", "L1 新手破冰"],
-                  ["advanced", "L2–L4 进阶排雷"],
+                  ["beginner", "01 直觉反差"],
+                  ["advanced", "02–04 进阶机制"],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -246,9 +248,6 @@ export default function Explore({
                     <span className={"stage-pill level-" + level}>
                       {n.stageLabel || n.name}
                     </span>
-                    {isFeatured && !statusBadge && (
-                      <span className="pill hot-pill">热门实战</span>
-                    )}
                     {statusBadge && (
                       <span className="pill status-pill">{statusBadge}</span>
                     )}
@@ -276,7 +275,7 @@ export default function Explore({
       {onLiveZhihuProbe && (
         <div className="live-zhihu-strip" aria-label="从知乎实时发现真实问题">
           <div className="live-zhihu-head">
-            <span className="eyebrow">知乎现场热议 · 点一个主题拉真问题开拆</span>
+            <span className="eyebrow">知乎真实讨论 · 选一个方向直接切入</span>
             <div className="live-zhihu-chips">
               {LIVE_ZHIHU_TOPICS.map((t) => (
                 <button
@@ -309,7 +308,7 @@ export default function Explore({
                     }
                   >
                     <strong>{q.title}</strong>
-                    <span>拆这道真题 →</span>
+                    <span>进入拆解 →</span>
                   </button>
                   <a
                     className="text-link"

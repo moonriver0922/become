@@ -35,14 +35,20 @@ import {
   buildJudgeProfileProgress,
   JUDGE_GRADING_PRESETS,
   JUDGE_LEV_GRADING_PRESETS,
+  JUDGE_LEV_STORY,
   JUDGE_STORY,
   runJudgeLeverageCheck,
   runJudgeQuoteCheck,
 } from "../src/domain/judge-sandbox";
+import { instantGuideForNode } from "../src/domains/finance/instant-guides";
 import Explore from "../app/components/Explore";
 import Studio from "../app/components/Studio";
 import Growth from "../app/components/Growth";
 import JudgeTour from "../app/components/JudgeTour";
+import ConceptExplorer, {
+  simulateCashTiming,
+  simulateLeveragePath,
+} from "../app/components/ConceptExplorer";
 import HighlightedText from "../app/components/HighlightedText";
 import AssessmentResult from "../app/components/AssessmentResult";
 import TaskMaterial from "../app/components/TaskMaterial";
@@ -181,9 +187,9 @@ test("SC-02 & SC-03: story cards unlock transfer without essay practice, and sca
         busy: false,
       }),
     );
-    assert.ok(studioHtml.includes("1. 类比"));
+    assert.ok(studioHtml.includes("1. 现象"));
     assert.ok(studioHtml.includes("3. 案例解剖"));
-    assert.ok(studioHtml.includes("5. 透镜"));
+    assert.ok(studioHtml.includes("5. 概念卡"));
     assert.ok(studioHtml.includes("kw-pill"));
     assert.equal(studioHtml.includes("PRIVATE_REFERENCE"), false);
 
@@ -387,7 +393,8 @@ test("SC-04: deterministic node progression, returning-user NextBestAction, Ment
       }),
     );
     assert.ok(growthHtml.includes("认知能力脉络图"));
-    assert.ok(growthHtml.includes("利润现金流照妖镜"));
+    assert.ok(growthHtml.includes("认知演变档案"));
+    assert.ok(growthHtml.includes("利润表与现金的时间差"));
 
     // Delete session 1 -> ZERO ghost mastery & lens removed
     db.command("local", "del1", "delete", s1, {});
@@ -594,7 +601,7 @@ test("SC-08..SC-11: keyword pills render safely, and quantized tiered scoring sp
   );
   assert.ok(resultHtml.includes("回答到位的地方（1）"));
   assert.ok(resultHtml.includes("漏掉或偏了的地方（2）"));
-  assert.ok(resultHtml.includes("摸到门道"));
+  assert.ok(resultHtml.includes("部分抓准"));
   assert.ok(resultHtml.includes('<mark class="kw-pill">现金流量表</mark>'));
 });
 
@@ -664,7 +671,7 @@ test("SC-15..SC-18: FIN-LEVERAGE L1 hook, 0ms volatility-drag guide, L1->L4 tier
   assert.equal(allNodes.length, 5);
   assert.equal(allNodes[0].id, "FIN-LEVERAGE");
   assert.equal(allNodes[0].level, 1);
-  assert.equal(allNodes[0].stageLabel, "L1 · 新手破冰");
+  assert.equal(allNodes[0].stageLabel, "01 · 直觉反差");
   assert.deepEqual(
     allNodes.map((n) => n.id),
     ["FIN-LEVERAGE", "FIN-OWNERSHIP", "FIN-PROFIT", "FIN-EPS", "FIN-PE"],
@@ -703,14 +710,14 @@ test("SC-15..SC-18: FIN-LEVERAGE L1 hook, 0ms volatility-drag guide, L1->L4 tier
     const s1 = db.get("local", created.id);
     assert.equal(s1.stage, "practice");
     assert.equal(s1.runs.length, 0);
-    assert.ok(s1.guide?.story?.analogyBody.includes("96 块"));
-    assert.equal(s1.guide?.story?.lens.title, "杠杆磨损排雷透镜");
+    assert.ok(s1.guide?.story?.analogyBody.includes("96 港元"));
+    assert.equal(s1.guide?.story?.lens.title, "单日杠杆的复位损耗");
     assert.deepEqual(s1.guideSourceIds, ["P-LEV-RESET", "P-LEV-DRAG"]);
   } finally {
     db.close();
   }
 
-  // SC-17: Explore renders L1->L4 tiered cards, featured 7709 hook, stage filter tabs, and live Zhihu intake
+  // SC-17: Explore renders editorial 01->04 tiered cards, featured 7709 hook, stage filter tabs, and live Zhihu intake
   const progress = deriveLearnerProgress(allNodes, [], Date.now());
   const exploreHtml = renderToStaticMarkup(
     createElement(Explore, {
@@ -722,12 +729,13 @@ test("SC-15..SC-18: FIN-LEVERAGE L1 hook, 0ms volatility-drag guide, L1->L4 tier
       onLiveZhihuProbe: async () => undefined,
     }),
   );
-  assert.ok(exploreHtml.includes("L1 · 新手破冰"));
-  assert.ok(exploreHtml.includes("L4 · 老手排雷"));
-  assert.ok(exploreHtml.includes("两倍做多海力士 7709"));
+  assert.ok(exploreHtml.includes("01 · 直觉反差"));
+  assert.ok(exploreHtml.includes("04 · 估值与周期"));
+  assert.ok(exploreHtml.includes("两倍做多海力士（7709）"));
   assert.ok(exploreHtml.includes("featured-hook"));
-  assert.ok(exploreHtml.includes("L1 新手破冰"));
-  assert.ok(exploreHtml.includes("知乎现场热议"));
+  assert.ok(exploreHtml.includes("01 直觉反差"));
+  assert.ok(exploreHtml.includes("知乎真实讨论"));
+  assert.equal(exploreHtml.includes("热门实战"), false);
   assert.equal(exploreHtml.includes("已掌握"), false);
 
   // SC-18: Flagship Leveraged ETF Judge Tour grading tiers + X-Ray + zero banned markers
@@ -807,7 +815,7 @@ test("SC-19..SC-20: classical TLS curve tuning prevents OpenSSL ML-KEM TUN hangs
       }),
     );
     assert.ok(html.includes("学习服务等待超时，进度已保存，请重试。"));
-    assert.ok(html.includes("重新生成实战拆解题"));
+    assert.ok(html.includes("重新生成独立检验"));
   } finally {
     db.close();
   }
@@ -1025,6 +1033,167 @@ test("SC-21..SC-23: material renders before table, publicTask strips private tra
     assert.equal(done.evidence.length, 1);
     assert.equal(done.evidence[0].kind, "Independent");
     assert.equal(done.recalls.length, 1);
+  } finally {
+    db.close();
+    usage.close();
+  }
+});
+
+test("AE-01..AE-05: editorial anti-slop lint, deterministic SVG micro-simulators, and 3-layer Cognitive Revision Archive", () => {
+  // AE-01: zero tabloid/juvenile tropes & zero exclamation marks across Finance nodes, instant guides, judge sandbox & UI
+  const banned = [
+    "照妖镜",
+    "排雷",
+    "暴雷",
+    "躺赢",
+    "热门实战",
+    "包子铺",
+    "披萨",
+    "老手劝别抄底",
+    "直觉非常老道",
+    "散户最容易踩的坑",
+    "！",
+  ];
+  const allNodes = getAllFinanceNodes();
+  const corpus: Array<[string, string]> = [];
+  for (const n of allNodes) {
+    corpus.push([`node:${n.id}:stageLabel`, n.stageLabel || ""]);
+    corpus.push([`node:${n.id}:hookHeadline`, n.hookHeadline || ""]);
+    corpus.push([`node:${n.id}:hookSubtitle`, n.hookSubtitle || ""]);
+    corpus.push([`node:${n.id}:lensPreview`, n.lensPreview || ""]);
+    for (const branch of ["直觉选择 A", "直觉选择 B"]) {
+      const entry = instantGuideForNode(n.id, branch);
+      assert.ok(entry, `Missing instant guide for ${n.id}`);
+      corpus.push([`guide:${n.id}:${branch}`, JSON.stringify(entry.guide)]);
+    }
+  }
+  corpus.push(["judge:JUDGE_STORY", JSON.stringify(JUDGE_STORY)]);
+  corpus.push(["judge:JUDGE_LEV_STORY", JSON.stringify(JUDGE_LEV_STORY)]);
+
+  const exploreHtml = renderToStaticMarkup(
+    createElement(Explore, {
+      run: async () => {},
+      busy: false,
+      configured: true,
+      curriculum: getFinanceCatalog(),
+      progress: deriveLearnerProgress(allNodes, [], Date.now()),
+      onLiveZhihuProbe: async () => undefined,
+    }),
+  );
+  const judgeHtml = renderToStaticMarkup(
+    createElement(JudgeTour, {
+      nodes: allNodes,
+      onLiveZhihuProbe: async () => undefined,
+      onExitToExplore: () => {},
+    }),
+  );
+  corpus.push(["ssr:Explore", exploreHtml]);
+  corpus.push(["ssr:JudgeTour", judgeHtml]);
+
+  for (const [label, text] of corpus) {
+    for (const word of banned) {
+      assert.equal(
+        text.includes(word),
+        false,
+        `Editorial lint failed: "${word}" found in ${label}`,
+      );
+    }
+  }
+
+  // AE-03: deterministic SVG micro-simulator math & SSR rendering in ConceptExplorer and Studio
+  const lev1 = simulateLeveragePath(10, 1, false, 2);
+  assert.deepEqual(lev1, [
+    { day: 0, underlying: 100, leveraged: 100 },
+    { day: 1, underlying: 90, leveraged: 80 },
+    { day: 2, underlying: 99, leveraged: 96 },
+  ]);
+  const levPar = simulateLeveragePath(20, 4, true, 2);
+  const lastPar = levPar[levPar.length - 1];
+  assert.equal(lastPar.underlying, 100);
+  // Each exact-par -20% / +25% round multiplies 2x NAV by 0.6 * 1.5 = 0.9; 100 * 0.9^4 = 65.61 -> 65.6
+  assert.equal(lastPar.leveraged, 65.6);
+
+  assert.equal(simulateCashTiming("cash").operatingCash, 400);
+  assert.equal(simulateCashTiming("credit90").netProfit, 400);
+  assert.equal(simulateCashTiming("credit90").operatingCash, -600);
+  assert.equal(simulateCashTiming("overdue").netProfit, -400);
+
+  const levSvgHtml = renderToStaticMarkup(
+    createElement(ConceptExplorer, { nodeId: "FIN-LEVERAGE" }),
+  );
+  const cashSvgHtml = renderToStaticMarkup(
+    createElement(ConceptExplorer, { nodeId: "FIN-PROFIT" }),
+  );
+  const epsSvgHtml = renderToStaticMarkup(
+    createElement(ConceptExplorer, { nodeId: "FIN-EPS" }),
+  );
+  assert.ok(levSvgHtml.includes("<svg"));
+  assert.ok(levSvgHtml.includes("交互推演"));
+  assert.ok(cashSvgHtml.includes("<svg"));
+  assert.ok(cashSvgHtml.includes("90 天账期"));
+  assert.equal(epsSvgHtml, "");
+
+  // AE-04: Studio renders SVG micro-simulator on Step 1 & Growth renders 3-layer Cognitive Revision Archive cleanly
+  const db = new LearningStore(":memory:");
+  const usage = new Store(":memory:");
+  try {
+    const created = db.command("local", "ae-c1", "create", null, {
+      nodeId: "FIN-LEVERAGE",
+      instantStart: true,
+    });
+    db.command("local", "ae-d1", "diagnose", created.id, {
+      text: "直觉选择 A：差不多还是 100 港元",
+      instantGuide: true,
+    });
+    const sPractice = db.get("local", created.id);
+    const studioStep1Html = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(sPractice),
+        run: async () => {},
+        busy: false,
+      }),
+    );
+    assert.ok(studioStep1Html.includes("<svg"));
+    assert.ok(studioStep1Html.includes("交互推演"));
+
+    const prog1 = deriveLearnerProgress(allNodes, db.list("local"), Date.now());
+    assert.equal(prog1.cognitiveTrails.length, 1);
+    assert.equal(
+      prog1.cognitiveTrails[0].initialIntuition,
+      "直觉选择 A：差不多还是 100 港元",
+    );
+    assert.equal(
+      prog1.cognitiveTrails[0].calibratedPrinciple?.title,
+      "单日杠杆的复位损耗",
+    );
+    assert.equal(
+      prog1.cognitiveTrails[0].sourceAnchor?.url,
+      "https://www.zhihu.com/question/2093467407721424393",
+    );
+
+    const stateObj = learningState(db, usage, env);
+    const growthHtml = renderToStaticMarkup(
+      createElement(Growth, {
+        state: { ...stateObj, progress: prog1 },
+        run: async () => {},
+        open: () => {},
+        busy: false,
+      }),
+    );
+    assert.ok(growthHtml.includes("认知演变档案"));
+    assert.ok(growthHtml.includes("01 问题与信源"));
+    assert.ok(growthHtml.includes("02 最初直觉"));
+    assert.ok(growthHtml.includes("03 校准理解与检验"));
+    assert.ok(growthHtml.includes("直觉选择 A：差不多还是 100 港元"));
+
+    // Cascade-safe deletion removes cognitive trail with zero ghost records
+    db.command("local", "ae-del1", "delete", created.id, {});
+    const progAfterDelete = deriveLearnerProgress(
+      allNodes,
+      db.list("local"),
+      Date.now(),
+    );
+    assert.equal(progAfterDelete.cognitiveTrails.length, 0);
   } finally {
     db.close();
     usage.close();

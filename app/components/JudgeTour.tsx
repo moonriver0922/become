@@ -16,21 +16,22 @@ import { buildZhihuDraft } from "../../src/domain/general";
 import type { CatalogNodeRef } from "../../src/domain/learner-model";
 import type { ZhihuDiscoveryResult } from "../../src/server/zhihu/questions";
 import AssessmentResult from "./AssessmentResult";
+import { LeveragePathExplorer } from "./ConceptExplorer";
 import HighlightedText from "./HighlightedText";
 
 const ACTS = [
-  { id: 0, title: "一 · 真问题切入", sub: "知乎原题 → 知识图谱" },
-  { id: 1, title: "二 · 5 步原理微课", sub: "类比 · 原理 · 案例 · 辨析 · 透镜" },
-  { id: 2, title: "三 · 防换皮与量化反馈", sub: "网关拦截 + 分档对比" },
-  { id: 3, title: "四 · 跨会话与 24h 演化", sub: "多画像调度 + 推题变化" },
-  { id: 4, title: "五 · 首尾呼应回知乎", sub: "验证原话 → 回答草稿" },
+  { id: 0, title: "一 · 现象切入", sub: "知乎原题 → 概念节点" },
+  { id: 1, title: "二 · 推演与机制", sub: "交互模拟 · 机制 · 案例 · 辨析 · 概念卡" },
+  { id: 2, title: "三 · 网关与分档", sub: "防换皮审计 + 量化对照" },
+  { id: 3, title: "四 · 调度与演化", sub: "多画像状态 + 24h 回访" },
+  { id: 4, title: "五 · 回到原问题", sub: "验证判断 → 回答草稿" },
 ];
 
 const TIER_BADGE: Record<string, string> = {
   unseen: "待探索",
-  guided: "已获透镜",
-  independent: "独立验证",
-  retained: "隔天已内化",
+  guided: "已学概念",
+  independent: "独立检验",
+  retained: "隔天复验",
 };
 
 export default function JudgeTour({
@@ -110,10 +111,10 @@ export default function JudgeTour({
     <section className="judge-tour">
       <div className="judge-banner" role="region" aria-label="评委导览沙盒说明">
         <div>
-          <span className="eyebrow">🎯 评委 3 分钟专门通道 · 独立演示沙盒</span>
-          <h1>亲手验证 Become 的六大闭环与底层机制</h1>
+          <span className="eyebrow">评委 3 分钟专门通道 · 独立演示沙盒</span>
+          <h1>验证 Become 的学习闭环与系统边界</h1>
           <p className="subtle">
-            本沙盒完全隔离本地真实数据库（零写入），3 分钟即可直观看清权威源冻结、防换皮网关、分档量化引证与跨会话确定性调度。
+            本沙盒完全隔离本地数据库（零写入），3 分钟内可逐项检验一手信源冻结、交互推演、防换皮审计、分档评估与跨会话调度。
           </p>
         </div>
         <div className="judge-banner-actions">
@@ -122,7 +123,7 @@ export default function JudgeTour({
             className="secondary"
             onClick={() => setShowXray((v) => !v)}
           >
-            {showXray ? "收起透视镜" : "展开透视镜 🔍"}
+            {showXray ? "收起透视镜" : "展开透视镜"}
           </button>
           <button
             type="button"
@@ -154,11 +155,11 @@ export default function JudgeTour({
         <div className="judge-main">
           {act === 0 && (
             <div className="panel">
-              <h2>去术语、抓真实痛点：从 L1 杠杆震荡困惑切入</h2>
+              <h2>从具体市场现象切入：单日两倍杠杆的路径损耗</h2>
               <div className="echo-question-card">
                 <div>
-                  <span className="stage-pill level-1">L1 · 新手破冰</span>{" "}
-                  <span className="kw-pill">知乎实测原题</span>
+                  <span className="stage-pill level-1">01 · 直觉反差</span>{" "}
+                  <span className="kw-pill">知乎原题</span>
                   <p className="question">{JUDGE_LEV_ORIGIN.title}</p>
                 </div>
                 <a
@@ -171,7 +172,7 @@ export default function JudgeTour({
                 </a>
               </div>
               <p className="prose">
-                <HighlightedText text="不让新手一上来就啃枯燥财报术语：首页先用【2 倍杠杆产品（如两倍做多海力士 7709）跌 10% 再涨 10% 怎么还亏钱】抓住真实好奇心，0ms 打开直觉破冰，再按 L1→L4 逐阶进阶。" />
+                <HighlightedText text="不从抽象定义讲起：首页先用【两倍做多海力士（7709）这类 2 倍杠杆产品】在震荡中的直觉反差切入，零等待展开直觉判断与交互推演，再按 01→04 逐阶深入。" />
               </p>
               <div className="judge-probe-row">
                 <button
@@ -183,7 +184,7 @@ export default function JudgeTour({
                   {probing ? "调用官方 Zhihu CLI…" : "实测一次官方知乎问题发现 ↗"}
                 </button>
                 <button type="button" onClick={() => setAct(1)}>
-                  进入幕二：5 步原理微课 →
+                  进入幕二：交互推演与机制 →
                 </button>
               </div>
               {liveResult && (
@@ -211,12 +212,12 @@ export default function JudgeTour({
             <div className="panel">
               <div className="story-stepper">
                 {[
-                  "0. 破冰",
-                  "1. 亲手算账",
-                  "2. 底层原理",
-                  "3. 市场解剖",
+                  "0. 直觉判断",
+                  "1. 交互推演",
+                  "2. 核心机制",
+                  "3. 市场案例",
                   "4. 两轮辨析",
-                  "5. 思维透镜",
+                  "5. 概念卡",
                 ].map((label, i) => (
                   <button
                     key={label}
@@ -272,19 +273,10 @@ export default function JudgeTour({
                   <p className="prose story-body">
                     <HighlightedText text={JUDGE_LEV_STORY.analogyBody} />
                   </p>
-                  {JUDGE_LEV_STORY.analogyHighlights && (
-                    <div className="metric-strip">
-                      {JUDGE_LEV_STORY.analogyHighlights.map((m, i) => (
-                        <div className={"metric-card tone-" + m.tone} key={i}>
-                          <span className="metric-label">{m.label}</span>
-                          <strong className="metric-value">{m.value}</strong>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <LeveragePathExplorer />
                   <div className="actions">
                     <button type="button" onClick={() => setCardStep(2)}>
-                      看底层原理 →
+                      看核心机制 →
                     </button>
                   </div>
                 </div>
@@ -366,7 +358,7 @@ export default function JudgeTour({
                   </div>
                   <div className="actions">
                     <button type="button" onClick={() => setCardStep(4)}>
-                      做两轮照妖镜辨析 →
+                      做两轮情境辨析 →
                     </button>
                   </div>
                 </div>
@@ -456,7 +448,7 @@ export default function JudgeTour({
                   })}
                   <div className="actions">
                     <button type="button" onClick={() => setCardStep(5)}>
-                      收下思维透镜卡 →
+                      收下概念卡 →
                     </button>
                   </div>
                 </div>
@@ -467,20 +459,20 @@ export default function JudgeTour({
                   <article className="lens-card featured-lens">
                     <div className="row">
                       <h2>{JUDGE_LEV_STORY.lens.title}</h2>
-                      <span className="pill status-pill">收入成长卡册</span>
+                      <span className="pill status-pill">记入成长档案</span>
                     </div>
                     <p className="lens-principle">
                       <HighlightedText text={JUDGE_LEV_STORY.lens.corePrinciple} />
                     </p>
                     <div className="lens-compare">
                       <div className="compare-trap">
-                        <span className="compare-label trap">易踩的坑</span>
+                        <span className="compare-label trap">常见误判</span>
                         <p>
                           <HighlightedText text={JUDGE_LEV_STORY.lens.trap} />
                         </p>
                       </div>
                       <div className="compare-truth">
-                        <span className="compare-label truth">底层真相</span>
+                        <span className="compare-label truth">实际机制</span>
                         <p>
                           <HighlightedText text={JUDGE_LEV_STORY.lens.truth} />
                         </p>
@@ -515,7 +507,7 @@ export default function JudgeTour({
                   }
                   onClick={() => setReskinView("vetoed")}
                 >
-                  ❌ 被拦截的伪迁移（换皮算术题）
+                  被拦截：换皮算术题
                 </button>
                 <button
                   type="button"
@@ -525,7 +517,7 @@ export default function JudgeTour({
                   }
                   onClick={() => setReskinView("approved")}
                 >
-                  ✅ 通过审计的真实社区排雷
+                  通过审计：社区论证拆解
                 </button>
               </div>
 
@@ -608,14 +600,14 @@ export default function JudgeTour({
 
           {act === 3 && (
             <div className="panel">
-              <h2>一键切换画像，观察 L1→L4 确定性调度与推题变化</h2>
+              <h2>切换学习者画像，观察跨会话确定性调度变化</h2>
               <div className="stance-grid profile-switcher">
                 {(
                   [
-                    ["novice", "🌱 L1 新手（0 节点）"],
-                    ["intermediate", "🧭 L1–L3 已通关 → 冲 L4"],
-                    ["due24h_pass", "⏱️ 24h 回访通过"],
-                    ["due24h_fail", "🔁 24h 回访波动"],
+                    ["novice", "01 初始画像（0 节点）"],
+                    ["intermediate", "02 进阶画像（已完成前序）"],
+                    ["due24h_pass", "03 24h 回访通过"],
+                    ["due24h_fail", "04 24h 回访波动"],
                   ] as [JudgeProfileKey, string][]
                 ).map(([key, label]) => (
                   <button
@@ -751,7 +743,7 @@ export default function JudgeTour({
 
         {showXray && (
           <aside className="xray-panel" aria-label="系统机制透视镜">
-            <span className="eyebrow">🔍 系统机制透视镜</span>
+            <span className="eyebrow">系统机制透视镜</span>
             <h3>非 Prompt 工程保障</h3>
 
             <div className="xray-card">

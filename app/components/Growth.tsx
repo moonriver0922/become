@@ -12,9 +12,9 @@ const date = (n: number) =>
 
 const TIER_TEXT: Record<string, string> = {
   unseen: "待探索",
-  guided: "已获透镜",
-  independent: "独立验证",
-  retained: "隔天已内化",
+  guided: "已学概念",
+  independent: "独立检验",
+  retained: "隔天复验",
 };
 
 export default function Growth({
@@ -40,8 +40,8 @@ export default function Growth({
       <div className="section-heading">
         <h1>我的成长</h1>
         <span className="pill">
-          {progress?.stats.lenses || 0} 张思维透镜 · {independentCount} 次独立应用 ·{" "}
-          {retainedCount} 次延迟验证
+          {progress?.stats.lenses || 0} 张概念卡 · {independentCount} 次独立检验 ·{" "}
+          {retainedCount} 次延迟复验
         </span>
       </div>
 
@@ -114,9 +114,90 @@ export default function Growth({
         </div>
       )}
 
+      {progress && progress.cognitiveTrails.length > 0 && (
+        <div className="panel cognitive-archive-section">
+          <div className="row">
+            <div>
+              <span className="eyebrow">三层沉淀 · 从最初直觉到验证后的判断</span>
+              <h2>认知演变档案（{progress.cognitiveTrails.length}）</h2>
+            </div>
+          </div>
+          <div className="cognitive-trail-list">
+            {progress.cognitiveTrails.map((trail) => (
+              <article className="trail-card" key={trail.id}>
+                <div className="row trail-card-head">
+                  <div>
+                    <strong>{trail.topic}</strong>
+                    <span className="trail-date">{date(trail.updatedAt)}</span>
+                  </div>
+                  <button
+                    className="text-button"
+                    onClick={() => open(trail.sessionId)}
+                  >
+                    回看 →
+                  </button>
+                </div>
+                <div className="trail-layers">
+                  <div className="trail-layer">
+                    <span className="trail-tag">01 问题与信源</span>
+                    {trail.sourceAnchor?.url ? (
+                      <a
+                        className="trail-link"
+                        href={trail.sourceAnchor.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {trail.sourceAnchor.title} ↗
+                      </a>
+                    ) : (
+                      <p>{trail.sourceAnchor?.title || trail.topic}</p>
+                    )}
+                  </div>
+                  <div className="trail-layer">
+                    <span className="trail-tag">02 最初直觉</span>
+                    <p>{trail.initialIntuition}</p>
+                  </div>
+                  <div className="trail-layer">
+                    <span className="trail-tag">03 校准理解与检验</span>
+                    {trail.calibratedPrinciple ? (
+                      <p>
+                        <strong>{trail.calibratedPrinciple.title}：</strong>
+                        <HighlightedText
+                          text={trail.calibratedPrinciple.corePrinciple}
+                        />
+                      </p>
+                    ) : (
+                      <p className="subtle">尚未完成概念校准</p>
+                    )}
+                    {trail.verification && (
+                      <div className="trail-verification">
+                        <span
+                          className={
+                            "pill " +
+                            (trail.verification.eligible ? "status-pill" : "")
+                          }
+                        >
+                          {trail.verification.tierLabel} ·{" "}
+                          {trail.verification.score} 分
+                        </span>
+                        {trail.verification.stance && (
+                          <span className="trail-stance">
+                            {trail.verification.stance}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+
       {progress && progress.lensDeck.length > 0 && (
         <div className="panel lens-deck-section">
-          <h2>思维透镜卡册（{progress.lensDeck.length}）</h2>
+          <h2>概念与机制卡片（{progress.lensDeck.length}）</h2>
           <div className="lens-grid">
             {progress.lensDeck.map((item) => (
               <article className="lens-card" key={item.id}>
@@ -134,13 +215,13 @@ export default function Growth({
                 </p>
                 <div className="lens-compare">
                   <div className="compare-trap">
-                    <span className="compare-label trap">易踩的坑</span>
+                    <span className="compare-label trap">常见误判</span>
                     <p>
                       <HighlightedText text={item.lens.trap} />
                     </p>
                   </div>
                   <div className="compare-truth">
-                    <span className="compare-label truth">底层真相</span>
+                    <span className="compare-label truth">实际机制</span>
                     <p>
                       <HighlightedText text={item.lens.truth} />
                     </p>
@@ -161,7 +242,7 @@ export default function Growth({
 
       {state.sessions.length === 0 && (
         <div className="panel empty">
-          从首页挑一个真实问题开始，这里会沉淀你的思维透镜、能力证据与回答草稿。
+          从首页挑一个现实问题开始，这里会沉淀你的概念卡、认知演变档案与回答草稿。
         </div>
       )}
 

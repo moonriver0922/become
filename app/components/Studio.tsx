@@ -11,6 +11,7 @@ import {
 import type { Run } from "./types";
 import Answer from "./Answer";
 import AssessmentResult from "./AssessmentResult";
+import ConceptExplorer from "./ConceptExplorer";
 import HighlightedText from "./HighlightedText";
 import SourceDisclosure from "./SourceDisclosure";
 import TaskMaterial from "./TaskMaterial";
@@ -67,17 +68,17 @@ function StoryCardDeck({
   const hasCase = Boolean(story.caseWalkthrough?.steps?.length);
   const stepsMeta = hasCase
     ? [
-        { id: 0, label: "1. 类比", kind: "analogy" as const },
-        { id: 1, label: "2. 原理", kind: "mechanism" as const },
+        { id: 0, label: "1. 现象", kind: "analogy" as const },
+        { id: 1, label: "2. 机制", kind: "mechanism" as const },
         { id: 2, label: "3. 案例解剖", kind: "case" as const },
         { id: 3, label: "4. 辨析", kind: "checks" as const },
-        { id: 4, label: "5. 透镜", kind: "lens" as const },
+        { id: 4, label: "5. 概念卡", kind: "lens" as const },
       ]
     : [
-        { id: 0, label: "1. 类比", kind: "analogy" as const },
-        { id: 1, label: "2. 原理", kind: "mechanism" as const },
+        { id: 0, label: "1. 现象", kind: "analogy" as const },
+        { id: 1, label: "2. 机制", kind: "mechanism" as const },
         { id: 2, label: "3. 辨析", kind: "checks" as const },
-        { id: 3, label: "4. 透镜", kind: "lens" as const },
+        { id: 3, label: "4. 概念卡", kind: "lens" as const },
       ];
 
   const checkStepIdx = stepsMeta.find((m) => m.kind === "checks")!.id;
@@ -161,19 +162,23 @@ function StoryCardDeck({
           <p className="prose story-body">
             <HighlightedText text={story.analogyBody} />
           </p>
-          {story.analogyHighlights && story.analogyHighlights.length > 0 && (
-            <div className="metric-strip">
-              {story.analogyHighlights.map((m, idx) => (
-                <div className={"metric-card tone-" + m.tone} key={idx}>
-                  <span className="metric-label">{m.label}</span>
-                  <strong className="metric-value">{m.value}</strong>
-                </div>
-              ))}
-            </div>
-          )}
+          <ConceptExplorer nodeId={s.nodeId} />
+          {s.nodeId !== "FIN-LEVERAGE" &&
+            s.nodeId !== "FIN-PROFIT" &&
+            story.analogyHighlights &&
+            story.analogyHighlights.length > 0 && (
+              <div className="metric-strip">
+                {story.analogyHighlights.map((m, idx) => (
+                  <div className={"metric-card tone-" + m.tone} key={idx}>
+                    <span className="metric-label">{m.label}</span>
+                    <strong className="metric-value">{m.value}</strong>
+                  </div>
+                ))}
+              </div>
+            )}
           <div className="actions">
             <button type="button" onClick={() => goStep(1)}>
-              看底层原理 →
+              看核心机制 →
             </button>
           </div>
         </div>
@@ -219,7 +224,7 @@ function StoryCardDeck({
             </table>
           </div>
           <div className="key-rule-box">
-            <span className="eyebrow">核心定律</span>
+            <span className="eyebrow">核心机制</span>
             <p>
               <HighlightedText text={story.keyRule} />
             </p>
@@ -364,7 +369,7 @@ function StoryCardDeck({
               disabled={!allChecksAnswered}
               onClick={() => goStep(lensStepIdx, { collectLens: true })}
             >
-              {allChecksAnswered ? "收下思维透镜卡 →" : "先完成上面的辨析"}
+              {allChecksAnswered ? "收下概念卡 →" : "先完成上面的辨析"}
             </button>
           </div>
         </div>
@@ -375,20 +380,20 @@ function StoryCardDeck({
           <article className="lens-card featured-lens">
             <div className="row">
               <h2>{story.lens.title}</h2>
-              <span className="pill status-pill">已收进成长卡册</span>
+              <span className="pill status-pill">已记入成长档案</span>
             </div>
             <p className="lens-principle">
               <HighlightedText text={story.lens.corePrinciple} />
             </p>
             <div className="lens-compare">
               <div className="compare-trap">
-                <span className="compare-label trap">易踩的坑</span>
+                <span className="compare-label trap">常见误判</span>
                 <p>
                   <HighlightedText text={story.lens.trap} />
                 </p>
               </div>
               <div className="compare-truth">
-                <span className="compare-label truth">底层真相</span>
+                <span className="compare-label truth">实际机制</span>
                 <p>
                   <HighlightedText text={story.lens.truth} />
                 </p>
@@ -420,7 +425,7 @@ function StoryCardDeck({
               disabled={busy || !!s.pending}
               onClick={() => void collectAndAdvance()}
             >
-              {s.error ? "重新生成实战拆解题 →" : "带着透镜去实战拆解 →"}
+              {s.error ? "重新生成独立检验 →" : "进入独立检验 →"}
             </button>
           </div>
         </div>
@@ -777,7 +782,7 @@ export default function Studio({
       )}
 
       <div className="progress" aria-label="学习进度">
-        {["直觉破冰", "原理微课", "独立实战", "反馈与回响"].map((t, i) => (
+        {["直觉判断", "机制拆解", "独立检验", "复盘与沉淀"].map((t, i) => (
           <span
             key={t}
             className={
@@ -1022,7 +1027,7 @@ export default function Studio({
         <div className="panel">
           {s.mentalLens && (
             <details className="pinned-lens">
-              <summary>查看思维透镜 · {s.mentalLens.title}</summary>
+              <summary>查看概念卡 · {s.mentalLens.title}</summary>
               <ul className="lens-checks compact">
                 {s.mentalLens.checkpoints.map((cp, i) => (
                   <li key={i}>

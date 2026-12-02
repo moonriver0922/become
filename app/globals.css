@@ -1317,16 +1317,16 @@ main.wide-main {
 
 /* R002 Visual emphasis, keyword pills, 5-step case walkthrough & quantized diff feedback */
 .kw-pill {
-  display: inline-block;
-  background: #e1efe0;
-  color: #1c442d;
-  border: 1px solid #bcd4b7;
-  border-radius: 6px;
-  padding: 1px 8px;
+  display: inline;
+  background: #edf3e9;
+  color: #1c3f2b;
+  border-bottom: 1.5px solid #9eb99b;
+  border-radius: 3px;
+  padding: 1px 5px;
   margin: 0 2px;
   font-weight: 600;
-  font-size: 0.94em;
-  line-height: 1.5;
+  font-size: 0.96em;
+  line-height: 1.55;
 }
 .curiosity-prereq {
   font-size: 13px;
@@ -2010,4 +2010,194 @@ main.wide-main {
 }
 .inline-note-disclosure p {
   margin: 6px 0 0;
+}
+
+/* 2026-12-02-002 Editorial SVG Micro-Simulators & 3-Layer Cognitive Revision Archive */
+.explorer-box {
+  margin: 18px 0;
+  padding: 18px 20px;
+  background: #fbfcf8;
+  border: 1px solid #d5e0cf;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.explorer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.explorer-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+}
+.explorer-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+.legend-swatch.swatch-u {
+  background: #6a7f73;
+}
+.legend-swatch.swatch-l {
+  background: #9d4230;
+}
+.explorer-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.control-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.control-label {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-right: 2px;
+}
+.explorer-btn {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid #cad6c5;
+  border-radius: 8px;
+  padding: 5px 11px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.explorer-btn:hover:not(:disabled) {
+  filter: none;
+  border-color: var(--green);
+  background: #f2f6ee;
+}
+.explorer-btn.active {
+  background: var(--green);
+  color: white;
+  border-color: var(--green);
+}
+.explorer-svg-wrap {
+  width: 100%;
+  background: var(--paper);
+  border: 1px solid #e6ece1;
+  border-radius: 10px;
+  padding: 10px 12px 6px;
+}
+.explorer-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 220px;
+}
+.explorer-readout {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #36493e;
+  font-variant-numeric: tabular-nums;
+}
+.explorer-readout .readout-neg {
+  color: #9d4230;
+}
+
+.cognitive-archive-section h2 {
+  margin-top: 4px;
+}
+.cognitive-trail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+}
+.trail-card {
+  background: #fafbf7;
+  border: 1px solid #d9e2d3;
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.trail-card-head strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+.trail-date {
+  margin-left: 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.trail-layers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.trail-layer {
+  background: var(--paper);
+  border: 1px solid #e7ede2;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.trail-layer p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #2f4237;
+}
+.trail-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+.trail-link {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--green);
+  text-decoration: none;
+  font-weight: 550;
+}
+.trail-link:hover {
+  text-decoration: underline;
+}
+.trail-verification {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed #e2e9dc;
+}
+.trail-stance {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+@media (max-width: 900px) {
+  .trail-layers {
+    grid-template-columns: 1fr;
+  }
 }

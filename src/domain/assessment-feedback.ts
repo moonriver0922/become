@@ -78,31 +78,31 @@ export function scoreAssessment(
 
   if (score >= 90) {
     tier = "mastered";
-    tierLabel = "透彻掌握";
-    headline = "判断扎实，核心逻辑全踩准了";
+    tierLabel = "逻辑完整";
+    headline = "判断扎实，关键机制与边界都站住了";
     summaryCopy =
-      "关键矛盾与核验边界都立住了，这套思路已经可以直接拿去拆解真实讨论。";
+      "核心矛盾、推导依据与适用边界均已对齐，这套分析可直接用于真实讨论。";
   } else if (score >= 70) {
     tier = "solid";
-    tierLabel = "接近打通";
+    tierLabel = "主干成立";
     headline = assessment.verdict === "pass"
-      ? "思路已通，换道新题独立验证即可收官"
-      : "大方向站得住，还差最后一层边界";
+      ? "思路已理顺，换一道新情境独立检验即可完成记录"
+      : "主干判断成立，还差一层边界核验";
     summaryCopy = assessment.verdict === "pass"
-      ? "这次在提示辅助下理顺了全部逻辑，再独立过一道新场景就能正式点亮该节点。"
-      : "主干推理很稳，补齐下面标出的一处核验盲点，整套论证就滴水不漏了。";
+      ? "本次在辅助下理清了完整链路，换一道全新场景独立作答即可形成独立记录。"
+      : "大方向没有问题，补齐下方标出的核验缺口，论证就严密了。";
   } else if (score >= 40) {
     tier = "partial";
-    tierLabel = "摸到门道";
-    headline = "抓住了部分线索，但硬依据还撑不住结论";
+    tierLabel = "部分抓准";
+    headline = "看到了部分线索，但依据还撑不住最终结论";
     summaryCopy =
-      "已经看到了一半真相，对照下面的对错分栏，把缺的那环证据补上就行。";
+      "对照下方分栏：保留已经立住的部分，重点核查漏掉或误选的环节。";
   } else {
     tier = "starting";
-    tierLabel = "先校前提";
-    headline = "容易被表面信息带偏，先把核心前提校准";
+    tierLabel = "前提有偏";
+    headline = "先校准核心前提，再重新推演";
     summaryCopy =
-      "重点看下面标红的偏差点，扭正这一处底层逻辑后再试一次，体感会完全不同。";
+      "对照下方标红处，看清直觉与底层规则的分岔点，再换一题检验。";
   }
 
   return {

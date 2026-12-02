@@ -37,7 +37,7 @@ function service() {
           name: n.name,
           core: n.core,
           level: n.level ?? (n.core ? 2 : 1),
-          stageLabel: n.stageLabel || (n.core ? "进阶" : "L1 · 新手破冰"),
+          stageLabel: n.stageLabel || (n.core ? "02 · 进阶机制" : "01 · 直觉反差"),
           prerequisites: n.prerequisites.map(
             (id) => pack.nodes.find((p) => p.id === id)!.name,
           ),

@@ -1,5 +1,6 @@
 import type { PackZhihuQuestion } from "./curriculum";
 import type { MentalLens, Session, ZhihuLink } from "./general";
+import { scoreAssessment } from "./assessment-feedback";
 
 export type NodeTier = "unseen" | "guided" | "independent" | "retained";
 
@@ -62,9 +63,28 @@ export type NextBestAction = {
   zhihuHook?: PackZhihuQuestion;
 };
 
+export type CognitiveTrailEntry = {
+  id: string;
+  sessionId: string;
+  nodeId: string | null;
+  topic: string;
+  updatedAt: number;
+  sourceAnchor: { title: string; url?: string } | null;
+  initialIntuition: string;
+  calibratedPrinciple: { title: string; corePrinciple: string } | null;
+  verification: {
+    stance?: string;
+    score: number;
+    tierLabel: string;
+    eligible: boolean;
+    verdict: string;
+  } | null;
+};
+
 export type LearnerProgressSummary = {
   nodes: NodeProgress[];
   lensDeck: CollectedLens[];
+  cognitiveTrails: CognitiveTrailEntry[];
   nextAction: NextBestAction | null;
   stats: {
     sessions: number;
@@ -204,6 +224,57 @@ export function deriveLearnerProgress(
     });
   }
 
+  // 3-layer Cognitive Revision Trails (fact/source -> initial intuition -> calibrated principle & verification)
+  const cognitiveTrails: CognitiveTrailEntry[] = [...sessions]
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .filter(
+      (s) =>
+        s.diagnosis.trim().length > 0 ||
+        Boolean(s.guide?.story?.lens) ||
+        s.attempts.length > 0,
+    )
+    .map((s) => {
+      const latestAssessed = [...s.attempts]
+        .reverse()
+        .find((a) => a.assessment);
+      const lens = s.guide?.story?.lens || null;
+      const quantized = latestAssessed?.assessment
+        ? scoreAssessment(latestAssessed.assessment)
+        : null;
+      const sourceAnchor = s.originQuestion
+        ? { title: s.originQuestion.title, url: s.originQuestion.url }
+        : s.grounding?.node
+          ? { title: s.grounding.node.name }
+          : { title: s.topic };
+      const updatedAt = Math.max(
+        s.createdAt,
+        s.storyProgress?.lensCollectedAt || 0,
+        latestAssessed?.createdAt || 0,
+      );
+      return {
+        id: `trail:${s.id}`,
+        sessionId: s.id,
+        nodeId: s.grounding?.node.id || null,
+        topic: s.plan?.title || s.topic,
+        updatedAt,
+        sourceAnchor,
+        initialIntuition: s.diagnosis.trim() || "未记录初始直觉",
+        calibratedPrinciple: lens
+          ? { title: lens.title, corePrinciple: lens.corePrinciple }
+          : null,
+        verification:
+          latestAssessed?.assessment && quantized
+            ? {
+                stance: latestAssessed.stance || undefined,
+                score: quantized.score,
+                tierLabel: quantized.tierLabel,
+                eligible: latestAssessed.assessment.eligible,
+                verdict: latestAssessed.assessment.verdict,
+              }
+            : null,
+      };
+    });
+
   // Deterministic NextBestAction for returning users
   let nextAction: NextBestAction | null = null;
   if (sessions.length > 0) {
@@ -228,29 +299,29 @@ export function deriveLearnerProgress(
         headline: `继续探索：${unfinished.plan?.title || unfinished.topic}`,
         reason:
           unfinished.stage === "independent"
-            ? "你已经拿到了思维透镜，就差最后一步独立拆解真问题。"
+            ? "原理与辨析已完成，接下来做一道独立场景检验。"
             : unfinished.stage === "practice"
-              ? "原理卡片已经备好，花 2 分钟点完就能解锁思维透镜。"
-              : "上次的探索还在进行中，进度已完整保留。",
-        ctaLabel: "接着上次继续 →",
+              ? "原理卡片已备好，顺着看完即可进入独立检验。"
+              : "上次的探索仍在进行，进度已保留。",
+        ctaLabel: "继续上次进度 →",
         sessionId: unfinished.id,
       };
     } else if (dueRecallSession) {
       nextAction = {
         kind: "recall",
-        headline: `24 小时内化回访：${dueRecallSession.session.plan?.title || dueRecallSession.session.topic}`,
+        headline: `24 小时隔天回访：${dueRecallSession.session.plan?.title || dueRecallSession.session.topic}`,
         reason:
-          "已经间隔满 24 小时，用一道全新的现实场景检验它是否真正沉淀为你的长期直觉。",
-        ctaLabel: "开始 2 分钟隔天快检 →",
+          "距上次通过已满 24 小时，用一道新情境检验这条判断是否已稳定掌握。",
+        ctaLabel: "开始隔天检验 →",
         sessionId: dueRecallSession.session.id,
         recallId: dueRecallSession.recall.id,
       };
     } else if (consolidateNode) {
       nextAction = {
         kind: "consolidate",
-        headline: `巩固关键支点：${consolidateNode.hookHeadline || consolidateNode.name}`,
-        reason: `上次在「${consolidateNode.name}」的回访中出现了波动，换一个视角重新巩固一下。`,
-        ctaLabel: "重新巩固这个节点 →",
+        headline: `复盘波动节点：${consolidateNode.hookHeadline || consolidateNode.name}`,
+        reason: `上次「${consolidateNode.name}」的回访表现有波动，可换一个情境重新巩固。`,
+        ctaLabel: "重新巩固 →",
         nodeId: consolidateNode.id,
         zhihuHook: consolidateNode.zhihuHook,
       };
@@ -262,19 +333,19 @@ export function deriveLearnerProgress(
         kind: "next_node",
         headline: nextCoreNode.hookHeadline || nextCoreNode.name,
         reason: unlockedNames.length
-          ? `你已掌握「${unlockedNames.at(-1)}」，顺着往下 5 分钟就能打通「${nextCoreNode.name}」。`
-          : `推荐从这个最常见的现实困惑切入，5 分钟带走「${nextCoreNode.lensPreview || nextCoreNode.name}」。`,
-        ctaLabel: "开始下一站探索 →",
+          ? `已完成「${unlockedNames.at(-1)}」，下一步可推进「${nextCoreNode.name}」。`
+          : `可从「${nextCoreNode.lensPreview || nextCoreNode.name}」开始，用现实案例拆清底层机制。`,
+        ctaLabel: "继续下一节点 →",
         nodeId: nextCoreNode.id,
         zhihuHook: nextCoreNode.zhihuHook,
       };
     } else {
       nextAction = {
         kind: "explore_more",
-        headline: "核心商业判断链已全部点亮！",
+        headline: "核心金融判断节点已全部通过独立检验",
         reason:
-          "你已完成利润现金流 → 每股收益 → 市盈率避坑主线，试试输入任何新困惑，或贴一条知乎问题来实战拆解。",
-        ctaLabel: "去成长库回顾透镜 →",
+          "利润与现金流、每股收益、市盈率周期均已完成验证。可以回顾认知档案，或输入新问题继续拆解。",
+        ctaLabel: "查看成长档案 →",
       };
     }
   }
@@ -290,6 +361,7 @@ export function deriveLearnerProgress(
   return {
     nodes,
     lensDeck,
+    cognitiveTrails,
     nextAction,
     stats: {
       sessions: sessions.length,
