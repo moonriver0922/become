@@ -690,6 +690,7 @@ export function publicSession(s: Session) {
   return {
     sources: publicGrounding(currentGrounding),
     nodeId: s.grounding?.node.id || null,
+    readingBrief: s.grounding?.node.readingBrief || null,
     originQuestion: s.originQuestion || null,
     targetQuestion: s.targetQuestion || null,
     storyProgress: s.storyProgress || null,

@@ -1,8 +1,71 @@
-import type { PackZhihuQuestion } from "./curriculum";
+import type { PackZhihuQuestion, ReadingBrief } from "./curriculum";
 import type { MentalLens, Session, ZhihuLink } from "./general";
 import { scoreAssessment } from "./assessment-feedback";
 
 export type NodeTier = "unseen" | "guided" | "independent" | "retained";
+export type LearnerLevel = 1 | 2 | 3 | 4;
+
+export type LevelMilestone = {
+  level: LearnerLevel;
+  title: string;
+  subtitle: string;
+  terminologyRule: string;
+  verifiedCount: number;
+  totalNodes: number;
+  guidedCount: number;
+};
+
+export type LearnerLevelProfile = {
+  current: LearnerLevel;
+  title: string;
+  subtitle: string;
+  terminologyRule: string;
+  verifiedTotal: number;
+  guidedTotal: number;
+  retainedTotal: number;
+  nextLevel: LearnerLevel | null;
+  nextMilestoneText: string;
+  progressPct: number;
+  levels: LevelMilestone[];
+};
+
+const LEVEL_META: Record<
+  LearnerLevel,
+  { title: string; subtitle: string; terminologyRule: string; promptRule: string }
+> = {
+  1: {
+    title: "Lv.1 · 现象与直觉",
+    subtitle: "从具体数字反差切入，暂不堆砌教科书术语",
+    terminologyRule: "零未解释术语：全部用生活与市场里的具体数字建立直觉，术语仅在看懂现象后点到为止。",
+    promptRule:
+      "LEARNER LEVEL 1 (Intuition & Everyday Contrasts): Avoid unexplained textbook or academic jargon. Lead every explanation and question with concrete everyday/market numbers (e.g., prices, cash paid, returns). Introduce at most one formal term per card and only AFTER explaining the concrete mechanism in plain Chinese.",
+  },
+  2: {
+    title: "Lv.2 · 账本与回报",
+    subtitle: "把日常直觉翻译成现金流、真实利率与汇率口径",
+    terminologyRule: "过渡期口径：在具体账本对比后，逐步引入经营现金流、应收账款、有效年化 IRR、汇率敞口等基础术语。",
+    promptRule:
+      "LEARNER LEVEL 2 (Books & Real Returns): Bridge concrete commercial/personal-finance scenarios to foundational terms (accrual profit vs operating cash flow, receivables, APR/IRR, nominal vs real yield, FX carry spread). Anchor each term with a concise numerical illustration.",
+  },
+  3: {
+    title: "Lv.3 · 结构与成本",
+    subtitle: "拆解股本摊薄、派息可持续性与复利费率",
+    terminologyRule: "结构分析口径：自然使用加权平均股本、每股收益 EPS、派息率、自由现金流、久期与费率复利等分析词汇。",
+    promptRule:
+      "LEARNER LEVEL 3 (Structure & Cost Mechanics): Engage with structural financial analysis vocabulary naturally (weighted-average share dilution, EPS vs dividend, payout ratio, free cash flow coverage, expense-ratio compounding, bond duration) while keeping prose crisp and concrete.",
+  },
+  4: {
+    title: "Lv.4 · 估值与周期",
+    subtitle: "以机构与跨周期视角权衡估值、相关性与边界",
+    terminologyRule: "同级分析口径：直接运用周期高点低市盈率、资产相关性、系统性与非系统性风险、再平衡等机构框架。",
+    promptRule:
+      "LEARNER LEVEL 4 (Valuation, Cycles & Portfolio Tradeoffs): Write at a sharp peer-analyst level (The Economist / FT / Matt Levine register). Use institutional & academic concepts directly (cyclical peak earnings P/E trap, cross-asset correlation, systematic vs idiosyncratic risk, rebalancing, margin of safety) without over-simplifying.",
+  },
+};
+
+export function terminologyDirectiveForLevel(level: LearnerLevel): string {
+  return LEVEL_META[level].promptRule;
+}
 
 export type CatalogNodeRef = {
   id: string;
@@ -10,11 +73,13 @@ export type CatalogNodeRef = {
   core: boolean;
   level?: number;
   stageLabel?: string;
+  domainTag?: string;
   prerequisites: string[];
   prerequisiteIds: string[];
   hookHeadline?: string;
   hookSubtitle?: string;
   lensPreview?: string;
+  readingBrief?: ReadingBrief;
   zhihuHook?: PackZhihuQuestion;
 };
 
@@ -24,6 +89,7 @@ export type NodeProgress = {
   core: boolean;
   level?: number;
   stageLabel?: string;
+  domainTag?: string;
   prerequisites: string[];
   prerequisiteIds: string[];
   status: NodeTier;
@@ -39,6 +105,7 @@ export type NodeProgress = {
   hookHeadline?: string;
   hookSubtitle?: string;
   lensPreview?: string;
+  readingBrief?: ReadingBrief;
   zhihuHook?: PackZhihuQuestion;
 };
 
@@ -85,6 +152,7 @@ export type LearnerProgressSummary = {
   nodes: NodeProgress[];
   lensDeck: CollectedLens[];
   cognitiveTrails: CognitiveTrailEntry[];
+  levelProfile: LearnerLevelProfile;
   nextAction: NextBestAction | null;
   stats: {
     sessions: number;
@@ -350,6 +418,97 @@ export function deriveLearnerProgress(
     }
   }
 
+  // Deterministic Lv.1 -> Lv.4 Soft Mastery Ladder derived strictly from verified node evidence
+  const levels: LevelMilestone[] = ([1, 2, 3, 4] as LearnerLevel[]).map((lvl) => {
+    const bucket = nodes.filter((n) => (n.level ?? 2) === lvl);
+    const verifiedCount = bucket.filter(
+      (n) =>
+        (n.status === "independent" || n.status === "retained") &&
+        !n.needsConsolidation,
+    ).length;
+    const guidedCount = bucket.filter((n) => n.status !== "unseen").length;
+    return {
+      level: lvl,
+      title: LEVEL_META[lvl].title,
+      subtitle: LEVEL_META[lvl].subtitle,
+      terminologyRule: LEVEL_META[lvl].terminologyRule,
+      verifiedCount,
+      totalNodes: bucket.length,
+      guidedCount,
+    };
+  });
+
+  const verifiedTotal = levels.reduce((acc, l) => acc + l.verifiedCount, 0);
+  const guidedTotal = levels.reduce((acc, l) => acc + l.guidedCount, 0);
+  const retainedTotal = nodes.filter(
+    (n) => n.status === "retained" && !n.needsConsolidation,
+  ).length;
+  const lv2PlusVerified = levels
+    .filter((l) => l.level >= 2)
+    .reduce((acc, l) => acc + l.verifiedCount, 0);
+  const lv3PlusVerified = levels
+    .filter((l) => l.level >= 3)
+    .reduce((acc, l) => acc + l.verifiedCount, 0);
+
+  let current: LearnerLevel = 1;
+  if ((verifiedTotal >= 6 && lv3PlusVerified >= 1) || retainedTotal >= 1) {
+    current = 4;
+  } else if (verifiedTotal >= 4 && lv2PlusVerified >= 1) {
+    current = 3;
+  } else if (verifiedTotal >= 2) {
+    current = 2;
+  }
+
+  let nextLevel: LearnerLevel | null = null;
+  let nextMilestoneText = "";
+  let progressPct = 100;
+  if (current === 1) {
+    nextLevel = 2;
+    const rem = Math.max(0, 2 - verifiedTotal);
+    nextMilestoneText = `再通过 ${rem} 个主题的独立检验，即可升至 Lv.2（进入账本与真实回报口径）`;
+    progressPct = Math.min(100, Math.round((verifiedTotal / 2) * 100));
+  } else if (current === 2) {
+    nextLevel = 3;
+    const needTotal = Math.max(0, 4 - verifiedTotal);
+    const needL2 = lv2PlusVerified < 1;
+    nextMilestoneText = needL2
+      ? `累计通过 4 个主题且含至少 1 个 Lv.2+ 主题（当前已完成 ${verifiedTotal}/4），升至 Lv.3`
+      : `再通过 ${needTotal} 个主题的独立检验，即可升至 Lv.3（进入结构与成本分析）`;
+    progressPct = Math.min(
+      100,
+      Math.round(((verifiedTotal - 2) / 2) * 100),
+    );
+  } else if (current === 3) {
+    nextLevel = 4;
+    const needTotal = Math.max(0, 6 - verifiedTotal);
+    nextMilestoneText =
+      lv3PlusVerified < 1
+        ? `累计通过 6 个主题（含至少 1 个 Lv.3+）或完成 1 次 24h 隔天复验，升至 Lv.4`
+        : `再通过 ${needTotal} 个主题（或完成 1 次 24h 复验），即可升至 Lv.4（估值与周期框架）`;
+    progressPct = Math.min(
+      100,
+      Math.round(((verifiedTotal - 4) / 2) * 100),
+    );
+  } else {
+    nextLevel = null;
+    nextMilestoneText = "已达到 Lv.4 同级分析阶段，所有主题与知乎深度议题均可按机构口径拆解。";
+    progressPct = 100;
+  }
+
+  const levelProfile: LearnerLevelProfile = {
+    current,
+    title: LEVEL_META[current].title,
+    subtitle: LEVEL_META[current].subtitle,
+    terminologyRule: LEVEL_META[current].terminologyRule,
+    verifiedTotal,
+    guidedTotal,
+    retainedTotal,
+    nextLevel,
+    nextMilestoneText,
+    progressPct,
+    levels,
+  };
+
   const allEvidence = sessions.flatMap((s) => s.evidence);
   const dueRecalls = sessions.flatMap((s) =>
     s.recalls.filter((r) => !r.completedAt && r.dueAt <= now),
@@ -362,6 +521,7 @@ export function deriveLearnerProgress(
     nodes,
     lensDeck,
     cognitiveTrails,
+    levelProfile,
     nextAction,
     stats: {
       sessions: sessions.length,

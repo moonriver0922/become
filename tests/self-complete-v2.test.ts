@@ -18,7 +18,9 @@ import {
 import {
   clearZhihuQuestionCache,
   discoverZhihuQuestions,
+  fetchZhihuAnswerSummaries,
   pickTargetZhihuQuestion,
+  searchZhihuContent,
 } from "../src/server/zhihu/questions";
 import {
   buildZhihuDraft,
@@ -46,8 +48,15 @@ import Studio from "../app/components/Studio";
 import Growth from "../app/components/Growth";
 import JudgeTour from "../app/components/JudgeTour";
 import ConceptExplorer, {
+  HAS_CONCEPT_EXPLORER,
+  simulateBondPrice,
   simulateCashTiming,
+  simulateEpsDilution,
+  simulateFeeDrag,
+  simulateFxCarry,
+  simulateInstallmentIrr,
   simulateLeveragePath,
+  simulatePurchasingPower,
 } from "../app/components/ConceptExplorer";
 import HighlightedText from "../app/components/HighlightedText";
 import AssessmentResult from "../app/components/AssessmentResult";
@@ -666,15 +675,15 @@ test("SC-12..SC-14: stage effort routing, 0ms instant 5-step Finance guides for 
 });
 
 test("SC-15..SC-18: FIN-LEVERAGE L1 hook, 0ms volatility-drag guide, L1->L4 tiered Explore/Growth, live Zhihu intake, and flagship Judge Tour", () => {
-  // SC-15: 5 tiered nodes sorted L1->L4 with FIN-LEVERAGE first, while 3-core catalog stays intact
+  // SC-15: 12 tiered nodes sorted Lv.1->Lv.4 with FIN-LEVERAGE first, while 3-core catalog stays intact
   const allNodes = getAllFinanceNodes();
-  assert.equal(allNodes.length, 5);
+  assert.equal(allNodes.length, 12);
   assert.equal(allNodes[0].id, "FIN-LEVERAGE");
   assert.equal(allNodes[0].level, 1);
   assert.equal(allNodes[0].stageLabel, "01 · 直觉反差");
   assert.deepEqual(
-    allNodes.map((n) => n.id),
-    ["FIN-LEVERAGE", "FIN-OWNERSHIP", "FIN-PROFIT", "FIN-EPS", "FIN-PE"],
+    allNodes.slice(0, 4).map((n) => n.level),
+    [1, 1, 1, 1],
   );
   assert.equal(getFinanceCatalog().length, 3);
 
@@ -1124,14 +1133,14 @@ test("AE-01..AE-05: editorial anti-slop lint, deterministic SVG micro-simulators
   const cashSvgHtml = renderToStaticMarkup(
     createElement(ConceptExplorer, { nodeId: "FIN-PROFIT" }),
   );
-  const epsSvgHtml = renderToStaticMarkup(
-    createElement(ConceptExplorer, { nodeId: "FIN-EPS" }),
+  const noneSvgHtml = renderToStaticMarkup(
+    createElement(ConceptExplorer, { nodeId: "FIN-DIVIDEND-TRAP" }),
   );
   assert.ok(levSvgHtml.includes("<svg"));
   assert.ok(levSvgHtml.includes("交互推演"));
   assert.ok(cashSvgHtml.includes("<svg"));
   assert.ok(cashSvgHtml.includes("90 天账期"));
-  assert.equal(epsSvgHtml, "");
+  assert.equal(noneSvgHtml, "");
 
   // AE-04: Studio renders SVG micro-simulator on Step 1 & Growth renders 3-layer Cognitive Revision Archive cleanly
   const db = new LearningStore(":memory:");
@@ -1198,4 +1207,303 @@ test("AE-01..AE-05: editorial anti-slop lint, deterministic SVG micro-simulators
     db.close();
     usage.close();
   }
+});
+
+test("TG-01..TG-06: 12-node library, Lv.1->Lv.4 soft mastery ladder, adaptive terminology prompt, expanded SVG simulators, and Zhihu search/answer synergy", async () => {
+  // TG-03 & TG-04: all 12 nodes have readingBrief, domainTag, verified Zhihu hook, valid MiniSearch retrieval, and 0ms A/B instant guides
+  const allNodes = getAllFinanceNodes();
+  assert.equal(allNodes.length, 12);
+  assert.equal(getFinanceCatalog().length, 3);
+  for (const n of allNodes) {
+    assert.ok(n.domainTag, `Missing domainTag on ${n.id}`);
+    assert.ok(n.readingBrief?.title, `Missing readingBrief on ${n.id}`);
+    assert.ok(n.zhihuHook?.url.startsWith("https://www.zhihu.com/question/"));
+    const snap = selectFinanceNode(n.id);
+    assert.ok(snap.resources.length >= 1, `No canonical resources for ${n.id}`);
+    const gA = instantGuideForNode(n.id, "直觉选择 A");
+    const gB = instantGuideForNode(n.id, "直觉选择 B");
+    assert.ok(gA?.guide.story?.lens.title, `Missing A guide on ${n.id}`);
+    assert.ok(gB?.guide.story?.lens.title, `Missing B guide on ${n.id}`);
+  }
+
+  // TG-05: expanded mathematical micro-simulators & SVG SSR across all 10 interactive nodes
+  const pp = simulatePurchasingPower(2, 3, 10);
+  assert.equal(pp[pp.length - 1].nominal, 12.19);
+  assert.equal(pp[pp.length - 1].real, 9.07);
+  assert.ok(simulateBondPrice(3, 4, 10) < 93);
+  assert.ok(simulateBondPrice(3, 4, 2) > 97);
+  const irr = simulateInstallmentIrr(0.5, 12);
+  assert.equal(irr.nominalAnnualPct, 6);
+  assert.ok(irr.effectiveAprPct >= 10.5 && irr.effectiveAprPct <= 11.5);
+  const fx = simulateFxCarry(4.5, -5, 0.4);
+  assert.ok(fx.homeNetPct < 0);
+  const fee = simulateFeeDrag(8, 20);
+  assert.ok(fee.dragGap > 9.5);
+  const dil = simulateEpsDilution(20, 50);
+  assert.equal(dil.nextEps, 0.8);
+  assert.equal(dil.epsChangePct, -20);
+
+  for (const nodeId of HAS_CONCEPT_EXPLORER) {
+    const html = renderToStaticMarkup(createElement(ConceptExplorer, { nodeId }));
+    assert.ok(html.includes("<svg"), `Expected SVG explorer for ${nodeId}`);
+  }
+
+  // TG-01 & TG-02: deterministic Lv.1 -> Lv.2 upgrade, deletion rollback, and adaptive terminology prompt injection
+  const db = new LearningStore(":memory:");
+  const usage = new Store(":memory:");
+  try {
+    const emptyProg = deriveLearnerProgress(allNodes, [], Date.now());
+    assert.equal(emptyProg.levelProfile.current, 1);
+    assert.equal(emptyProg.levelProfile.nextLevel, 2);
+
+    // Helper to push a node through Independent verification deterministically
+    const completeNode = (
+      nodeId: string,
+      opPrefix: string,
+      taskPatch: {
+        title: string;
+        context: string;
+        material: string;
+        question: string;
+        operation: string;
+        representation: string;
+      },
+    ) => {
+      const id = db.command("local", `${opPrefix}-c`, "create", null, {
+        nodeId,
+        instantStart: true,
+      }).id;
+      db.command("local", `${opPrefix}-d`, "diagnose", id, {
+        text: "直觉选择 A",
+        instantGuide: true,
+      });
+      const s = db.get("local", id);
+      const checks = s.guide!.story!.checks;
+      db.command("local", `${opPrefix}-s1`, "story", id, {
+        practiceId: s.practiceId,
+        step: 3,
+        checkId: checks[0].id,
+        choice: checks[0].recommended,
+      });
+      db.command("local", `${opPrefix}-s2`, "story", id, {
+        practiceId: s.practiceId,
+        step: 4,
+        checkId: checks[1].id,
+        choice: checks[1].recommended,
+        collectLens: true,
+      });
+      const trLease = db.begin("local", id, "transfer", `${opPrefix}-tr`, {});
+      const crit = s.grounding!.node.rubric.criteria;
+      db.commit(
+        "local",
+        id,
+        trLease.token!,
+        {
+          transfer: {
+            ...transfer,
+            task: {
+              ...transfer.task,
+              ...taskPatch,
+              criteria: crit,
+            },
+          },
+          review,
+          sourceIds: s.guideSourceIds!,
+        },
+        stamp,
+      );
+      const att = db.command("local", `${opPrefix}-sub`, "submit", id, {
+        taskId: db.get("local", id).task!.id,
+        text: "测试独立理解原话覆盖全部关键机制",
+        learnerProse: "测试独立理解原话覆盖全部关键机制",
+      }).attemptId!;
+      const evLease = db.begin("local", id, "evaluate", `${opPrefix}-ev`, {
+        attemptId: att,
+      });
+      db.commit(
+        "local",
+        id,
+        evLease.token!,
+        {
+          judgment: {
+            criteria: crit.map((c) => ({
+              id: c.id,
+              status: "met",
+              quote: "测试独立理解原话覆盖全部关键机制",
+              feedback: "覆盖关键机制",
+            })),
+            expression: "清晰",
+            nextAction: "继续下一节点",
+          },
+        },
+        stamp,
+      );
+      return id;
+    };
+
+    const sid1 = completeNode("FIN-LEVERAGE", "tg1", {
+      title: "震荡行情下的两倍杠杆底仓评估",
+      context: "知乎投资者发帖声称两倍做多芯片 ETF 适合当作五年长线底仓。",
+      material: "原帖称：只要大方向看涨，中间反复波动两成也不会影响多年后的双倍回报。",
+      question: "结合每日复位与基数衰减机制，这条长期持仓理由是否成立？",
+      operation: "critique leveraged etf hold claim",
+      representation: "forum claim",
+    });
+    assert.equal(
+      deriveLearnerProgress(allNodes, db.list("local"), Date.now()).levelProfile.current,
+      1,
+    );
+    const sid2 = completeNode("FIN-INFLATION", "tg2", {
+      title: "十年教育储蓄与物价涨幅核算",
+      context: "家庭财务顾问推荐把孩子十年后的留学预算全部存进年息两厘的固定定期。",
+      material: "方案说明书强调：十万元存满十年可拿回十二万一千九百元，本金绝对安全且利息为正。",
+      question: "若同期海外学费与生活开支每年温和走高三个百分点，该储蓄规划存在什么隐忧？",
+      operation: "diagnose negative real yield plan",
+      representation: "family savings plan",
+    });
+    const lv2Prog = deriveLearnerProgress(allNodes, db.list("local"), Date.now());
+    assert.equal(lv2Prog.levelProfile.current, 2);
+    assert.equal(lv2Prog.levelProfile.verifiedTotal, 2);
+
+    // Adaptive terminology prompt check on a free topic at Lv.2
+    const seenInstructions: string[] = [];
+    const freeId = db.command("local", "tg-free", "create", null, {
+      topic: "提前还房贷到底划不划算",
+    }).id;
+    await learningAction(
+      { action: "plan", id: freeId, operationId: crypto.randomUUID(), input: {} },
+      db,
+      usage,
+      env,
+      async (_stage, schema, instruction) => {
+        seenInstructions.push(instruction);
+        return {
+          value: schema.parse({
+            ...plan,
+            diagnosticChoice: {
+              scenario: "利率下行后考虑提前还贷。",
+              prompt: "你的第一反应是？",
+              optionA: "立刻提前还清",
+              optionB: "先比理财与房贷利差",
+            },
+          }),
+          stamp,
+        };
+      },
+    );
+    assert.ok(seenInstructions[0].includes("LEARNER LEVEL 2"));
+
+    // Explore & Studio & Growth SSR render Lv.2 strip, Zhihu search input, readingBrief, and community debate drawer
+    const exploreHtml = renderToStaticMarkup(
+      createElement(Explore, {
+        run: async () => {},
+        busy: false,
+        configured: true,
+        curriculum: getFinanceCatalog(),
+        progress: lv2Prog,
+        onLiveZhihuSearch: async () => undefined,
+      }),
+    );
+    assert.ok(exploreHtml.includes("Lv.2 · 账本与回报"));
+    assert.ok(exploreHtml.includes("搜知乎"));
+    assert.ok(exploreHtml.includes("02 账本与回报"));
+    assert.ok(exploreHtml.includes("03 结构与成本"));
+
+    const studioHtml = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(db.get("local", sid1)),
+        run: async () => {},
+        busy: false,
+        onFetchZhihuAnswers: async () => undefined,
+      }),
+    );
+    assert.ok(studioHtml.includes("知乎原帖正在讨论什么"));
+    assert.ok(studioHtml.includes("延伸阅读"));
+
+    // Deleting sid2 rolls learner level cleanly back from Lv.2 to Lv.1
+    db.command("local", "tg-del", "delete", sid2, {});
+    assert.equal(
+      deriveLearnerProgress(allNodes, db.list("local"), Date.now()).levelProfile.current,
+      1,
+    );
+  } finally {
+    db.close();
+    usage.close();
+  }
+
+  // TG-06: Zhihu search filters promo spam, cleans tracking URLs, sorts by votes & caches; answer summaries parse cleanly
+  clearZhihuQuestionCache();
+  let searchCalls = 0;
+  const searchRes = await searchZhihuContent({
+    query: "储蓄险 IRR",
+    env: { ZHIHU_ACCESS_SECRET: "present" },
+    now: 10_000,
+    runner: async () => {
+      searchCalls++;
+      return JSON.stringify({
+        Code: 0,
+        Data: {
+          Items: [
+            {
+              Title: "【某保险】最高97%保费折扣！快来领 - 知乎",
+              ContentType: "Article",
+              ContentID: "ad1",
+              Url: "https://zhuanlan.zhihu.com/p/111?utm_source=spam",
+              VoteUpCount: 999,
+              AuthorName: "推广号",
+              ContentText: "限时折扣",
+            },
+            {
+              Title: "通俗易懂，解读 IRR 内部真实收益率 - 知乎",
+              ContentType: "Article",
+              ContentID: "good1",
+              Url: "https://zhuanlan.zhihu.com/p/115912251?utm_medium=openapi",
+              VoteUpCount: 99,
+              AuthorName: "精算笔记",
+              AuthorBadgeText: "金融答主",
+              ContentText: "看清现金流时间点才能算准真实年化收益率。",
+            },
+          ],
+        },
+      });
+    },
+  });
+  assert.equal(searchCalls, 1);
+  assert.equal(searchRes.mode, "live_api");
+  assert.equal(searchRes.items.length, 1);
+  assert.equal(searchRes.items[0].title, "通俗易懂，解读 IRR 内部真实收益率");
+  assert.equal(searchRes.items[0].url, "https://zhuanlan.zhihu.com/p/115912251");
+
+  const ansRes = await fetchZhihuAnswerSummaries({
+    questionUrl: "https://www.zhihu.com/question/2093467407721424393",
+    env: { ZHIHU_ACCESS_SECRET: "present" },
+    now: 10_000,
+    runner: async () =>
+      JSON.stringify({
+        Code: 0,
+        Data: {
+          Items: [
+            {
+              Url: "https://www.zhihu.com/question/2093467407721424393/answer/2094059786363057306",
+              ContentType: "answer",
+              Summary: "你最大的敌人不是那 5% 的利息，而是标的本身的剧烈波动和每日复位损耗。",
+            },
+          ],
+        },
+      }),
+  });
+  assert.equal(ansRes.mode, "live_api");
+  assert.equal(ansRes.items.length, 1);
+  assert.ok(ansRes.note.includes("不作为知识权威依据或评分标准"));
+
+  // Unconfigured fallback works honestly
+  const noKeySearch = await searchZhihuContent({ query: "债基", env: {} });
+  assert.equal(noKeySearch.mode, "verified_seed");
+  assert.ok(noKeySearch.items.length > 0);
+  const badUrlAns = await fetchZhihuAnswerSummaries({
+    questionUrl: "https://example.com/not-zhihu",
+    env: { ZHIHU_ACCESS_SECRET: "present" },
+  });
+  assert.equal(badUrlAns.mode, "unavailable");
+  assert.equal(badUrlAns.items.length, 0);
 });

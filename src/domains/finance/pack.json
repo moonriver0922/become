@@ -2,7 +2,7 @@
   "id": "finance",
   "version": "finance-alpha-2026-11-30-v2",
   "title": "股票与企业估值",
-  "scope": "Conceptual investor education using labeled U.S. SEC/FINRA and IFRS sources. Three core nodes plus one foundation node; not an eight-node course, stock picking, market data or jurisdiction-specific accounting service.",
+  "scope": "Conceptual finance & personal economics education using labeled U.S. SEC/Investor.gov, CFPB, BIS, FINRA and IFRS public sources. Three core accounting/valuation nodes plus nine progressive Lv.1–Lv.4 nodes; educational only, not investment advice.",
   "sources": [
     {
       "id": "SEC-FS",
@@ -57,6 +57,69 @@
       "version": "2026-12-01-v1",
       "usage": "Original editorial summaries based on official SEC Investor.gov guidance on daily reset and compounding risk. Checked 2026-12-01.",
       "jurisdiction": "U.S. investor education; single-day reset mechanics apply similarly to 2x leveraged ETPs such as HK 7709-style products, not investment advice"
+    },
+    {
+      "id": "SEC-INFLATION",
+      "title": "Inflation Risk & Purchasing Power — Investing Basics",
+      "issuer": "U.S. SEC / Investor.gov",
+      "url": "https://www.investor.gov/introduction-investing/investing-basics/glossary/inflation",
+      "version": "2026-12-02-v1",
+      "usage": "Original editorial summaries based on U.S. SEC Investor.gov public educational definitions of inflation and real purchasing power. Checked 2026-12-02.",
+      "jurisdiction": "General personal finance & macro investor education; not inflation forecasting"
+    },
+    {
+      "id": "SEC-BONDS",
+      "title": "Bonds & Interest Rate Risk — Investor.gov Basics",
+      "issuer": "U.S. SEC / Investor.gov",
+      "url": "https://www.investor.gov/introduction-investing/investing-basics/investment-products/bonds-or-fixed-income-products/bonds",
+      "version": "2026-12-02-v1",
+      "usage": "Original editorial summaries based on U.S. SEC Investor.gov guidance on inverse bond price-rate relationship and maturity sensitivity. Checked 2026-12-02.",
+      "jurisdiction": "General fixed-income investor education; not bond fund selection advice"
+    },
+    {
+      "id": "CFPB-APR",
+      "title": "What is the difference between a loan interest rate and the APR?",
+      "issuer": "Consumer Financial Protection Bureau (CFPB)",
+      "url": "https://www.consumerfinance.gov/ask-cfpb/what-is-the-difference-between-a-mortgage-interest-rate-and-an-apr-en-135/",
+      "version": "2026-12-02-v1",
+      "usage": "Original editorial summaries based on CFPB consumer education distinguishing nominal rate/flat fee from true effective annual cost (APR/IRR). Checked 2026-12-02.",
+      "jurisdiction": "General consumer finance literacy; actual contracts vary by jurisdiction"
+    },
+    {
+      "id": "BIS-FX-CARRY",
+      "title": "Carry Trades and Currency Risk — BIS Research Overview",
+      "issuer": "Bank for International Settlements (BIS)",
+      "url": "https://www.bis.org/publ/qtrpdf/r_qt1009e.htm",
+      "version": "2026-12-02-v1",
+      "usage": "Original editorial summaries based on public BIS research explaining interest-rate differentials versus exchange-rate reversal risk in cross-currency holdings. Checked 2026-12-02.",
+      "jurisdiction": "International finance education; not foreign-exchange trading advice"
+    },
+    {
+      "id": "SEC-DIVIDENDS",
+      "title": "Dividends & Ex-Dividend Dates — Investor.gov",
+      "issuer": "U.S. SEC / Investor.gov",
+      "url": "https://www.investor.gov/introduction-investing/investing-basics/glossary/ex-dividend-dates-when-are-you-entitled-stock-and",
+      "version": "2026-12-02-v1",
+      "usage": "Original editorial summaries based on U.S. SEC Investor.gov explanations of dividends, ex-dividend price adjustment, and payout sustainability. Checked 2026-12-02.",
+      "jurisdiction": "Equity investor education; dividend tax and adjustment mechanics vary by market"
+    },
+    {
+      "id": "SEC-FEES",
+      "title": "Updated Investor Bulletin: How Fees and Expenses Affect Your Investment Portfolio",
+      "issuer": "U.S. SEC / Investor.gov",
+      "url": "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins/updated",
+      "version": "2026-12-02-v1",
+      "usage": "Original editorial summaries based on U.S. SEC Investor.gov guidance on ongoing expense ratios and compounding fee drag. Checked 2026-12-02.",
+      "jurisdiction": "Fund investor education; not specific fund recommendation"
+    },
+    {
+      "id": "SEC-DIVERSIFY",
+      "title": "Beginners’ Guide to Asset Allocation, Diversification, and Rebalancing",
+      "issuer": "U.S. SEC / Investor.gov",
+      "url": "https://www.investor.gov/additional-resources/general-resources/publications-research/info-sheets/beginners-guide-asset",
+      "version": "2026-12-02-v1",
+      "usage": "Original editorial summaries based on U.S. SEC Investor.gov explanations of cross-asset allocation, correlation, and diversification limits. Checked 2026-12-02.",
+      "jurisdiction": "Portfolio construction education; diversification does not guarantee profit or eliminate market risk"
     }
   ],
   "passages": [
@@ -66,7 +129,14 @@
       "locator": "What are stocks? opening sentence",
       "text": "Primary excerpt: “Stocks are a type of security that gives stockholders a share of ownership in a company.”\nEditorial learning context (not a quote): 股票代表企业所有权的一份；每股价格是这一份的交易价格，不能只按每股价格高低比较不同企业整体贵贱。后半句是按“每股”单位推导的教学解释。",
       "sha256": "15a3ff9e54fa0709e5a26de0f69faf5703f86318d9df952a9f7295cd385229e2",
-      "keywords": ["股票", "股权", "每股", "价格", "ownership", "share price"]
+      "keywords": [
+        "股票",
+        "股权",
+        "每股",
+        "价格",
+        "ownership",
+        "share price"
+      ]
     },
     {
       "id": "P-PROFIT",
@@ -187,6 +257,224 @@
         "volatility",
         "compounding"
       ]
+    },
+    {
+      "id": "P-INF-POWER",
+      "sourceId": "SEC-INFLATION",
+      "locator": "Inflation definition and purchasing power erosion",
+      "text": "Editorial summary based on U.S. SEC Investor.gov: 通货膨胀指商品与服务一般价格水平持续上升，导致单位货币的实际购买力下降。名义余额增长不等于实际购买力增长，必须将名义收益率与同期通胀率放在一起核算实际收益率（约等于名义利率减去通胀率，精确计算为 (1+r)/(1+i) - 1）。",
+      "sha256": "9b19a2d7ef058abf43e185d61b4b7ef8195c23dd938bb284776b8b052add288c",
+      "keywords": [
+        "通货膨胀",
+        "通胀",
+        "购买力",
+        "实际利率",
+        "名义利率",
+        "inflation",
+        "purchasing power"
+      ]
+    },
+    {
+      "id": "P-INF-FIXED",
+      "sourceId": "SEC-INFLATION",
+      "locator": "Inflation risk on fixed-rate cash and savings",
+      "text": "Editorial summary based on U.S. SEC Investor.gov: 当固定利率存款或现金类资产的名义利率长期低于通胀率时，实际利率为负，复利会将购买力缺口逐年放大。比较长期储蓄回报时不能只看期末账面数字，需核对剔除物价涨幅后的实际购买力变化。",
+      "sha256": "cbcd04d841e3531e361d30af00121a17cda389d711aede4e6770e1e820d4b061",
+      "keywords": [
+        "存款",
+        "负实际利率",
+        "通胀风险",
+        "固定利率",
+        "复利",
+        "real yield"
+      ]
+    },
+    {
+      "id": "P-BOND-INV",
+      "sourceId": "SEC-BONDS",
+      "locator": "Inverse relationship between market interest rates and bond prices",
+      "text": "Editorial summary based on U.S. SEC Investor.gov: 固定利率债券的二级市场价格与市场利率呈反向变动。当市场利率上升时，新发行债券提供更高票息，原有低票息存量债券吸引力下降，其交易价格随之回落；市场利率下行时则相反。",
+      "sha256": "9c803c96c352d0040e79ba6398add102877857d09aad15a0636608908040a66a",
+      "keywords": [
+        "债券",
+        "债基",
+        "市场利率",
+        "债券价格",
+        "反向变动",
+        "interest rate risk",
+        "bonds"
+      ]
+    },
+    {
+      "id": "P-BOND-DUR",
+      "sourceId": "SEC-BONDS",
+      "locator": "Maturity sensitivity and bond fund NAV fluctuation",
+      "text": "Editorial summary based on U.S. SEC Investor.gov: 即使是国债或高信用等级债券也存在利率风险。剩余期限（久期）越长的债券对利率变动越敏感；开放式债券基金按每日市价估值，因此市场利率上行阶段净值会出现回撤，同时还需核查基金是否混入了可转债或股票资产。",
+      "sha256": "a4d5dc42867f09ffdc799c5e7614d3a3246673541c7c060f4f0a964ba12da42a",
+      "keywords": [
+        "久期",
+        "期限",
+        "纯债基金",
+        "回撤",
+        "二级债基",
+        "duration",
+        "maturity"
+      ]
+    },
+    {
+      "id": "P-APR-BASE",
+      "sourceId": "CFPB-APR",
+      "locator": "Nominal monthly fee versus declining principal and effective APR/IRR",
+      "text": "Editorial summary based on CFPB consumer finance guidance: 消费分期按「初始借款总额」每期收取固定手续费，但借款人每月都在归还本金，实际占用的平均本金大约只有初始总额的一半多。因此按初始总额标示的年化费率（如月费率 0.5% × 12 = 6%）会大幅低估真实资金成本，换算为有效年化利率（IRR/APR）通常接近名义费率的 1.8 至 2 倍。",
+      "sha256": "e0657470a98b40a8d8d51e8e83688fdfd6ba08827d6f9548b29343e93f532023",
+      "keywords": [
+        "分期",
+        "月费率",
+        "真实利率",
+        "IRR",
+        "APR",
+        "等额本金",
+        "effective rate"
+      ]
+    },
+    {
+      "id": "P-APR-TIME",
+      "sourceId": "CFPB-APR",
+      "locator": "Comparing single-rate marketing claims against cash-flow timing",
+      "text": "Editorial summary based on CFPB consumer finance guidance: 无论是借款分期还是长期储蓄型保险，比较不同金融方案的真实收益或成本时，必须统一折算为考虑每笔现金流发生时间点的内部收益率（IRR）或有效年化利率（APR），而不能直接把单利数字、手续费率或首尾总额增幅当作复利年化回报。",
+      "sha256": "8cf1f9b2ce9198931d804ed3dcb6817492fa83bf607b0f82e089f98b0d161092",
+      "keywords": [
+        "储蓄险",
+        "单利",
+        "复利",
+        "内部收益率",
+        "现金流时间",
+        "nominal rate"
+      ]
+    },
+    {
+      "id": "P-FX-DIFF",
+      "sourceId": "BIS-FX-CARRY",
+      "locator": "Interest rate differential versus exchange rate return",
+      "text": "Editorial summary based on BIS research on carry trades: 跨币种存款或套息交易的总本币回报由两部分叠加决定：外币名义利息收益，以及期末换回本币时的汇率涨跌幅。高息货币的额外利差收益并不提供汇率保护。",
+      "sha256": "b264815f62f4e511293d26dc9fb9ddbd3e21fd29a97941bd6eee1a43a3083972",
+      "keywords": [
+        "美元存款",
+        "利差",
+        "汇率",
+        "套息",
+        "本币回报",
+        "carry trade",
+        "exchange rate"
+      ]
+    },
+    {
+      "id": "P-FX-RISK",
+      "sourceId": "BIS-FX-CARRY",
+      "locator": "Currency reversal wiping out multi-month yield spread and conversion friction",
+      "text": "Editorial summary based on BIS research on carry trades: 汇率在一年内波动 3% 至 5% 十分常见，足以抹平甚至反超 2% 到 3% 的境内外利差；再叠加银行购汇与结汇之间的买卖点差成本，若最终花销仍以本币计价，高外币存款利率并不能保证换回本币后跑赢国内存款。",
+      "sha256": "7213fcc474c83f73b700fa51bc3350995b4a2140f5077abf9d5677e107b9d06e",
+      "keywords": [
+        "购汇结汇",
+        "点差",
+        "汇率波动",
+        "汇率风险",
+        "美元定存",
+        "currency risk"
+      ]
+    },
+    {
+      "id": "P-DIV-EX",
+      "sourceId": "SEC-DIVIDENDS",
+      "locator": "Ex-dividend price adjustment and total return identity",
+      "text": "Editorial summary based on U.S. SEC Investor.gov: 现金分红并非凭空多出的额外利息。在除息日，公司将现金从资产负债表派发给股东，股票参考价通常会相应下调约等于每股分红的金额；投资者实际总收益取决于分红现金与除息后股价表现之和，且分红可能产生股息税。",
+      "sha256": "724fcd1d9216a5289004b5d3d956ba2509d1d22daaa6f6fb3aa639df4ac0ed3a",
+      "keywords": [
+        "股息",
+        "分红",
+        "除息",
+        "填权",
+        "总收益",
+        "dividends",
+        "ex-dividend"
+      ]
+    },
+    {
+      "id": "P-DIV-TRAP",
+      "sourceId": "SEC-DIVIDENDS",
+      "locator": "Dividend yield illusion and payout sustainability check",
+      "text": "Editorial summary based on U.S. SEC Investor.gov: 历史股息率等于过去每股分红除以当前股价。当一家公司因基本面恶化导致股价大跌时，历史股息率会被动拉高形成高股息假象。判断分红能否持续，需核查派息率、自由现金流以及未来盈利是否能覆盖分红，而非只看静态股息率榜单。",
+      "sha256": "cbdf1a2682a64dd71b68b52b8b494b0a565096fb87696ebc61d8c47b9bdfceeb",
+      "keywords": [
+        "高股息",
+        "派息率",
+        "自由现金流",
+        "历史股息率",
+        "股息陷阱",
+        "dividend yield"
+      ]
+    },
+    {
+      "id": "P-FEE-DRAG",
+      "sourceId": "SEC-FEES",
+      "locator": "Ongoing expense ratios and long-term compounding reduction",
+      "text": "Editorial summary based on U.S. SEC Investor.gov: 基金管理费、托管费与销售服务费等持续性运作费用每日直接从基金净资产中扣除，无论基金当年盈亏都会发生。长期复利下，看似微小的年化费率差（如 1.5% 与 0.15%）不仅直接扣走费用，还会抹去这部分资金未来数十年的复利增长。",
+      "sha256": "c8ebaff0c39b668039c1700cebaeee9164e67bd2f77ba5ed6298151fb3155922",
+      "keywords": [
+        "基金费率",
+        "管理费",
+        "指数基金",
+        "主动基金",
+        "复利损耗",
+        "expense ratio",
+        "fees"
+      ]
+    },
+    {
+      "id": "P-FEE-COMPARE",
+      "sourceId": "SEC-FEES",
+      "locator": "Comparing net returns and fee tables in fund prospectuses",
+      "text": "Editorial summary based on U.S. SEC Investor.gov: 高费率基金必须持续跑赢低费率基准至少同等幅度的年化超额收益，才能在扣除费用后给投资者带来相同的净回报。筛选基金前应先核对招募说明书中的费率表与申赎成本，而不是只看历史短期涨幅。",
+      "sha256": "ef94379d0ef0b85d0caf06e0a3e61a04103ab85f0b84ebaa1ceca4cb573ac222",
+      "keywords": [
+        "净回报",
+        "费率表",
+        "招募说明书",
+        "申赎费",
+        "超额收益",
+        "net return"
+      ]
+    },
+    {
+      "id": "P-DIV-CORR",
+      "sourceId": "SEC-DIVERSIFY",
+      "locator": "Asset allocation across imperfectly correlated categories",
+      "text": "Editorial summary based on U.S. SEC Investor.gov: 真正有效的分散投资取决于不同资产之间的低相关性，而不是单纯增加持仓数量。如果把资金拆进 5 只名字不同但重仓同一产业链（如半导体、算力或同一行业主题）的基金，它们受同一风险因子驱动，下跌时仍会同步回撤。",
+      "sha256": "3f012fe04b22f86a2d5f2188806a21244b41079a9d74135ea21bdaa7dc1ba057",
+      "keywords": [
+        "分散投资",
+        "相关性",
+        "资产配置",
+        "同涨同跌",
+        "风险因子",
+        "diversification",
+        "correlation"
+      ]
+    },
+    {
+      "id": "P-DIV-LIMIT",
+      "sourceId": "SEC-DIVERSIFY",
+      "locator": "Limits of diversification and portfolio rebalancing",
+      "text": "Editorial summary based on U.S. SEC Investor.gov: 资产配置通常需在股票、债券、现金等收益与风险特征不同的大类资产间分配比例，并随市场涨跌定期再平衡。同时需明确边界：分散能降低单一公司或单一行业的非系统性风险，但不能保证盈利，也无法完全消除全市场系统性下跌风险。",
+      "sha256": "da3421ef67e64529affe8db7047ffcb7e08de4272c36d363b3a95f45102977a2",
+      "keywords": [
+        "大类资产",
+        "再平衡",
+        "系统性风险",
+        "非系统性风险",
+        "asset allocation",
+        "rebalancing"
+      ]
     }
   ],
   "nodes": [
@@ -205,7 +493,10 @@
           "description": "不把每股价格直接当作企业整体价值或已分配利润"
         }
       ],
-      "misconceptions": ["股价低必然更便宜", "每股收益就是已收到的股息"],
+      "misconceptions": [
+        "股价低必然更便宜",
+        "每股收益就是已收到的股息"
+      ],
       "query": "股票 股权 每股 价格 EPS",
       "rubric": {
         "id": "R-FIN-OWNERSHIP",
@@ -227,12 +518,17 @@
         {
           "objectiveId": "FIN-OWNERSHIP-O1",
           "criterionId": "FIN-OWNERSHIP-C1",
-          "passageIds": ["P-OWN"]
+          "passageIds": [
+            "P-OWN"
+          ]
         },
         {
           "objectiveId": "FIN-OWNERSHIP-O2",
           "criterionId": "FIN-OWNERSHIP-C2",
-          "passageIds": ["P-OWN", "P-EPS"]
+          "passageIds": [
+            "P-OWN",
+            "P-EPS"
+          ]
         }
       ],
       "zhihuQuestions": [
@@ -267,13 +563,27 @@
         "optionA": "可以，6 港元明显更低，说明前者更便宜",
         "optionB": "不能，单股价格脱离总股本无法比较公司整体体量或贵贱",
         "lensPreview": "单股价格与企业份数"
+      },
+      "domainTag": "股权与体量",
+      "readingBrief": {
+        "title": "为什么单股价格不能用来比较两家公司贵不贵",
+        "lead": "股票交易界面最显眼的数字是每股价格，但它只是一个切片价格，而非整家企业的标价。",
+        "paragraphs": [
+          "按 U.S. SEC 的定义，普通股代表公司所有权的一份。公司总股本的切分方式并无统一标准：两家盈利和规模相近的公司，一家发行 10 亿股，另一家发行 100 亿股，每股价格自然相差十倍。",
+          "比较不同公司整体估值体量，起点是总市值（每股价格乘以总股本），再结合公司利润与现金流去判断贵贱。拆股或合股会改变每股标价，但不会凭空改变公司资产或股东持股比例。"
+        ],
+        "takeaway": "判断公司体量先看总市值（股价 × 总股本），单股标价高低不代表估值高低。",
+        "sourceLabel": "U.S. SEC / Investor.gov · Stocks FAQs",
+        "sourceUrl": "https://www.investor.gov/introduction-investing/investing-basics/investment-products/stocks"
       }
     },
     {
       "id": "FIN-PROFIT",
       "name": "企业盈利与现金",
       "core": true,
-      "prerequisites": ["FIN-OWNERSHIP"],
+      "prerequisites": [
+        "FIN-OWNERSHIP"
+      ],
       "objectives": [
         {
           "id": "FIN-PROFIT-O1",
@@ -288,7 +598,10 @@
           "description": "基于具体证据提出能区分当前结论的核验项，并承认缺失资料的边界"
         }
       ],
-      "misconceptions": ["收入增长就是利润增长", "有利润就一定有现金"],
+      "misconceptions": [
+        "收入增长就是利润增长",
+        "有利润就一定有现金"
+      ],
       "query": "企业盈利 收入 净利润 现金流",
       "rubric": {
         "id": "R-FIN-PROFIT",
@@ -315,17 +628,24 @@
         {
           "objectiveId": "FIN-PROFIT-O1",
           "criterionId": "FIN-PROFIT-C1",
-          "passageIds": ["P-PROFIT"]
+          "passageIds": [
+            "P-PROFIT"
+          ]
         },
         {
           "objectiveId": "FIN-PROFIT-O2",
           "criterionId": "FIN-PROFIT-C2",
-          "passageIds": ["P-CASH"]
+          "passageIds": [
+            "P-CASH"
+          ]
         },
         {
           "objectiveId": "FIN-PROFIT-O3",
           "criterionId": "FIN-PROFIT-C3",
-          "passageIds": ["P-PROFIT", "P-CASH"]
+          "passageIds": [
+            "P-PROFIT",
+            "P-CASH"
+          ]
         }
       ],
       "zhihuQuestions": [
@@ -349,7 +669,7 @@
         }
       ],
       "level": 2,
-      "stageLabel": "02 · 账本与现金",
+      "stageLabel": "02 · 账本与回报",
       "starterHook": {
         "hookHeadline": "财报写着净赚几个亿，公司账上为什么反而拿不出现金？",
         "hookSubtitle": "拆清权责发生制利润与真实经营现金的时间差",
@@ -360,13 +680,27 @@
         "optionA": "赚了 400 万，订单已交付且毛利已锁定",
         "optionB": "账上利润 +400 万，但银行账户现金净流出 600 万",
         "lensPreview": "利润表与现金的时间差"
+      },
+      "domainTag": "账本与现金",
+      "readingBrief": {
+        "title": "利润表赚了钱，为什么银行账户反而变紧",
+        "lead": "权责发生制决定收入与利润在交付时确认，而现金流量表只记录资金实际进出银行账户的时刻。",
+        "paragraphs": [
+          "在 B2B 供货或工程类行业，企业发完货并开票后，利润表就会确认营收和净利润。但如果客户享有 90 天甚至更长的账期，货款仍停留在应收账款里，尚未变成可支配现金。",
+          "与此同时，原材料采购、工资与税费往往需要按期现付。因此净利润高增长并不自动意味着现金充裕；把利润表和经营活动现金流量表放在一起对照，才能看清盈利质量与坏账风险。"
+        ],
+        "takeaway": "利润衡量账面赚了多少，经营活动现金流衡量钱是否真正落袋，两者不可画等号。",
+        "sourceLabel": "U.S. SEC · Beginners’ Guide to Financial Statements",
+        "sourceUrl": "https://www.sec.gov/about/reports-publications/beginners-guide-financial-statements"
       }
     },
     {
       "id": "FIN-EPS",
       "name": "每股收益与盈利口径",
       "core": true,
-      "prerequisites": ["FIN-PROFIT"],
+      "prerequisites": [
+        "FIN-PROFIT"
+      ],
       "objectives": [
         {
           "id": "FIN-EPS-O1",
@@ -412,17 +746,23 @@
         {
           "objectiveId": "FIN-EPS-O1",
           "criterionId": "FIN-EPS-C1",
-          "passageIds": ["P-EPS"]
+          "passageIds": [
+            "P-EPS"
+          ]
         },
         {
           "objectiveId": "FIN-EPS-O2",
           "criterionId": "FIN-EPS-C2",
-          "passageIds": ["P-EPS"]
+          "passageIds": [
+            "P-EPS"
+          ]
         },
         {
           "objectiveId": "FIN-EPS-O3",
           "criterionId": "FIN-EPS-C3",
-          "passageIds": ["P-EPS"]
+          "passageIds": [
+            "P-EPS"
+          ]
         }
       ],
       "zhihuQuestions": [
@@ -437,7 +777,7 @@
         }
       ],
       "level": 3,
-      "stageLabel": "03 · 份额与摊薄",
+      "stageLabel": "03 · 结构与成本",
       "starterHook": {
         "hookHeadline": "公司总利润涨了四成，为什么老股东每股分到的反而变少了？",
         "hookSubtitle": "看清总利润扩张、股本摊薄与实际分红的边界",
@@ -448,13 +788,27 @@
         "optionA": "是的，总利润大涨四成，每股盈利与分红同步水涨船高",
         "optionB": "未必，股本扩张快于利润增速时每股盈利反降，且盈利不等同分红",
         "lensPreview": "总利润与每股份额"
+      },
+      "domainTag": "股权与摊薄",
+      "readingBrief": {
+        "title": "总利润增长时，为什么每股收益反而可能下滑",
+        "lead": "归母净利润是分子，期间加权平均普通股股数是分母，分母扩张更快时会直接摊薄每股盈利。",
+        "paragraphs": [
+          "按 IAS 33 准则，基本每股收益（EPS）衡量归属于母公司普通股股东的当期损益，除以期间加权平均发行在外的普通股股数。企业通过增发新股、换股并购或大额股权激励扩张时，总利润与总股本会同时变化。",
+          "如果增发带来的利润增速低于股本扩张速度，原有股东每一股分到的盈利反而下降。同时，EPS 反映的是归属每股的账面盈利，并不等于公司实际派发到手的现金股息。"
+        ],
+        "takeaway": "看盈利增长不能只看利润总额，必须核对同期加权平均普通股股数是否同步扩张。",
+        "sourceLabel": "IFRS Foundation · IAS 33 Earnings per Share",
+        "sourceUrl": "https://www.ifrs.org/issued-standards/list-of-standards/ias-33-earnings-per-share/"
       }
     },
     {
       "id": "FIN-PE",
       "name": "市盈率及其局限",
       "core": true,
-      "prerequisites": ["FIN-EPS"],
+      "prerequisites": [
+        "FIN-EPS"
+      ],
       "objectives": [
         {
           "id": "FIN-PE-O1",
@@ -500,17 +854,25 @@
         {
           "objectiveId": "FIN-PE-O1",
           "criterionId": "FIN-PE-C1",
-          "passageIds": ["P-PE", "P-EPS"]
+          "passageIds": [
+            "P-PE",
+            "P-EPS"
+          ]
         },
         {
           "objectiveId": "FIN-PE-O2",
           "criterionId": "FIN-PE-C2",
-          "passageIds": ["P-LIMIT"]
+          "passageIds": [
+            "P-LIMIT"
+          ]
         },
         {
           "objectiveId": "FIN-PE-O3",
           "criterionId": "FIN-PE-C3",
-          "passageIds": ["P-LIMIT", "P-PE"]
+          "passageIds": [
+            "P-LIMIT",
+            "P-PE"
+          ]
         }
       ],
       "zhihuQuestions": [
@@ -554,6 +916,18 @@
         "optionA": "可以，5 倍意味着回本周期极短，安全边际更高",
         "optionB": "不能，历史高点盈利一旦回落，低静态倍数反而可能是周期高点信号",
         "lensPreview": "低市盈率与盈利周期"
+      },
+      "domainTag": "估值与周期",
+      "readingBrief": {
+        "title": "市盈率跌到个位数，为什么未必等于便宜",
+        "lead": "市盈率是当前股价除以每股收益，它依赖分母的可持续性，而非一个脱离行业周期的静态分数。",
+        "paragraphs": [
+          "在航运、存储芯片或大宗商品等强周期行业，行业景气极度高涨时盈利会冲上阶段峰值，把当期 P/E 压到看似极低的 4 到 6 倍。此时市场往往已经在提前定价下一阶段的供需反转与盈利回落。",
+          "此外，跨公司比较市盈率必须核对 EPS 的统计区间（如 TTM 滚动十二个月与预期值不能混用）和币种口径，且亏损或微利公司无法直接用普通正盈利倍数排序。"
+        ],
+        "takeaway": "低市盈率只是筛查起点，必须拆开分母盈利是否处在周期高点，以及口径是否一致。",
+        "sourceLabel": "U.S. SEC & FINRA · P/E Ratio & Value Investing",
+        "sourceUrl": "https://www.investor.gov/introduction-investing/investing-basics/glossary/price-earnings-pe-ratio"
       }
     },
     {
@@ -608,17 +982,24 @@
         {
           "objectiveId": "FIN-LEV-O1",
           "criterionId": "FIN-LEV-C1",
-          "passageIds": ["P-LEV-RESET"]
+          "passageIds": [
+            "P-LEV-RESET"
+          ]
         },
         {
           "objectiveId": "FIN-LEV-O2",
           "criterionId": "FIN-LEV-C2",
-          "passageIds": ["P-LEV-DRAG"]
+          "passageIds": [
+            "P-LEV-DRAG"
+          ]
         },
         {
           "objectiveId": "FIN-LEV-O3",
           "criterionId": "FIN-LEV-C3",
-          "passageIds": ["P-LEV-RESET", "P-LEV-DRAG"]
+          "passageIds": [
+            "P-LEV-RESET",
+            "P-LEV-DRAG"
+          ]
         }
       ],
       "zhihuQuestions": [
@@ -651,6 +1032,834 @@
         "optionA": "接近 100 港元，涨跌基本相互抵消",
         "optionB": "明显低于 100 港元，只剩约 96 港元",
         "lensPreview": "单日杠杆的复位损耗"
+      },
+      "domainTag": "杠杆与波动",
+      "readingBrief": {
+        "title": "为什么单日两倍杠杆产品在震荡市里会越拿越亏",
+        "lead": "单日杠杆 ETF 的追踪目标是「当日涨跌幅的固定倍数」，而不是跨越多天或数年的累计倍数。",
+        "paragraphs": [
+          "为了在每个交易日开盘时维持 2 倍敞口，基金管理人必须在每日收盘后按最新净值重新调整仓位（每日复位）。这使多日持有结果取决于逐日涨跌幅的连乘，而不是起点到终点的简单涨跌幅。",
+          "当标的先跌 10% 再涨 10% 时，标的净值从 100 变为 99，几乎走平；但 2 倍杠杆产品先跌 20% 至 80，次日反弹 20% 只能回到 96。震荡轮次越多、单日波幅越大，复利衰减（波动率损耗）越显著。"
+        ],
+        "takeaway": "每日复位机制让高波动震荡持续侵蚀净值，单日杠杆产品是短期交易工具而非长期底仓。",
+        "sourceLabel": "U.S. SEC / Investor.gov · Leveraged and Inverse ETFs",
+        "sourceUrl": "https://www.investor.gov/introduction-investing/investor-alerts-bulletins/updated-investor-bulletin-leveraged-and-inverse-etfs"
+      }
+    },
+    {
+      "id": "FIN-INFLATION",
+      "name": "存款与真实购买力",
+      "core": false,
+      "level": 1,
+      "stageLabel": "01 · 直觉反差",
+      "domainTag": "宏观与购买力",
+      "prerequisites": [],
+      "objectives": [
+        {
+          "id": "O-INF-1",
+          "description": "区分账面名义余额增长与剔除通胀后的真实购买力变化"
+        },
+        {
+          "id": "O-INF-2",
+          "description": "在名义利率低于通胀率时识别负实际利率的长期复利侵蚀"
+        },
+        {
+          "id": "O-INF-3",
+          "description": "说明长期储蓄评估需结合同期物价与资金期限，不凭单一账面数字下结论"
+        }
+      ],
+      "misconceptions": [
+        "只要存款利息是正数、账户数字变大，财富就一定在保值增值",
+        "3% 通胀看起来不大，十年下来只少掉一点点购买力"
+      ],
+      "query": "通货膨胀 购买力 实际利率 名义利率 存款",
+      "rubric": {
+        "id": "R-FIN-INFLATION",
+        "version": "R-FIN-INFLATION/2026-12-02-v1",
+        "criteria": [
+          {
+            "id": "FIN-INF-C1",
+            "description": "区分名义余额增长与扣除物价涨幅后的实际购买力",
+            "critical": true
+          },
+          {
+            "id": "FIN-INF-C2",
+            "description": "说明当名义利率低于通胀率时实际回报为负，且复利会随年限放大购买力缩水",
+            "critical": true
+          },
+          {
+            "id": "FIN-INF-C3",
+            "description": "指出评估长期储蓄方案时应同时核对名义收益与同期物价水平，不凭账面数字下结论",
+            "critical": false
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "O-INF-1",
+          "criterionId": "FIN-INF-C1",
+          "passageIds": [
+            "P-INF-POWER"
+          ]
+        },
+        {
+          "objectiveId": "O-INF-2",
+          "criterionId": "FIN-INF-C2",
+          "passageIds": [
+            "P-INF-POWER",
+            "P-INF-FIXED"
+          ]
+        },
+        {
+          "objectiveId": "O-INF-3",
+          "criterionId": "FIN-INF-C3",
+          "passageIds": [
+            "P-INF-FIXED"
+          ]
+        }
+      ],
+      "zhihuQuestions": [
+        {
+          "id": "ZQ-INF-1",
+          "title": "为什么很多人拼命存钱，却越存越穷，这个悖论的底层是什么？",
+          "url": "https://www.zhihu.com/question/2041616947498963589",
+          "role": "hook",
+          "verifiedAt": "2026-12-02",
+          "source": "live_api",
+          "teaser": "存折数字每年都在变大，为什么能买到的东西反而变少了。"
+        },
+        {
+          "id": "ZQ-INF-2",
+          "title": "一个人要有多少存款，才敢拒绝一份不合适的工作？",
+          "url": "https://www.zhihu.com/question/2108888358076114043",
+          "role": "transfer",
+          "verifiedAt": "2026-12-02",
+          "source": "live_api",
+          "teaser": "算安全垫时，五年后的 50 万和今天的 50 万购买力并不相同。"
+        }
+      ],
+      "starterHook": {
+        "hookHeadline": "10 万存银行每年给 2% 利息，物价每年涨 3%，十年后你是变富了还是变穷了？",
+        "hookSubtitle": "账面数字从 10 万涨到 12.19 万，但实际能换到的商品量正在悄悄缩水。",
+        "goal": "分清账面余额增长与真实购买力，看懂实际利率如何随时间复利。",
+        "why": "只看正利息而忽略通胀，会让长期现金规划在不知不觉中承受负实际回报。",
+        "scenario": "你把 10 万元存进年化 2% 的定期，连续滚存 10 年，到期账户数字约 12.19 万元。同期日常物价与服务价格按每年 3% 温和上涨。",
+        "prompt": "十年后取出这笔钱时，直觉上你的真实购买力发生了什么变化？",
+        "optionA": "赚了 2 万多利息，至少比当初那 10 万更值钱",
+        "optionB": "账户数字变大了，但能买到的东西反而比十年前少了近一成",
+        "lensPreview": "名义数字与真实购买力"
+      },
+      "readingBrief": {
+        "title": "存款利率 2% 与物价涨 3% 并存时，购买力去了哪里",
+        "lead": "账面金额变多并不等于购买力变强，决定你买得起多少东西的是剔除物价涨幅后的实际回报。",
+        "paragraphs": [
+          "名义利率衡量货币数量增加了多少，实际利率衡量扣除通货膨胀后真实购买力增加了多少。当存款年利率为 2%、物价年涨 3% 时，每一年的实际购买力都在以约 -0.97% 的速度萎缩。",
+          "单看一年差距不到 1%，很容易被忽略；但在 10 年到 20 年的时间尺度上，复利会把这道缺口持续拉大。十年前 10 万元对应的商品篮子，十年后需要约 13.44 万元才能买到，而存款本息只有 12.19 万元。"
+        ],
+        "takeaway": "评估任何长期现金或固定收益方案，先用名义收益率减通胀估算实际购买力变化。",
+        "sourceLabel": "U.S. SEC / Investor.gov · Inflation Risk",
+        "sourceUrl": "https://www.investor.gov/introduction-investing/investing-basics/glossary/inflation"
+      }
+    },
+    {
+      "id": "FIN-BOND-RATE",
+      "name": "利率与债券价格",
+      "core": false,
+      "level": 1,
+      "stageLabel": "01 · 直觉反差",
+      "domainTag": "债市与利率",
+      "prerequisites": [],
+      "objectives": [
+        {
+          "id": "O-BOND-1",
+          "description": "解释市场利率上升为何导致存量固定利率债券价格下跌"
+        },
+        {
+          "id": "O-BOND-2",
+          "description": "说明久期越长对利率越敏感，以及债基净值波动与底层持仓结构的关系"
+        },
+        {
+          "id": "O-BOND-3",
+          "description": "核查债基久期及是否含可转债/股票仓位以区分波动来源"
+        }
+      ],
+      "misconceptions": [
+        "买国债和纯债基金只要不违约就只涨不跌，不可能出现净值回撤",
+        "市场利率上涨是利好，所以手里的老债基应该涨得更快"
+      ],
+      "query": "债券基金 市场利率 债券价格 久期 回撤",
+      "rubric": {
+        "id": "R-FIN-BOND-RATE",
+        "version": "R-FIN-BOND-RATE/2026-12-02-v1",
+        "criteria": [
+          {
+            "id": "FIN-BOND-C1",
+            "description": "说明存量固定票息债券的交易价格与市场利率呈反向变动",
+            "critical": true
+          },
+          {
+            "id": "FIN-BOND-C2",
+            "description": "解释新债票息变高如何压低旧债市价，以及长久期债基对利率更敏感",
+            "critical": true
+          },
+          {
+            "id": "FIN-BOND-C3",
+            "description": "指出核查债基回撤时需同时确认久期与是否含可转债/股票仓位",
+            "critical": false
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "O-BOND-1",
+          "criterionId": "FIN-BOND-C1",
+          "passageIds": [
+            "P-BOND-INV"
+          ]
+        },
+        {
+          "objectiveId": "O-BOND-2",
+          "criterionId": "FIN-BOND-C2",
+          "passageIds": [
+            "P-BOND-INV",
+            "P-BOND-DUR"
+          ]
+        },
+        {
+          "objectiveId": "O-BOND-3",
+          "criterionId": "FIN-BOND-C3",
+          "passageIds": [
+            "P-BOND-DUR"
+          ]
+        }
+      ],
+      "zhihuQuestions": [
+        {
+          "id": "ZQ-BOND-1",
+          "title": "请问可否通俗易懂的讲一下，债券基金的涨跌和什么有关系么？低风险的债券基金有可能损失本金么？",
+          "url": "https://www.zhihu.com/question/429046614",
+          "role": "hook",
+          "verifiedAt": "2026-12-02",
+          "source": "live_api",
+          "teaser": "买的都是国债和高等级信用债，没发生违约，为什么净值也会连跌。"
+        },
+        {
+          "id": "ZQ-BOND-2",
+          "title": "买了债基，去年赚了一点，今年一直在跌，今年债基怎么跌的这么厉害？",
+          "url": "https://www.zhihu.com/question/13568758900",
+          "role": "transfer",
+          "verifiedAt": "2026-12-02",
+          "source": "live_api",
+          "teaser": "分清利率上行导致的久期回撤，与二级债基混入权益资产的波动。"
+        }
+      ],
+      "starterHook": {
+        "hookHeadline": "纯债基金买的都是国债和高等级债券，没有违约，为什么市场利率一涨它反而会跌？",
+        "hookSubtitle": "把手里的旧债放进二级市场转手，你会立刻看清利率与债价的跷跷板。",
+        "goal": "理解固定票息债券价格与市场利率的反向机制，以及期限长短对波动的影响。",
+        "why": "把「低风险债基」误当成保本存款，往往会在利率上行期因为看不懂回撤而误判卖在低点。",
+        "scenario": "你手里有一张面值 100 元、每年固定给 3 元利息（3% 票息）的 10 年期国债。第二天市场利率突然涨到 4%，现在新发行的同期限国债每年能给 4 元利息。",
+        "prompt": "如果你现在想把手里这张 3% 的旧国债转手卖给别人，对方愿意出多少钱？",
+        "optionA": "还是按 100 元原价买，毕竟国债不会违约",
+        "optionB": "必须打折降价才有人接手，因为买新债利息更高",
+        "lensPreview": "利率与债价的跷跷板"
+      },
+      "readingBrief": {
+        "title": "没有违约的纯债基金，为什么会在加息或利率上行期回撤",
+        "lead": "债券不是存折。开放式债基每天按二级市场交易价格估值，而存量债价与市场利率方向相反。",
+        "paragraphs": [
+          "当你持有票面利率固定为 3% 的老债券，而市场新发行同类债券的利率升至 4% 时，老债券在剩余期限内每年都会少拿 1% 的利息。为了让买家愿意接手，老债券的市场价格必须折价下跌，使新买家的综合到期收益率重新对齐 4%。",
+          "债券剩余期限（久期）越长，这份每年少拿 1% 的折价需要折现的年数就越多，价格跌幅也就越大。此外，部分名字带「债」的二级债基或可转债基金还允许配置股票，看懂回撤前应先查持仓与久期。"
+        ],
+        "takeaway": "市场利率涨、老债券跌，期限越长波动越大；买债基先看久期和是否含股票/转债仓位。",
+        "sourceLabel": "U.S. SEC / Investor.gov · Bonds & Interest Rate Risk",
+        "sourceUrl": "https://www.investor.gov/introduction-investing/investing-basics/investment-products/bonds-or-fixed-income-products/bonds"
+      }
+    },
+    {
+      "id": "FIN-APR-IRR",
+      "name": "名义费率与真实年化利率",
+      "core": false,
+      "level": 2,
+      "stageLabel": "02 · 账本与回报",
+      "domainTag": "借贷与利率",
+      "prerequisites": [
+        "FIN-INFLATION"
+      ],
+      "objectives": [
+        {
+          "id": "O-APR-1",
+          "description": "解释按初始全额收手续费的分期为何使真实年化利率（IRR/APR）远高于名义费率"
+        },
+        {
+          "id": "O-APR-2",
+          "description": "统一用考虑现金流时间点的有效年化口径比较分期成本或长期储蓄险收益"
+        },
+        {
+          "id": "O-APR-3",
+          "description": "核对有效年化利率 IRR/APR 而不盲信宣传单利或月费率"
+        }
+      ],
+      "misconceptions": [
+        "月费率 0.5% 乘以 12 个月就是年化 6%，很划算",
+        "储蓄险宣传单利 4.5% 和年化复利 4.5% 差不多"
+      ],
+      "query": "分期 实际年化利率 IRR APR 月费率 储蓄险 单利 复利",
+      "rubric": {
+        "id": "R-FIN-APR-IRR",
+        "version": "R-FIN-APR-IRR/2026-12-02-v1",
+        "criteria": [
+          {
+            "id": "FIN-APR-C1",
+            "description": "指出按期归还本金导致实际平均占用的本金远低于初始借款总额",
+            "critical": true
+          },
+          {
+            "id": "FIN-APR-C2",
+            "description": "说明全额计息/收手续费下真实年化利率（IRR/APR）接近名义费率的两倍",
+            "critical": true
+          },
+          {
+            "id": "FIN-APR-C3",
+            "description": "强调比较借贷或长期储蓄方案时应统一核对 IRR/APR 而非宣传单利或月费率",
+            "critical": false
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "O-APR-1",
+          "criterionId": "FIN-APR-C1",
+          "passageIds": [
+            "P-APR-BASE"
+          ]
+        },
+        {
+          "objectiveId": "O-APR-2",
+          "criterionId": "FIN-APR-C2",
+          "passageIds": [
+            "P-APR-BASE",
+            "P-APR-TIME"
+          ]
+        },
+        {
+          "objectiveId": "O-APR-3",
+          "criterionId": "FIN-APR-C3",
+          "passageIds": [
+            "P-APR-TIME"
+          ]
+        }
+      ],
+      "zhihuQuestions": [
+        {
+          "id": "ZQ-APR-1",
+          "title": "储蓄保险怎么样？",
+          "url": "https://www.zhihu.com/question/13367716973",
+          "role": "hook",
+          "verifiedAt": "2026-12-02",
+          "source": "live_api",
+          "teaser": "去掉单利与保额增速的话术，按现金流时间点算出的真实复利 IRR 是多少。"
+        },
+        {
+          "id": "ZQ-APR-2",
+          "title": "信用卡近一年减少 3400 万张，信用卡为何逐渐失去吸引力？",
+          "url": "https://www.zhihu.com/question/2107163928622887904",
+          "role": "transfer",
+          "verifiedAt": "2026-12-02",
+          "source": "live_api",
+          "teaser": "看清月手续费 0.6% 的分期账单背后，为什么真实资金成本接近 13%。"
+        }
+      ],
+      "starterHook": {
+        "hookHeadline": "分期账单写着「月费率 0.5%」，按一年 12 个月算，你的真实借钱成本真是 6% 吗？",
+        "hookSubtitle": "你每个月都在还本金，但手续费却始终按最初借的那笔全额在收。",
+        "goal": "分清按初始总额算的名义费率与按实际占用本金算的真实年化利率（IRR/APR）。",
+        "why": "看懂资金占用时间，能一眼识别消费分期与储蓄险宣传里最常见的口径落差。",
+        "scenario": "你分 12 期借了 12,000 元，平台宣传「月费率仅 0.5%」，每月固定还 1,000 元本金加 60 元手续费，全年总计支付 720 元手续费。",
+        "prompt": "这笔分期换算成银行标准的真实年化利率（IRR），更接近下面哪一个？",
+        "optionA": "720 ÷ 12,000 = 6%，和年化 6% 的普通贷款一样",
+        "optionB": "接近 10.9%，因为后半年大部分本金其实已经还回去了",
+        "lensPreview": "真实资金占用与 IRR"
+      },
+      "readingBrief": {
+        "title": "「月费率 0.5%」为什么不是年化 6%",
+        "lead": "只要你在期间陆续归还本金，而利息或手续费始终按最初本金计算，名义费率就会把真实成本压缩近一半。",
+        "paragraphs": [
+          "假设借款 12,000 元分 12 期等额还本：第 1 个月你占用了 12,000 元，第 6 个月只剩 7,000 元，到第 12 个月手里只剩 1,000 元。全年平均下来，你实际占用的本金只有 6,500 元左右。",
+          "用 720 元总费用除以 6,500 元平均占用本金，真实资金成本立刻跳升到约 11%（精确内部收益率 IRR 约 10.9%）。同样地，长期储蓄险若用「单利」或「期末总收益除以年数」展示回报，也会掩盖资金锁定期内的真实复利年化水平。"
+        ],
+        "takeaway": "看到分期月费率、单利或总涨幅宣传时，统一折算成有效年化利率（IRR/APR）再做横向比较。",
+        "sourceLabel": "CFPB · Interest Rate vs. Annual Percentage Rate (APR)",
+        "sourceUrl": "https://www.consumerfinance.gov/ask-cfpb/what-is-the-difference-between-a-mortgage-interest-rate-and-an-apr-en-135/"
+      }
+    },
+    {
+      "id": "FIN-FX-CARRY",
+      "name": "利差与汇率波动",
+      "core": false,
+      "level": 2,
+      "stageLabel": "02 · 账本与回报",
+      "domainTag": "汇率与跨境",
+      "prerequisites": [
+        "FIN-INFLATION"
+      ],
+      "objectives": [
+        {
+          "id": "O-FX-1",
+          "description": "拆解跨境外币存款的总本币回报为外币利息与汇率变动之和"
+        },
+        {
+          "id": "O-FX-2",
+          "description": "评估汇率波动与购汇结汇点差如何抵消甚至反超境内外利差"
+        },
+        {
+          "id": "O-FX-3",
+          "description": "结合未来真实消费币种判断是否适合承担外币汇率敞口"
+        }
+      ],
+      "misconceptions": [
+        "美元定存给 4.5%，国内只有 1.8%，换过去存一年稳赚 2.7% 利差",
+        "汇率变动很小，不会影响高息存款的本金安全"
+      ],
+      "query": "美元存款 利差 汇率波动 购汇结汇 点差 汇率风险",
+      "rubric": {
+        "id": "R-FIN-FX-CARRY",
+        "version": "R-FIN-FX-CARRY/2026-12-02-v1",
+        "criteria": [
+          {
+            "id": "FIN-FX-C1",
+            "description": "拆清最终换回本币的收益等于外币利息加上汇率涨跌幅，再扣换汇点差",
+            "critical": true
+          },
+          {
+            "id": "FIN-FX-C2",
+            "description": "说明汇率单年 3%–5% 的常见波动足以抹平 2%–3% 的利差甚至造成本币亏损",
+            "critical": true
+          },
+          {
+            "id": "FIN-FX-C3",
+            "description": "指出是否适合持有外币应看未来是否有真实外币消费需求，而非只比较名义存款利率",
+            "critical": false
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "O-FX-1",
+          "criterionId": "FIN-FX-C1",
+          "passageIds": [
+            "P-FX-DIFF"
+          ]
+        },
+        {
+          "objectiveId": "O-FX-2",
+          "criterionId": "FIN-FX-C2",
+          "passageIds": [
+            "P-FX-DIFF",
+            "P-FX-RISK"
+          ]
+        },
+        {
+          "objectiveId": "O-FX-3",
+          "criterionId": "FIN-FX-C3",
+          "passageIds": [
+            "P-FX-RISK"
+          ]
+        }
+      ],
+      "zhihuQuestions": [
+        {
+          "id": "ZQ-FX-1",
+          "title": "如何看待美元兑人民币降至 6.65？",
+          "url": "https://www.zhihu.com/question/2099954876646175687",
+          "role": "hook",
+          "verifiedAt": "2026-12-02",
+          "source": "live_api",
+          "teaser": "冲着 4.5% 美元利息去换汇，结果人民币升值几个点后总账怎么算。"
+        },
+        {
+          "id": "ZQ-FX-2",
+          "title": "人民币升破 6.65 后，央行出手上调外汇存准率，如何看待人民币汇率未来的走势以及政策预期？",
+          "url": "https://www.zhihu.com/question/2100893726981579290",
+          "role": "transfer",
+          "verifiedAt": "2026-12-02",
+          "source": "live_api",
+          "teaser": "拆解境内外利差与汇率预期变化之间的拉扯。"
+        }
+      ],
+      "starterHook": {
+        "hookHeadline": "美元定存利率 4.5% 明显高于国内 1.8%，换汇存一年再换回人民币，为什么反而可能亏钱？",
+        "hookSubtitle": "你赚的是确定的外币利息，但承担的是不确定的汇率波动与双边点差。",
+        "goal": "学会把跨境高息产品的回报拆成「外币利息 + 汇率变化 - 换汇成本」三本账。",
+        "why": "忽略计价货币的切换，很容易把「带汇率敞口的套息交易」误当成无风险高息存款。",
+        "scenario": "你用人民币在 7.20 汇率处购汇买入美元，存入年化 4.5% 的 1 年期美元定存。一年后连本带息换回人民币时，美元兑人民币跌到 6.85，同时一来一回银行购汇结汇点差合计约 0.4%。",
+        "prompt": "如果这笔钱最终要换回人民币在国内花，一年后你的本币结果更接近哪一种？",
+        "optionA": "肯定跑赢国内 1.8% 存款，因为美元利息多给了 2.7%",
+        "optionB": "不仅没跑赢国内存款，换回人民币反而比当初本金还少",
+        "lensPreview": "利差收益与汇率敞口"
+      },
+      "readingBrief": {
+        "title": "为什么 4.5% 的美元定存换回人民币可能跑输 1.8% 存款",
+        "lead": "跨境存高息外币并不是单纯赚利差，它的本质是一笔不带汇率对冲的套息敞口。",
+        "paragraphs": [
+          "如果你的最终消费或负债以人民币计价，美元定存一年后的真实回报必须折算回人民币检验：近似等于「美元利率 + 美元兑人民币汇率涨跌幅 - 购汇与结汇双边点差」。",
+          "境内外利差往往只有 2% 到 3%，但主要货币对在一年内出现 4% 至 6% 的汇率波动非常常见。一旦美元贬值超过利差减去点差的空间，赚到的利息就会被汇率回撤全部吃掉甚至伤及本币本金。反之，如果本来就有留学或海外刚性美元支出，则另当别论。"
+        ],
+        "takeaway": "比较不同币种利率前先确认最终花在哪种货币上；无外币刚需时，利差不是无风险套利。",
+        "sourceLabel": "Bank for International Settlements (BIS) · Carry Trades & FX Risk",
+        "sourceUrl": "https://www.bis.org/publ/qtrpdf/r_qt1009e.htm"
+      }
+    },
+    {
+      "id": "FIN-DIVIDEND-TRAP",
+      "name": "股息率、除息与派息来源",
+      "core": false,
+      "level": 3,
+      "stageLabel": "03 · 结构与成本",
+      "domainTag": "分红与现金流",
+      "prerequisites": [
+        "FIN-PROFIT"
+      ],
+      "objectives": [
+        {
+          "id": "O-DIV-1",
+          "description": "说明除息日股价下调机制，区分现金分红与无风险额外利息"
+        },
+        {
+          "id": "O-DIV-2",
+          "description": "通过派息率、自由现金流与历史股息率分母变化识别高股息陷阱"
+        },
+        {
+          "id": "O-DIV-3",
+          "description": "从分红加除息后股价变动的总回报视角评估红利资产"
+        }
+      ],
+      "misconceptions": [
+        "分红就像银行发利息，买进高股息股票只要等到除息日就能白赚 8%",
+        "股息率榜单排第一的公司一定是最安全、最适合长期收息的"
+      ],
+      "query": "高股息 除息 派息率 自由现金流 股息陷阱 分红",
+      "rubric": {
+        "id": "R-FIN-DIVIDEND-TRAP",
+        "version": "R-FIN-DIVIDEND-TRAP/2026-12-02-v1",
+        "criteria": [
+          {
+            "id": "FIN-DIV-C1",
+            "description": "解释除息时公司资产减少与参考股价相应下调，分红本身不等于凭空增值",
+            "critical": true
+          },
+          {
+            "id": "FIN-DIV-C2",
+            "description": "指出静态高股息率可能源于股价因业绩恶化大跌，需核查派息率与自由现金流可持续性",
+            "critical": true
+          },
+          {
+            "id": "FIN-DIV-C3",
+            "description": "强调评估红利资产应看分红加股价变动的总回报，而非孤立的静态股息率数字",
+            "critical": false
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "O-DIV-1",
+          "criterionId": "FIN-DIV-C1",
+          "passageIds": [
+            "P-DIV-EX"
+          ]
+        },
+        {
+          "objectiveId": "O-DIV-2",
+          "criterionId": "FIN-DIV-C2",
+          "passageIds": [
+            "P-DIV-EX",
+            "P-DIV-TRAP"
+          ]
+        },
+        {
+          "objectiveId": "O-DIV-3",
+          "criterionId": "FIN-DIV-C3",
+          "passageIds": [
+            "P-DIV-EX"
+          ]
+        }
+      ],
+      "zhihuQuestions": [
+        {
+          "id": "ZQ-DIV-1",
+          "title": "普通人靠高股息股票吃分红养老，现实可行吗？",
+          "url": "https://www.zhihu.com/question/2089280469854581151",
+          "role": "hook",
+          "verifiedAt": "2026-12-02",
+          "source": "live_api",
+          "teaser": "分红到账的那一刻，为什么账户总市值并没有多出那笔钱。"
+        },
+        {
+          "id": "ZQ-DIV-2",
+          "title": "靠高股息股票吃利息，真的适合普通人吗？",
+          "url": "https://www.zhihu.com/question/2085172189242844834",
+          "role": "transfer",
+          "verifiedAt": "2026-12-02",
+          "source": "live_api",
+          "teaser": "区分靠稳健自由现金流分红的企业，与股价腰斩撑出来的高股息幻觉。"
+        }
+      ],
+      "starterHook": {
+        "hookHeadline": "某只股票静态股息率高达 8%，除息当天股价同步下调，这笔分红到底是赚了还是左手倒右手？",
+        "hookSubtitle": "把「分红来源」和「股价为什么跌」拆开，才能分辨真红利和高息陷阱。",
+        "goal": "看清除息机制与静态股息率公式，用自由现金流与派息率检验分红可持续性。",
+        "why": "只按股息率从高到低选股，很容易买进业绩下滑、靠股价下跌被动撑高股息率的公司。",
+        "scenario": "一家传统行业公司过去一年每股分红 0.8 元，由于今年订单下滑，股价从 20 元跌到 10 元，行情软件上立刻显示「历史股息率 8%」。",
+        "prompt": "面对这个 8% 的静态股息率，哪种判断更接近事实？",
+        "optionA": "哪怕股价不涨，每年也能稳拿 8% 分红，比存银行划算",
+        "optionB": "8% 是用去年分红除以跌后的股价算出来的，若盈利继续下滑，明年分红与股价可能一起缩水",
+        "lensPreview": "除息机制与分红可持续性"
+      },
+      "readingBrief": {
+        "title": "高股息率从哪来：分清稳健现金牛与被动高息陷阱",
+        "lead": "现金分红本质上是把原本属于股东的公司账上现金，从公司口袋挪进股东个人账户。",
+        "paragraphs": [
+          "除息日当天，公司净资产减少相应金额，股票参考价也会同步扣除每股分红。如果没有后续盈利支撑股价修复（填权），单纯领到现金分红并不会让股东总资产增加，短期持股甚至还要承担股息税。",
+          "更隐蔽的误区在于静态股息率公式（过去 12 个月每股分红 ÷ 当前股价）。当企业竞争力下降、市场提前压低股价时，分母变小会让历史股息率显得极具诱惑力。真正可持续的高分红，必须由稳定的自由现金流和克制的派息率作底。"
+        ],
+        "takeaway": "看到异常高的历史股息率，先查股价是否因基本面恶化下跌，再核对自由现金流能否覆盖分红。",
+        "sourceLabel": "U.S. SEC / Investor.gov · Dividends & Ex-Dividend Dates",
+        "sourceUrl": "https://www.investor.gov/introduction-investing/investing-basics/glossary/ex-dividend-dates-when-are-you-entitled-stock-and"
+      }
+    },
+    {
+      "id": "FIN-INDEX-FEE",
+      "name": "基金费率与复利拖累",
+      "core": false,
+      "level": 3,
+      "stageLabel": "03 · 结构与成本",
+      "domainTag": "基金与成本",
+      "prerequisites": [
+        "FIN-INFLATION"
+      ],
+      "objectives": [
+        {
+          "id": "O-FEE-1",
+          "description": "计算并说明持续年化费率差在长期复利下对期末净资产的显著侵蚀"
+        },
+        {
+          "id": "O-FEE-2",
+          "description": "阐明高费率主动基金必须先跑赢费率差才能带来同等净回报的筛选边界"
+        },
+        {
+          "id": "O-FEE-3",
+          "description": "养成选基前核对招募说明书费率表与申赎成本的习惯"
+        }
+      ],
+      "misconceptions": [
+        "年管理费 1.5% 和 0.15% 只差 1.35%，长期持有影响很小",
+        "基金亏钱的年份不会收管理费"
+      ],
+      "query": "基金费率 管理费 指数基金 主动基金 复利损耗 净回报",
+      "rubric": {
+        "id": "R-FIN-INDEX-FEE",
+        "version": "R-FIN-INDEX-FEE/2026-12-02-v1",
+        "criteria": [
+          {
+            "id": "FIN-FEE-C1",
+            "description": "指出管理费等运作费用每日按净资产比例持续扣除，盈亏均收取",
+            "critical": true
+          },
+          {
+            "id": "FIN-FEE-C2",
+            "description": "说明 1% 以上的年费率差在 10–20 年复利下不仅扣走本金还吞噬未来复利，显著拉大期末差距",
+            "critical": true
+          },
+          {
+            "id": "FIN-FEE-C3",
+            "description": "强调高费率产品必须提供稳定超过费率差的超额收益才能证明其性价比，应先查招募说明书费率表",
+            "critical": false
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "O-FEE-1",
+          "criterionId": "FIN-FEE-C1",
+          "passageIds": [
+            "P-FEE-DRAG"
+          ]
+        },
+        {
+          "objectiveId": "O-FEE-2",
+          "criterionId": "FIN-FEE-C2",
+          "passageIds": [
+            "P-FEE-DRAG",
+            "P-FEE-COMPARE"
+          ]
+        },
+        {
+          "objectiveId": "O-FEE-3",
+          "criterionId": "FIN-FEE-C3",
+          "passageIds": [
+            "P-FEE-COMPARE"
+          ]
+        }
+      ],
+      "zhihuQuestions": [
+        {
+          "id": "ZQ-FEE-1",
+          "title": "主动型基金和指数基金有什么区别？",
+          "url": "https://www.zhihu.com/question/1909843112479659814",
+          "role": "hook",
+          "verifiedAt": "2026-12-02",
+          "source": "live_api",
+          "teaser": "除了基金经理选股与跟踪指数的区别，每年 1% 多的费率差二十年后差多少。"
+        },
+        {
+          "id": "ZQ-FEE-2",
+          "title": "指数基金和主动型基金你选哪个？",
+          "url": "https://www.zhihu.com/question/4514344926",
+          "role": "transfer",
+          "verifiedAt": "2026-12-02",
+          "source": "live_api",
+          "teaser": "把费率表放进二十年复利，看清高费率基金必须跨越的起跑线。"
+        }
+      ],
+      "starterHook": {
+        "hookHeadline": "主动基金综合年费 1.5% 与宽基指数 0.15% 只差 1.35%，持有二十年会吃掉多少最终收益？",
+        "hookSubtitle": "收益充满不确定性，但每天按净值扣除的运作费用是百分之百确定的。",
+        "goal": "量化持续费率差在长期复利下的拖累幅度，建立先核对费率表的筛选习惯。",
+        "why": "只盯历史一年冠军榜单而忽视每年确定的 1%–2% 运作费，往往在不知不觉中交出大块长期复利。",
+        "scenario": "两只基金投资前毛回报同为年化 8%，投入 10 万元持有 20 年。A 基金综合年费 0.15%，B 基金综合年费 1.50%。",
+        "prompt": "二十年到期时，仅这每年 1.35% 的费率差，会让两只基金的期末总资产相差大约多少？",
+        "optionA": "差不多 2.7 万元左右（10 万 × 1.35% × 20 年）",
+        "optionB": "超过 10 万元，因为每年被扣走的费用同时失去了后面的复利增长",
+        "lensPreview": "确定性费率与复利拖累"
+      },
+      "readingBrief": {
+        "title": "1.35% 的年费差，二十年为何会拉开一整倍本金的差距",
+        "lead": "基金运作费用每天从基金资产中计提，它不仅减少当年收益，更抹掉了被扣金额未来数十年的复利。",
+        "paragraphs": [
+          "假设毛年化回报为 8%、本金 10 万元持有 20 年：年费 0.15% 的低费率指数基金（净回报 7.85%）期末约 45.3 万元；而年费 1.50% 的基金（净回报 6.50%）期末约 35.2 万元，两者相差超过 10 万元，接近初始本金本身。",
+          "U.S. SEC 的投资者公告反复提醒：高费率基金并没有原罪，但它必须每年稳定跑赢基准至少同等费率差，投资者拿到的净回报才刚刚打平。面对不确定的超额收益，先看招募说明书的费率表是成本最低的防线。"
+        ],
+        "takeaway": "复利既能放大收益，也会放大确定性的年化费率；比较长期基金先比净费率。",
+        "sourceLabel": "U.S. SEC / Investor.gov · How Fees and Expenses Affect Your Portfolio",
+        "sourceUrl": "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins/updated"
+      }
+    },
+    {
+      "id": "FIN-DIVERSIFY",
+      "name": "资产相关性与组合分散",
+      "core": false,
+      "level": 4,
+      "stageLabel": "04 · 估值与周期",
+      "domainTag": "配置与风险",
+      "prerequisites": [
+        "FIN-BOND-RATE",
+        "FIN-PE"
+      ],
+      "objectives": [
+        {
+          "id": "O-DIVR-1",
+          "description": "区分持仓数量增加与真正的低相关性资产分散，识别同主题伪分散"
+        },
+        {
+          "id": "O-DIVR-2",
+          "description": "界定分散投资对非系统性风险与全市场系统性风险的作用边界"
+        },
+        {
+          "id": "O-DIVR-3",
+          "description": "结合跨大类资产配置与定期再平衡管理组合波动"
+        }
+      ],
+      "misconceptions": [
+        "同时买 5 只不同基金公司的科技/半导体基金，就已经做到分散风险了",
+        "只要组合足够分散，遇到熊市就一定不会亏钱"
+      ],
+      "query": "分散投资 相关性 资产配置 同涨同跌 再平衡 系统性风险",
+      "rubric": {
+        "id": "R-FIN-DIVERSIFY",
+        "version": "R-FIN-DIVERSIFY/2026-12-02-v1",
+        "criteria": [
+          {
+            "id": "FIN-DIVR-C1",
+            "description": "指出有效分散的核心在于资产间低相关性，而非简单堆砌多只同驱动因子的产品",
+            "critical": true
+          },
+          {
+            "id": "FIN-DIVR-C2",
+            "description": "解释为何同产业链/同风格的多只基金在下跌时会同步回撤（伪分散）",
+            "critical": true
+          },
+          {
+            "id": "FIN-DIVR-C3",
+            "description": "说明大类资产配置与定期再平衡的作用，同时明确分散不能消除全市场系统性风险",
+            "critical": false
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "O-DIVR-1",
+          "criterionId": "FIN-DIVR-C1",
+          "passageIds": [
+            "P-DIV-CORR"
+          ]
+        },
+        {
+          "objectiveId": "O-DIVR-2",
+          "criterionId": "FIN-DIVR-C2",
+          "passageIds": [
+            "P-DIV-CORR",
+            "P-DIV-LIMIT"
+          ]
+        },
+        {
+          "objectiveId": "O-DIVR-3",
+          "criterionId": "FIN-DIVR-C3",
+          "passageIds": [
+            "P-DIV-LIMIT"
+          ]
+        }
+      ],
+      "zhihuQuestions": [
+        {
+          "id": "ZQ-DIVR-1",
+          "title": "在股市中，集中投资，还是分散投资哪个更可靠？",
+          "url": "https://www.zhihu.com/question/2091545901735076277",
+          "role": "hook",
+          "verifiedAt": "2026-12-02",
+          "source": "live_api",
+          "teaser": "买了十只不同名字的基金，为什么一跌起来依然齐刷刷全绿。"
+        },
+        {
+          "id": "ZQ-DIVR-2",
+          "title": "投资应该分散还是集中？",
+          "url": "https://www.zhihu.com/question/1966604646811406346",
+          "role": "transfer",
+          "verifiedAt": "2026-12-02",
+          "source": "live_api",
+          "teaser": "拆清「买得多」和「相关性低」的区别，以及分散的真实边界。"
+        }
+      ],
+      "starterHook": {
+        "hookHeadline": "同时买 5 只不同基金公司的芯片、AI、算力和科技 ETF，为什么大跌时依然一起回撤？",
+        "hookSubtitle": "分散风险看的不是你买了几个代码，而是它们背后受不受同一股风吹动。",
+        "goal": "理解资产相关性如何决定组合真实分散度，并看清跨大类资产配置与再平衡的边界。",
+        "why": "把同一条产业链拆成五只基金持有，只会增加管理复杂度，却没有真正降低组合波动。",
+        "scenario": "一位投资者为了「不把鸡蛋放进一个篮子」，把资金平均买进 5 只不同基金经理管理的芯片、AI 硬件、科创板、算力与消费电子主题基金。",
+        "prompt": "当全球利率预期上调或科技周期回调时，这套组合的真实分散效果如何？",
+        "optionA": "跨了 5 只基金和 5 位经理，已经能明显平滑掉大部分波动",
+        "optionB": "底层高度暴露在同一科技估值与景气因子上，属于同涨同跌的伪分散",
+        "lensPreview": "相关性与有效分散边界"
+      },
+      "readingBrief": {
+        "title": "买五只不同名字的基金，为什么依然可能是在押同一张牌",
+        "lead": "有效分散不取决于持仓个数，而取决于不同资产在宏观冲击下是否按不同方向或节奏波动。",
+        "paragraphs": [
+          "如果五只基金虽然名称与管理人各异，但前十大重仓股高度重合、或同样依赖科技景气与低利率估值环境，它们之间的相关性就会接近 1。平时看着分散，一遇行业逆风便会同步回撤。",
+          "真正的分散通常跨两层展开：先在股票、债券、现金等收益驱动机制不同的大类资产间做配置，再在大类内部跨行业与区域分散，并定期再平衡。同时也要保留清醒边界：分散能显著削弱单一公司或单一行业的非系统性风险，但无法保证盈利，也不能消除系统性熊市波动。"
+        ],
+        "takeaway": "检验组合是否真正分散，别数基金数量，要穿透看底层重仓与宏观驱动因子是否高度重叠。",
+        "sourceLabel": "U.S. SEC / Investor.gov · Asset Allocation, Diversification, and Rebalancing",
+        "sourceUrl": "https://www.investor.gov/additional-resources/general-resources/publications-research/info-sheets/beginners-guide-asset"
       }
     }
   ]

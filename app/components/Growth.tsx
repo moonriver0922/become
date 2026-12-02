@@ -47,69 +47,135 @@ export default function Growth({
 
       {progress && progress.nodes.length > 0 && (
         <div className="panel capability-map">
-          <h2>认知能力脉络图</h2>
-          <div className="node-chain">
-            {progress.nodes.map((node, i) => (
-              <div
-                key={node.id}
-                className={
-                  "node-step " +
-                  node.status +
-                  (node.needsConsolidation ? " consolidate" : "")
-                }
-              >
-                <div className="node-step-head">
-                  <span className={"stage-pill level-" + (node.level ?? 2)}>
-                    {node.stageLabel || `L${i + 1}`}
-                  </span>
-                  <span className="pill node-badge">
-                    {node.needsConsolidation
-                      ? "待巩固"
-                      : TIER_TEXT[node.status] || "待探索"}
-                  </span>
-                </div>
-                <strong>{node.name}</strong>
-                {node.hookHeadline && (
-                  <p className="node-desc">{node.hookHeadline}</p>
-                )}
-                <div className="node-step-actions">
-                  {node.dueRecall ? (
-                    <button
-                      className="secondary"
-                      disabled={busy || !state.config.configured}
-                      onClick={() =>
-                        void run("recall", node.dueRecall!.sessionId, {
-                          recallId: node.dueRecall!.recallId,
-                        })
-                      }
-                    >
-                      24h 回访
-                    </button>
-                  ) : (
-                    <button
-                      className="text-button"
-                      disabled={busy || !state.config.configured}
-                      onClick={() =>
-                        void run("create", null, {
-                          nodeId: node.id,
-                          instantStart: true,
-                          ...(node.zhihuHook?.url
-                            ? { questionUrl: node.zhihuHook.url }
-                            : {}),
-                          preferences: { minutes: 10, depth: "practical" },
-                        })
-                      }
-                    >
-                      {node.status === "unseen"
-                        ? "开始探索 →"
-                        : node.needsConsolidation
-                          ? "重新巩固 →"
-                          : "换新场景 →"}
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
+          <div className="row capability-map-head">
+            <div>
+              <span className="eyebrow">
+                {progress.levelProfile.title} · 已独立验证{" "}
+                {progress.levelProfile.verifiedTotal}/{progress.nodes.length}
+              </span>
+              <h2>认知能力脉络图</h2>
+            </div>
+            <span className="pill status-pill">
+              Lv.{progress.levelProfile.current} / Lv.4
+            </span>
+          </div>
+          <p className="subtle capability-rule">
+            {progress.levelProfile.terminologyRule}{" "}
+            {progress.levelProfile.nextMilestoneText}
+          </p>
+
+          <div className="level-ladder-groups">
+            {progress.levelProfile.levels.map((lv) => {
+              const groupNodes = progress.nodes.filter(
+                (n) => (n.level ?? 2) === lv.level,
+              );
+              if (groupNodes.length === 0) return null;
+              return (
+                <section
+                  key={lv.level}
+                  className={
+                    "level-group-section" +
+                    (lv.level === progress.levelProfile.current
+                      ? " active-level"
+                      : "")
+                  }
+                >
+                  <div className="level-group-head">
+                    <div>
+                      <span className={"stage-pill level-" + lv.level}>
+                        {lv.title}
+                      </span>
+                      <span className="level-group-sub">{lv.subtitle}</span>
+                    </div>
+                    <span className="level-group-count">
+                      已验证 {lv.verifiedCount} / {lv.totalNodes}
+                    </span>
+                  </div>
+                  <div className="node-chain">
+                    {groupNodes.map((node) => (
+                      <div
+                        key={node.id}
+                        className={
+                          "node-step " +
+                          node.status +
+                          (node.needsConsolidation ? " consolidate" : "")
+                        }
+                      >
+                        <div className="node-step-head">
+                          {node.domainTag ? (
+                            <span className="domain-tag-chip">
+                              {node.domainTag}
+                            </span>
+                          ) : (
+                            <span
+                              className={"stage-pill level-" + (node.level ?? 2)}
+                            >
+                              {node.stageLabel || `Lv.${lv.level}`}
+                            </span>
+                          )}
+                          <span className="pill node-badge">
+                            {node.needsConsolidation
+                              ? "待巩固"
+                              : TIER_TEXT[node.status] || "待探索"}
+                          </span>
+                        </div>
+                        <strong>{node.name}</strong>
+                        {node.hookHeadline && (
+                          <p className="node-desc">{node.hookHeadline}</p>
+                        )}
+                        {node.readingBrief && (
+                          <details className="node-brief-toggle">
+                            <summary>知识短文</summary>
+                            <p className="node-brief-lead">
+                              {node.readingBrief.lead}
+                            </p>
+                            <p className="node-brief-takeaway">
+                              {node.readingBrief.takeaway}
+                            </p>
+                          </details>
+                        )}
+                        <div className="node-step-actions">
+                          {node.dueRecall ? (
+                            <button
+                              className="secondary"
+                              disabled={busy || !state.config.configured}
+                              onClick={() =>
+                                void run("recall", node.dueRecall!.sessionId, {
+                                  recallId: node.dueRecall!.recallId,
+                                })
+                              }
+                            >
+                              24h 回访
+                            </button>
+                          ) : (
+                            <button
+                              className="text-button"
+                              disabled={busy || !state.config.configured}
+                              onClick={() =>
+                                void run("create", null, {
+                                  nodeId: node.id,
+                                  instantStart: true,
+                                  ...(node.zhihuHook?.url
+                                    ? { questionUrl: node.zhihuHook.url }
+                                    : {}),
+                                  preferences: { minutes: 10, depth: "practical" },
+                                })
+                              }
+                            >
+                              {node.status === "unseen"
+                                ? "开始探索 →"
+                                : node.needsConsolidation
+                                  ? "重新巩固 →"
+                                  : "换新场景 →"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
           </div>
         </div>
       )}

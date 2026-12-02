@@ -3,9 +3,15 @@ import { useState, useRef, useEffect } from "react";
 import type { Run } from "./types";
 import VoiceInput from "./VoiceInput";
 import { loadInterest, saveInterest } from "../../src/client/interest-draft";
-import type { LearnerProgressSummary } from "../../src/domain/learner-model";
+import type {
+  LearnerLevel,
+  LearnerProgressSummary,
+} from "../../src/domain/learner-model";
 import type { CatalogEntry } from "../../src/server/finance-pack";
-import type { ZhihuDiscoveryResult } from "../../src/server/zhihu/questions";
+import type {
+  ZhihuDiscoveryResult,
+  ZhihuSearchResult,
+} from "../../src/server/zhihu/questions";
 
 type MinimalCatalogItem = Pick<CatalogEntry, "id" | "name" | "prerequisites"> &
   Partial<Omit<CatalogEntry, "id" | "name" | "prerequisites">>;
@@ -16,12 +22,35 @@ const TIER_LABEL: Record<string, string> = {
   retained: "隔天已复验",
 };
 
-const LIVE_ZHIHU_TOPICS = [
-  { label: "杠杆 ETF 损耗", query: "杠杆 ETF 亏损" },
-  { label: "高股息与周期", query: "高股息 价值陷阱" },
-  { label: "利润与现金流", query: "净利润 现金流" },
-  { label: "市值与股价", query: "股价低 估值低 市值" },
-];
+const LEVEL_ZHIHU_TOPICS: Record<
+  LearnerLevel,
+  { label: string; query: string }[]
+> = {
+  1: [
+    { label: "杠杆 ETF 损耗", query: "杠杆 ETF 亏损" },
+    { label: "债基为什么跌", query: "债券基金 为什么会跌" },
+    { label: "存款与通胀", query: "通货膨胀 存款 购买力" },
+    { label: "股价与市值", query: "股价低 估值低 市值" },
+  ],
+  2: [
+    { label: "分期与储蓄险 IRR", query: "分期 实际年化利率 IRR 储蓄险" },
+    { label: "美元存款与汇率", query: "美元定期存款 汇率风险" },
+    { label: "利润与现金流", query: "净利润 现金流 应收账款" },
+    { label: "杠杆 ETF 损耗", query: "杠杆 ETF 亏损" },
+  ],
+  3: [
+    { label: "高股息与除息", query: "高股息 除息 陷阱" },
+    { label: "指数与主动费率", query: "指数基金 主动基金 费率" },
+    { label: "增发摊薄 EPS", query: "增发 摊薄 每股收益" },
+    { label: "美元存款与汇率", query: "美元定期存款 汇率风险" },
+  ],
+  4: [
+    { label: "周期股低市盈率", query: "周期股 市盈率 估值陷阱" },
+    { label: "分散与相关性", query: "分散投资 相关性 资产配置" },
+    { label: "高股息与除息", query: "高股息 除息 陷阱" },
+    { label: "指数与主动费率", query: "指数基金 主动基金 费率" },
+  ],
+};
 
 export default function Explore({
   run,
@@ -30,6 +59,7 @@ export default function Explore({
   curriculum = [],
   progress,
   onLiveZhihuProbe,
+  onLiveZhihuSearch,
   openSession,
   openGrowth,
   openJudge,
@@ -43,6 +73,10 @@ export default function Explore({
     query: string,
     nodeId?: string,
   ) => Promise<ZhihuDiscoveryResult | undefined>;
+  onLiveZhihuSearch?: (
+    query: string,
+    count?: number,
+  ) => Promise<ZhihuSearchResult | undefined>;
   openSession?: (id: string) => void;
   openGrowth?: () => void;
   openJudge?: () => void;
@@ -51,11 +85,11 @@ export default function Explore({
     [minutes, setMinutes] = useState(10),
     [depth, setDepth] = useState("practical");
   const [voiceBusy, setVoiceBusy] = useState(false);
-  const [stageFilter, setStageFilter] = useState<"all" | "beginner" | "advanced">(
-    "all",
-  );
+  const [stageFilter, setStageFilter] = useState<"all" | 1 | 2 | 3 | 4>("all");
   const [liveTopic, setLiveTopic] = useState<string>("");
+  const [zhihuQuery, setZhihuQuery] = useState<string>("");
   const [liveLoading, setLiveLoading] = useState(false);
+  const [liveSearch, setLiveSearch] = useState<ZhihuSearchResult | null>(null);
   const [liveZhihu, setLiveZhihu] = useState<ZhihuDiscoveryResult | null>(null);
   const currentTopic = useRef(topic);
   currentTopic.current = topic;
@@ -68,22 +102,38 @@ export default function Explore({
   }
 
   const nextAction = progress?.nextAction || null;
+  const levelProfile = progress?.levelProfile || null;
+  const currentLevel: LearnerLevel = levelProfile?.current ?? 1;
   const nodeStatusById = new Map(
     (progress?.nodes || []).map((n) => [n.id, n]),
   );
 
-  // Use the full L1->L4 ladder from progress.nodes when present, falling back to curriculum
-  const allCards: MinimalCatalogItem[] =
+  // Use the full Lv.1->Lv.4 library from progress.nodes when present, falling back to curriculum
+  const rawCards: MinimalCatalogItem[] =
     progress && progress.nodes.length > 0 ? progress.nodes : curriculum;
+  const allCards: MinimalCatalogItem[] = [...rawCards].sort((a, b) => {
+    const la = a.level ?? 2;
+    const lb = b.level ?? 2;
+    // Soft guidance: surface current-level unseen cards first without hard-locking other levels
+    if (currentLevel > 1) {
+      const aMatch = la === currentLevel ? 0 : la < currentLevel ? 2 : 1;
+      const bMatch = lb === currentLevel ? 0 : lb < currentLevel ? 2 : 1;
+      if (aMatch !== bMatch) return aMatch - bMatch;
+    }
+    if (la !== lb) return la - lb;
+    if (a.id === "FIN-LEVERAGE") return -1;
+    if (b.id === "FIN-LEVERAGE") return 1;
+    return 0;
+  });
   const hasTierSplit =
-    allCards.some((c) => (c.level ?? 2) <= 1) &&
+    allCards.some((c) => (c.level ?? 2) === 1) &&
     allCards.some((c) => (c.level ?? 2) >= 2);
   const visibleCards =
-    stageFilter === "beginner"
-      ? allCards.filter((c) => (c.level ?? 2) <= 1)
-      : stageFilter === "advanced"
-        ? allCards.filter((c) => (c.level ?? 2) >= 2)
-        : allCards;
+    stageFilter === "all"
+      ? allCards
+      : allCards.filter((c) => (c.level ?? 2) === stageFilter);
+
+  const zhihuChips = LEVEL_ZHIHU_TOPICS[currentLevel];
 
   function launchNode(node: MinimalCatalogItem) {
     void run("create", null, {
@@ -95,12 +145,22 @@ export default function Explore({
   }
 
   async function fetchZhihuLive(label: string, query: string) {
-    if (!onLiveZhihuProbe) return;
     setLiveTopic(label);
     setLiveLoading(true);
     try {
-      const res = await onLiveZhihuProbe(query);
-      if (res) setLiveZhihu(res);
+      if (onLiveZhihuSearch) {
+        const res = await onLiveZhihuSearch(query, 6);
+        if (res) {
+          setLiveSearch(res);
+          setLiveZhihu(null);
+        }
+      } else if (onLiveZhihuProbe) {
+        const res = await onLiveZhihuProbe(query);
+        if (res) {
+          setLiveZhihu(res);
+          setLiveSearch(null);
+        }
+      }
     } finally {
       setLiveLoading(false);
     }
@@ -184,10 +244,52 @@ export default function Explore({
         </p>
       </div>
 
+      {levelProfile && (
+        <div className="level-strip" role="region" aria-label="当前成长等级与术语深度">
+          <div className="level-strip-main">
+            <div className="level-strip-head">
+              <span className={"stage-pill level-" + levelProfile.current}>
+                {levelProfile.title}
+              </span>
+              <span className="level-meta-count">
+                已独立验证 {levelProfile.verifiedTotal} / {allCards.length} 主题
+              </span>
+            </div>
+            <p className="level-rule">{levelProfile.terminologyRule}</p>
+            <p className="level-milestone subtle">
+              {levelProfile.nextMilestoneText}
+            </p>
+          </div>
+          <div className="level-steps-mini" aria-label="四阶认知进度">
+            {levelProfile.levels.map((lv) => (
+              <button
+                key={lv.level}
+                type="button"
+                className={
+                  "level-step-pill " +
+                  (lv.level === levelProfile.current ? "current " : "") +
+                  (stageFilter === lv.level ? "filtered" : "")
+                }
+                onClick={() =>
+                  setStageFilter((cur) => (cur === lv.level ? "all" : lv.level))
+                }
+              >
+                <strong>Lv.{lv.level}</strong>
+                <span>
+                  {lv.verifiedCount}/{lv.totalNodes}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {allCards.length > 0 && (
         <div className="finance-entry">
           <div className="row entry-head-row">
-            <span className="eyebrow">分阶探索 · 01 直觉反差 → 04 估值与周期</span>
+            <span className="eyebrow">
+              分阶探索 · 01 直觉反差 → 04 估值与周期（共 {allCards.length} 个主题）
+            </span>
             {openJudge && (
               <button
                 type="button"
@@ -199,16 +301,18 @@ export default function Explore({
             )}
           </div>
           {hasTierSplit && (
-            <div className="stage-filter-bar" role="tablist" aria-label="按阶段筛选问题">
+            <div className="stage-filter-bar" role="tablist" aria-label="按等级筛选问题">
               {(
                 [
-                  ["all", "全部问题"],
-                  ["beginner", "01 直觉反差"],
-                  ["advanced", "02–04 进阶机制"],
+                  ["all", `全部主题（${allCards.length}）`],
+                  [1, "01 直觉反差"],
+                  [2, "02 账本与回报"],
+                  [3, "03 结构与成本"],
+                  [4, "04 估值与周期"],
                 ] as const
               ).map(([key, label]) => (
                 <button
-                  key={key}
+                  key={String(key)}
                   type="button"
                   role="tab"
                   aria-selected={stageFilter === key}
@@ -245,9 +349,14 @@ export default function Explore({
                   onClick={() => launchNode(n)}
                 >
                   <div className="curiosity-card-top">
-                    <span className={"stage-pill level-" + level}>
-                      {n.stageLabel || n.name}
-                    </span>
+                    <div className="card-tags-left">
+                      <span className={"stage-pill level-" + level}>
+                        {n.stageLabel || n.name}
+                      </span>
+                      {n.domainTag && (
+                        <span className="domain-tag-chip">{n.domainTag}</span>
+                      )}
+                    </div>
                     {statusBadge && (
                       <span className="pill status-pill">{statusBadge}</span>
                     )}
@@ -262,7 +371,7 @@ export default function Explore({
                   )}
                   {n.prerequisites.length > 0 && (
                     <span className="curiosity-prereq">
-                      前置：{n.prerequisites.join("、")}
+                      建议前置：{n.prerequisites.join("、")}
                     </span>
                   )}
                 </button>
@@ -272,12 +381,14 @@ export default function Explore({
         </div>
       )}
 
-      {onLiveZhihuProbe && (
-        <div className="live-zhihu-strip" aria-label="从知乎实时发现真实问题">
+      {(onLiveZhihuSearch || onLiveZhihuProbe) && (
+        <div className="live-zhihu-strip" aria-label="从知乎实时发现真实问题与文章">
           <div className="live-zhihu-head">
-            <span className="eyebrow">知乎真实讨论 · 选一个方向直接切入</span>
+            <span className="eyebrow">
+              知乎真实讨论 · 按 Lv.{currentLevel} 推荐或直接站内搜索
+            </span>
             <div className="live-zhihu-chips">
-              {LIVE_ZHIHU_TOPICS.map((t) => (
+              {zhihuChips.map((t) => (
                 <button
                   key={t.label}
                   type="button"
@@ -287,12 +398,91 @@ export default function Explore({
                   disabled={liveLoading || busy || !configured}
                   onClick={() => void fetchZhihuLive(t.label, t.query)}
                 >
-                  {liveLoading && liveTopic === t.label ? "拉取中…" : t.label}
+                  {liveLoading && liveTopic === t.label ? "检索中…" : t.label}
                 </button>
               ))}
             </div>
           </div>
-          {liveZhihu && liveZhihu.items.length > 0 && (
+
+          {onLiveZhihuSearch && (
+            <form
+              className="zhihu-search-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!zhihuQuery.trim()) return;
+                void fetchZhihuLive(zhihuQuery.trim(), zhihuQuery.trim());
+              }}
+            >
+              <label className="sr-only" htmlFor="zhihu-search-input">
+                搜索知乎真实问答与专栏
+              </label>
+              <input
+                id="zhihu-search-input"
+                type="search"
+                value={zhihuQuery}
+                maxLength={120}
+                onChange={(e) => setZhihuQuery(e.target.value)}
+                placeholder="搜一个知乎话题，例如：提前还房贷、黄金避险、国债逆回购…"
+              />
+              <button
+                type="submit"
+                className="secondary"
+                disabled={liveLoading || !zhihuQuery.trim() || !configured}
+              >
+                {liveLoading ? "检索中…" : "搜知乎"}
+              </button>
+            </form>
+          )}
+
+          {liveSearch && liveSearch.items.length > 0 && (
+            <div className="live-zhihu-list">
+              <p className="subtle zhihu-result-note">{liveSearch.note}</p>
+              {liveSearch.items.slice(0, 4).map((q) => (
+                <div className="live-zhihu-item zhihu-content-card" key={q.url}>
+                  <button
+                    type="button"
+                    className="live-zhihu-launch"
+                    disabled={busy || voiceBusy || !configured}
+                    onClick={() =>
+                      void run("create", null, {
+                        topic: `${q.title} ${q.questionUrl || q.url}`,
+                        preferences: { minutes, depth },
+                      })
+                    }
+                  >
+                    <div className="zhihu-content-body">
+                      <div className="zhihu-content-meta">
+                        <span className="zhihu-type-tag">
+                          {q.contentType === "Article" ? "知乎专栏" : "知乎问答"}
+                        </span>
+                        {q.voteUpCount > 0 && (
+                          <span className="zhihu-votes">{q.voteUpCount} 赞</span>
+                        )}
+                        {q.authorName && (
+                          <span className="zhihu-author">{q.authorName}</span>
+                        )}
+                      </div>
+                      <strong>{q.title}</strong>
+                      {q.excerpt && (
+                        <p className="zhihu-excerpt">{q.excerpt}</p>
+                      )}
+                    </div>
+                    <span>进入拆解 →</span>
+                  </button>
+                  <a
+                    className="text-link"
+                    href={q.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    原帖 ↗
+                  </a>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {!liveSearch && liveZhihu && liveZhihu.items.length > 0 && (
             <div className="live-zhihu-list">
               {liveZhihu.items.slice(0, 3).map((q) => (
                 <div className="live-zhihu-item" key={q.url}>

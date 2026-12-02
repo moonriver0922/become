@@ -1,5 +1,9 @@
 import raw from "../domains/finance/pack.json";
-import { validatePack, type PackZhihuQuestion } from "../domain/curriculum";
+import {
+  validatePack,
+  type PackZhihuQuestion,
+  type ReadingBrief,
+} from "../domain/curriculum";
 import { LocalKnowledgeRetriever } from "./retrieval/local";
 import { LearningRuleError } from "../domain/general";
 export type CatalogEntry = {
@@ -8,11 +12,13 @@ export type CatalogEntry = {
   core: boolean;
   level: number;
   stageLabel: string;
+  domainTag?: string;
   prerequisites: string[];
   prerequisiteIds: string[];
   hookHeadline?: string;
   hookSubtitle?: string;
   lensPreview?: string;
+  readingBrief?: ReadingBrief;
   zhihuHook?: PackZhihuQuestion;
   zhihuQuestions: PackZhihuQuestion[];
 };
@@ -38,6 +44,7 @@ function service() {
           core: n.core,
           level: n.level ?? (n.core ? 2 : 1),
           stageLabel: n.stageLabel || (n.core ? "02 · 进阶机制" : "01 · 直觉反差"),
+          ...(n.domainTag ? { domainTag: n.domainTag } : {}),
           prerequisites: n.prerequisites.map(
             (id) => pack.nodes.find((p) => p.id === id)!.name,
           ),
@@ -49,6 +56,7 @@ function service() {
                 lensPreview: n.starterHook.lensPreview,
               }
             : {}),
+          ...(n.readingBrief ? { readingBrief: n.readingBrief } : {}),
           zhihuHook:
             zhihuQuestions.find((q) => q.role === "hook") || zhihuQuestions[0],
           zhihuQuestions,

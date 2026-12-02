@@ -11,8 +11,9 @@ import {
 import type { Run } from "./types";
 import Answer from "./Answer";
 import AssessmentResult from "./AssessmentResult";
-import ConceptExplorer from "./ConceptExplorer";
+import ConceptExplorer, { HAS_CONCEPT_EXPLORER } from "./ConceptExplorer";
 import HighlightedText from "./HighlightedText";
+import type { ZhihuAnswerSummaryResult } from "../../src/server/zhihu/questions";
 import SourceDisclosure from "./SourceDisclosure";
 import TaskMaterial from "./TaskMaterial";
 import VoiceInput from "./VoiceInput";
@@ -163,8 +164,7 @@ function StoryCardDeck({
             <HighlightedText text={story.analogyBody} />
           </p>
           <ConceptExplorer nodeId={s.nodeId} />
-          {s.nodeId !== "FIN-LEVERAGE" &&
-            s.nodeId !== "FIN-PROFIT" &&
+          {(!s.nodeId || !HAS_CONCEPT_EXPLORER.has(s.nodeId)) &&
             story.analogyHighlights &&
             story.analogyHighlights.length > 0 && (
               <div className="metric-strip">
@@ -707,12 +707,19 @@ export default function Studio({
   session: s,
   run,
   busy,
+  onFetchZhihuAnswers,
 }: {
   session: PublicSession;
   run: Run;
   busy: boolean;
+  onFetchZhihuAnswers?: (
+    questionUrl: string,
+    limit?: number,
+  ) => Promise<ZhihuAnswerSummaryResult | undefined>;
 }) {
   const [extraPractice, setExtraPractice] = useState(false);
+  const [debate, setDebate] = useState<ZhihuAnswerSummaryResult | null>(null);
+  const [debateLoading, setDebateLoading] = useState(false);
   const latestResponse = s.turns.at(-1)?.response;
   const ready =
     !!latestResponse && practiceSignal(latestResponse).verdict === "ready";
@@ -720,6 +727,22 @@ export default function Studio({
     () => setExtraPractice(false),
     [s.id, s.practiceId, s.turns.length],
   );
+  useEffect(() => {
+    setDebate(null);
+    setDebateLoading(false);
+  }, [s.id, s.originQuestion?.url]);
+
+  async function loadCommunityDebate() {
+    if (!onFetchZhihuAnswers || !s.originQuestion?.url || debate || debateLoading)
+      return;
+    setDebateLoading(true);
+    try {
+      const res = await onFetchZhihuAnswers(s.originQuestion.url, 3);
+      if (res) setDebate(res);
+    } finally {
+      setDebateLoading(false);
+    }
+  }
   const a = s.attempts.at(-1),
     index = [
       "planning",
@@ -769,15 +792,52 @@ export default function Studio({
       </div>
 
       {s.originQuestion && (
-        <div className="origin-question-bar">
-          <span className="kw-pill">知乎原题</span>
-          <a
-            href={s.originQuestion.url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {s.originQuestion.title} ↗
-          </a>
+        <div className="origin-question-stack">
+          <div className="origin-question-bar">
+            <span className="kw-pill">知乎原题</span>
+            <a
+              href={s.originQuestion.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {s.originQuestion.title} ↗
+            </a>
+          </div>
+          {onFetchZhihuAnswers && (
+            <details
+              className="community-debate-box"
+              onToggle={(e) => {
+                if (e.currentTarget.open) void loadCommunityDebate();
+              }}
+            >
+              <summary>知乎原帖正在讨论什么（展开查看社区观点摘要）</summary>
+              {debateLoading && (
+                <p className="subtle">正在从知乎读取公开回答摘要…</p>
+              )}
+              {debate && debate.items.length > 0 && (
+                <div className="debate-list">
+                  {debate.items.map((item, idx) => (
+                    <article className="debate-item" key={item.url}>
+                      <span className="debate-index">观点 {idx + 1}</span>
+                      <p>{item.summary}</p>
+                      <a
+                        className="text-link"
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        查看该回答 ↗
+                      </a>
+                    </article>
+                  ))}
+                  <p className="subtle debate-disclaimer">{debate.note}</p>
+                </div>
+              )}
+              {debate && debate.items.length === 0 && !debateLoading && (
+                <p className="subtle">{debate.note}</p>
+              )}
+            </details>
+          )}
         </div>
       )}
 
@@ -797,6 +857,29 @@ export default function Studio({
       </div>
       {s.plan && <p className="goal">{s.plan.goal}</p>}
       <SourceDisclosure sources={s.sources} />
+      {s.readingBrief && s.stage !== "independent" && (
+        <details className="reading-brief-box">
+          <summary>延伸阅读 · {s.readingBrief.title}</summary>
+          <div className="reading-brief-body">
+            <p className="reading-brief-lead">{s.readingBrief.lead}</p>
+            {s.readingBrief.paragraphs.map((para, idx) => (
+              <p key={idx}>{para}</p>
+            ))}
+            <p className="reading-brief-takeaway">
+              <strong>核心要点：</strong>
+              {s.readingBrief.takeaway}
+            </p>
+            <a
+              className="text-link"
+              href={s.readingBrief.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              参考权威出处：{s.readingBrief.sourceLabel} ↗
+            </a>
+          </div>
+        </details>
+      )}
 
       {s.pending ? (
         <div className="panel waiting" role="status">

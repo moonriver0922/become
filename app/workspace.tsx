@@ -6,7 +6,11 @@ import Growth from "./components/Growth";
 import Settings from "./components/Settings";
 import JudgeTour from "./components/JudgeTour";
 import type { State } from "./components/types";
-import type { ZhihuDiscoveryResult } from "../src/server/zhihu/questions";
+import type {
+  ZhihuAnswerSummaryResult,
+  ZhihuDiscoveryResult,
+  ZhihuSearchResult,
+} from "../src/server/zhihu/questions";
 import { clearInterest } from "../src/client/interest-draft";
 
 export default function Become() {
@@ -132,6 +136,51 @@ export default function Become() {
     [update],
   );
 
+  const searchZhihu = useCallback(
+    async (
+      query: string,
+      count = 6,
+    ): Promise<ZhihuSearchResult | undefined> => {
+      const response = await fetch("/api/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "zhihu_search",
+          id: null,
+          input: { query, count },
+          operationId: crypto.randomUUID(),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) return undefined;
+      if (data.state) update(data.state);
+      return data.zhihuSearch as ZhihuSearchResult | undefined;
+    },
+    [update],
+  );
+
+  const fetchZhihuAnswers = useCallback(
+    async (
+      questionUrl: string,
+      limit = 3,
+    ): Promise<ZhihuAnswerSummaryResult | undefined> => {
+      const response = await fetch("/api/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "zhihu_answers",
+          id: null,
+          input: { questionUrl, limit },
+          operationId: crypto.randomUUID(),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) return undefined;
+      return data.zhihuAnswers as ZhihuAnswerSummaryResult | undefined;
+    },
+    [],
+  );
+
   const session = state?.sessions.find((s) => s.id === id);
 
   useEffect(() => {
@@ -201,7 +250,7 @@ export default function Become() {
             className={page === "growth" ? "selected" : ""}
             onClick={() => setPage("growth")}
           >
-            成长
+            成长{state?.progress?.levelProfile ? ` · Lv.${state.progress.levelProfile.current}` : ""}
           </button>
         </nav>
         <div className="header-right">
@@ -265,6 +314,7 @@ export default function Become() {
             session={session}
             run={run}
             busy={busy || !!session.pending}
+            onFetchZhihuAnswers={fetchZhihuAnswers}
           />
         ) : (
           <Explore
@@ -274,6 +324,7 @@ export default function Become() {
             curriculum={state.curriculum}
             progress={state.progress}
             onLiveZhihuProbe={probeZhihu}
+            onLiveZhihuSearch={searchZhihu}
             openSession={(sid) => {
               setId(sid);
               setPage("studio");

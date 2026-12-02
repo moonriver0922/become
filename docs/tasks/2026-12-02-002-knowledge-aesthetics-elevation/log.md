@@ -37,3 +37,7 @@
 ### Handoff
 - Completed: All Phases 1–3, tests (`117/117`), typecheck, production build + privacy audit, docs aligned, task status set to `awaiting_acceptance`.
 - Remaining / next: Owner restarts `npm start`, inspects the Option A editorial tone on Explore/Studio/Judge Tour, interacts with the `FIN-LEVERAGE` & `FIN-PROFIT` SVG simulators, and reviews the 3-layer **认知演变档案** in Growth before confirming acceptance or requesting adjustments. Local commit only on `v2/self-complete-ux` (no `git push` without explicit authorization).
+
+### Owner Acceptance — 2026-12-02 22:30 HKT
+- Confirmation source: Owner explicit chat feedback after live experience (`"不错，这次体验好多了"` followed by `"我觉得下一步，当然要先对这次的工作做一个验收"`).
+- Status updated to `accepted` in `docs/tasks/README.md`; next phase direction recorded in `docs/decisions.md` (`D-026`).

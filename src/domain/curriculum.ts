@@ -28,6 +28,17 @@ export const starterHookSchema = z
     lensPreview: z.string().min(1).max(80),
   })
   .strict();
+export const readingBriefSchema = z
+  .object({
+    title: z.string().min(1).max(120),
+    lead: z.string().min(1).max(320),
+    paragraphs: z.array(z.string().min(1).max(480)).min(2).max(4),
+    takeaway: z.string().min(1).max(240),
+    sourceLabel: z.string().min(1).max(120),
+    sourceUrl: z.url().startsWith("https://"),
+  })
+  .strict();
+export type ReadingBrief = z.infer<typeof readingBriefSchema>;
 export type PackZhihuQuestion = z.infer<typeof zhihuQuestionSchema>;
 export type StarterHook = z.infer<typeof starterHookSchema>;
 export const packSchema = z
@@ -100,6 +111,8 @@ export const packSchema = z
             starterHook: starterHookSchema.optional(),
             level: z.number().int().min(1).max(4).optional(),
             stageLabel: z.string().min(1).max(40).optional(),
+            domainTag: z.string().min(1).max(32).optional(),
+            readingBrief: readingBriefSchema.optional(),
           })
           .strict(),
       )
