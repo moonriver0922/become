@@ -1845,3 +1845,169 @@ main.wide-main {
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
+
+/* R006 Clean Independent Task Card, contrasting stance/choice cards & optional prose */
+.task-card-clean {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.task-title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.task-context {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: #4a5d53;
+}
+.task-material-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.task-material-stack .material-table {
+  margin: 0;
+}
+.task-quote-card {
+  margin: 0;
+  padding: 16px 20px;
+  background: #f7f9f2;
+  border: 1px solid #dde6d6;
+  border-left: 4px solid var(--green);
+  border-radius: 10px;
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.task-prompt-bar {
+  background: #edf4e7;
+  border: 1px solid #cdddc4;
+  border-radius: 12px;
+  padding: 14px 18px;
+}
+.task-prompt-bar p {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.scaffold-step-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  font-size: 15.5px;
+  color: var(--ink);
+}
+.step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--green);
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.step-hint-tag {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #faf0d8;
+  color: #885914;
+  border: 1px solid #e4c98e;
+}
+.stance-cards,
+.choice-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.stance-card-option,
+.choice-check-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1.5px solid #cfd9ca;
+  border-radius: 12px;
+  padding: 13px 16px;
+  font-size: 15.5px;
+  line-height: 1.55;
+  white-space: normal;
+  transition: border-color 0.15s, background 0.15s;
+}
+.stance-card-option:hover:not(:disabled),
+.choice-check-card:hover:not(:disabled) {
+  filter: none;
+  border-color: var(--green);
+  background: #f5f9f0;
+}
+.stance-card-option.selected,
+.choice-check-card.active {
+  background: #eaf3e2;
+  border-color: var(--green);
+  color: var(--ink);
+  font-weight: 550;
+}
+.radio-dot {
+  color: var(--green);
+  font-size: 16px;
+  line-height: 1.45;
+  flex-shrink: 0;
+}
+.check-box-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border-radius: 5px;
+  border: 1.5px solid #a9baa2;
+  background: white;
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.choice-check-card.active .check-box-icon {
+  background: var(--green);
+  border-color: var(--green);
+}
+.optional-prose-box {
+  margin: 18px 0 8px;
+  padding: 12px 16px;
+  border: 1px dashed #c8d4c1;
+  border-radius: 12px;
+  background: #fafbf6;
+}
+.optional-prose-box summary {
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.optional-prose-inner {
+  margin-top: 12px;
+}
+.inline-note-disclosure {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+.inline-note-disclosure p {
+  margin: 6px 0 0;
+}

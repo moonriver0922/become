@@ -9,6 +9,6 @@ Updated 2026-12-01 for task `2026-12-01-003-self-complete-implementation` on bra
 
 ## Verification boundary
 
-- `115/115` automated tests, `npm run typecheck`, `npm run build`, and `scripts/check-build.mjs` privacy checks pass.
-- Live isolated `:memory:` smoke check on 2026-12-02 verified `FIN-LEVERAGE` `transfer` + `review_transfer` succeeded on first try in `26.6s` after fixing the Node 25 / OpenSSL 3.6 `X25519MLKEM768` TUN TLS hang (`src/server/network-tuning.ts`).
-- Live browser walkthrough on `http://127.0.0.1:3002` timed out on origin permission approval and is recorded as not run. Owner experience trial after restarting `npm start`, hardware microphone permission, real 24h human retention, branch merge/GitHub push, and deployment remain pending owner review/authorization.
+- `116/116` automated tests, `npm run typecheck`, `npm run build`, and `scripts/check-build.mjs` privacy checks pass.
+- Live isolated `:memory:` smoke check on 2026-12-02 verified R006 `FIN-LEVERAGE` `transfer` + `review_transfer` passed all 7 audit gates with natural non-AI copy, sharply contrasting stances, and 5 interleaved truth/trap options, and 0-typing `submit` + deterministic `evaluate` completed in `9ms` (`score: 100`, `eligible: true`).
+- Live browser walkthrough on `http://127.0.0.1:3002` timed out on origin permission approval and is recorded as not run. Owner experience trial after restarting `npm start` (and clicking `换一道题` on any pre-R006 transfer task), hardware microphone permission, real 24h human retention, branch merge/GitHub push, and deployment remain pending owner review/authorization.

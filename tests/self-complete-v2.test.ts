@@ -23,9 +23,12 @@ import {
 import {
   buildZhihuDraft,
   evaluateEvidence,
+  evaluateStructuredChoices,
   publicSession,
+  publicTask,
   RECALL_INTERVAL,
   type StoryGuide,
+  type Task,
 } from "../src/domain/general";
 import { deriveLearnerProgress } from "../src/domain/learner-model";
 import {
@@ -42,6 +45,7 @@ import Growth from "../app/components/Growth";
 import JudgeTour from "../app/components/JudgeTour";
 import HighlightedText from "../app/components/HighlightedText";
 import AssessmentResult from "../app/components/AssessmentResult";
+import TaskMaterial from "../app/components/TaskMaterial";
 import { scoreAssessment } from "../src/domain/assessment-feedback";
 import { stageEffort } from "../src/server/learning-model";
 import { CLASSICAL_ECDH_CURVE } from "../src/server/network-tuning";
@@ -806,5 +810,223 @@ test("SC-19..SC-20: classical TLS curve tuning prevents OpenSSL ML-KEM TUN hangs
     assert.ok(html.includes("重新生成实战拆解题"));
   } finally {
     db.close();
+  }
+});
+
+test("SC-21..SC-23: material renders before table, publicTask strips private trap keys, blind select-all fails, and 0-typing structured submission evaluates deterministically in 0ms", async () => {
+  // SC-21: TaskMaterial renders material quote BEFORE supporting table
+  const matHtml = renderToStaticMarkup(
+    createElement(TaskMaterial, {
+      material: "高赞评论：「选对行业拿五年，2 倍杠杆稳赚双倍。」",
+      tables: [
+        {
+          caption: "四日震荡路径对比",
+          columns: ["交易日", "震荡路径"],
+          rows: [
+            ["第 1 天", "+25%"],
+            ["第 2 天", "-20%"],
+          ],
+        },
+      ],
+    }),
+  );
+  assert.ok(matHtml.indexOf("选对行业拿五年") >= 0);
+  assert.ok(matHtml.indexOf("四日震荡路径对比") >= 0);
+  assert.ok(
+    matHtml.indexOf("选对行业拿五年") < matHtml.indexOf("四日震荡路径对比"),
+  );
+
+  // SC-22: publicTask strips recommendedStance & isTrap/why; blind select-all fails honestly
+  const discriminatingTask: Task = {
+    title: "2 倍杠杆真能拿五年当底仓吗？",
+    context: "知乎讨论区一条高赞回复这样说：",
+    material: "「只要选对低估行业拿五年，买单日 2 倍做多 ETF 就能稳拿双倍涨幅。」",
+    question: "这条说法站得住脚吗？挑出真正拆穿它的依据。",
+    outputForm: "critique",
+    representation: "forum claim + 4-day path",
+    operation: "critique daily-reset leverage hold claim",
+    criteria: [
+      { id: "FIN-LEV-C1", description: "解释每日复位机制", critical: true },
+      { id: "FIN-LEV-C2", description: "说明波动率损耗", critical: true },
+      { id: "FIN-LEV-C3", description: "说明不适合长期底仓边界", critical: true },
+    ],
+    reference: "单日杠杆每日复位，震荡会产生波动率损耗，不适合作为长期底仓。",
+    resourceNote: "说明性情境，基于 SEC 杠杆 ETF 公告整理。",
+    tables: [],
+    answerFields: [],
+    stanceOptions: [
+      "站得住：选对大方向拿五年稳赚双倍",
+      "站不住：每日复位加震荡会磨亏本金，不能当底仓",
+      "看情况：只要管理费够低就能长期拿",
+    ],
+    recommendedStance: "站不住：每日复位加震荡会磨亏本金，不能当底仓",
+    diagnosticOptions: [
+      {
+        id: "opt-1",
+        text: "它只跟踪单日 2 倍，收盘复位不保多年累计 2 倍",
+        isTrap: false,
+        why: "单日复位决定了多日累计收益会偏离固定倍数。",
+      },
+      {
+        id: "opt-2",
+        text: "震荡市里大跌缩小基数，标的回原点账户仍会亏",
+        isTrap: false,
+        why: "复利衰减（波动率损耗）会在震荡中持续侵蚀本金。",
+      },
+      {
+        id: "opt-3",
+        text: "只要第 4 天指数涨回起点，2 倍杠杆一定同步回本",
+        isTrap: true,
+        why: "正股回到原点时，2 倍杠杆往往已因中途波动出现亏损。",
+      },
+      {
+        id: "opt-4",
+        text: "拿满五年时间够长，单日误差会自动互相抵消",
+        isTrap: true,
+        why: "持有越久经历震荡越多，波动损耗反而更容易放大而非抵消。",
+      },
+    ],
+  };
+
+  const pub = publicTask(discriminatingTask, true);
+  assert.equal("recommendedStance" in pub, false);
+  assert.equal("diagnosticOptions" in pub, false);
+  assert.equal(pub.diagnosticChoices.length, 4);
+  assert.equal("isTrap" in pub.diagnosticChoices[0], false);
+  assert.equal("why" in pub.diagnosticChoices[0], false);
+
+  // Blind select-all MUST fail honestly with low score!
+  const blindAll = evaluateStructuredChoices(
+    discriminatingTask,
+    "站不住：每日复位加震荡会磨亏本金，不能当底仓",
+    ["opt-1", "opt-2", "opt-3", "opt-4"],
+    false,
+  );
+  assert.equal(blindAll.verdict, "needs_work");
+  assert.equal(blindAll.eligible, false);
+  const blindScore = scoreAssessment(blindAll);
+  assert.ok(blindScore.score < 50, `Expected blind select-all score <50, got ${blindScore.score}`);
+
+  // Sound stance + true reasons + zero traps -> 100% pass & eligible
+  const cleanPass = evaluateStructuredChoices(
+    discriminatingTask,
+    "站不住：每日复位加震荡会磨亏本金，不能当底仓",
+    ["opt-1", "opt-2"],
+    false,
+  );
+  assert.equal(cleanPass.verdict, "pass");
+  assert.equal(cleanPass.eligible, true);
+  assert.equal(scoreAssessment(cleanPass).score, 100);
+
+  // SC-23: End-to-end 0-typing submit + 0ms deterministic evaluate via learningAction spends 0 evaluate LLM calls
+  const db = new LearningStore(":memory:");
+  const usage = new Store(":memory:");
+  let llmCalls = 0;
+  const mockGen: Generator = async () => {
+    llmCalls++;
+    throw Error("LLM should not be called for deterministic structured evaluation");
+  };
+  try {
+    const created = db.command("local", "c23", "create", null, {
+      nodeId: "FIN-LEVERAGE",
+      instantStart: true,
+    });
+    db.command("local", "d23", "diagnose", created.id, {
+      text: "直觉选择 A",
+      instantGuide: true,
+    });
+    const s = db.get("local", created.id);
+    db.command("local", "st23-1", "story", created.id, {
+      practiceId: s.practiceId,
+      step: 3,
+      checkId: "chk-lev-flat",
+      choice: "B",
+    });
+    db.command("local", "st23-2", "story", created.id, {
+      practiceId: s.practiceId,
+      step: 4,
+      checkId: "chk-lev-long",
+      choice: "A",
+      collectLens: true,
+    });
+    const lease = db.begin("local", created.id, "transfer", "tr23", {});
+    db.commit(
+      "local",
+      created.id,
+      lease.token!,
+      {
+        transfer: {
+          task: discriminatingTask,
+          changes: ["operation", "representation"],
+          rationale: "critique community claim",
+        },
+        review: {
+          selfContained: true,
+          criteriaAligned: true,
+          operationMatchesForm: true,
+          freshContext: true,
+          noAnswerLeak: true,
+          isNewApplication: true,
+          sameSolutionPattern: false,
+          dimensions: ["operation", "representation"],
+          reason: "distinct critique",
+        },
+        sourceIds: ["P-LEV-RESET", "P-LEV-DRAG"],
+      },
+      stamp,
+    );
+
+    // Verify independent Studio SSR shows collapsed lens, mixed trap hint, and optional prose box
+    const indHtml = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(db.get("local", created.id)),
+        run: async () => {},
+        busy: false,
+      }),
+    );
+    assert.ok(indHtml.includes("内含混淆项 · 勿全选"));
+    assert.ok(indHtml.includes("不填也能直接提交"));
+    assert.equal(indHtml.includes('class="pinned-lens" open'), false);
+    assert.equal(indHtml.includes("isTrap"), false);
+
+    // Submit with ZERO learnerProse (only stance + selectedOptionIds)
+    const sub = await learningAction(
+      {
+        action: "submit",
+        id: created.id,
+        operationId: crypto.randomUUID(),
+        input: {
+          taskId: db.get("local", created.id).task!.id,
+          text: "核心判断：站不住：每日复位加震荡会磨亏本金，不能当底仓",
+          stance: "站不住：每日复位加震荡会磨亏本金，不能当底仓",
+          selectedOptionIds: ["opt-1", "opt-2"],
+        },
+      },
+      db,
+      usage,
+      env,
+      mockGen,
+    );
+    await learningAction(
+      {
+        action: "evaluate",
+        id: created.id,
+        operationId: crypto.randomUUID(),
+        input: { attemptId: sub.result!.attemptId },
+      },
+      db,
+      usage,
+      env,
+      mockGen,
+    );
+    assert.equal(llmCalls, 0);
+    const done = db.get("local", created.id);
+    assert.equal(done.stage, "complete");
+    assert.equal(done.evidence.length, 1);
+    assert.equal(done.evidence[0].kind, "Independent");
+    assert.equal(done.recalls.length, 1);
+  } finally {
+    db.close();
+    usage.close();
   }
 });

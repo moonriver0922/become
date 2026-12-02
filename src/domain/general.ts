@@ -162,6 +162,15 @@ export const criterionSchema = z
     critical: z.boolean(),
   })
   .strict();
+export const diagnosticOptionSchema = z
+  .object({
+    id: text(24),
+    text: text(120),
+    isTrap: z.boolean(),
+    why: text(200),
+  })
+  .strict();
+export type DiagnosticOption = z.infer<typeof diagnosticOptionSchema>;
 export const taskSchema = z
   .object({
     title: text(120),
@@ -184,12 +193,24 @@ export const taskSchema = z
     tables: z.array(tableSchema).max(3).optional(),
     answerFields: z.array(answerFieldSchema).max(6).optional(),
     stanceOptions: z.array(text(120)).max(3).nullable().optional(),
+    recommendedStance: text(120).nullable().optional(),
+    diagnosticOptions: z
+      .array(diagnosticOptionSchema)
+      .max(6)
+      .nullable()
+      .optional(),
   })
   .strict();
 export const generatedTaskSchema = taskSchema.extend({
   tables: z.array(tableSchema).max(3),
   answerFields: z.array(answerFieldSchema).max(6),
   stanceOptions: z.array(text(120)).max(3).nullable().default(null),
+  recommendedStance: text(120).nullable().default(null),
+  diagnosticOptions: z
+    .array(diagnosticOptionSchema)
+    .max(6)
+    .nullable()
+    .default(null),
 });
 export const guideSchema = z
   .object({
@@ -305,6 +326,7 @@ export type Attempt = {
   text: string;
   stance?: string | null;
   selectedCheckpoints?: string[];
+  selectedOptionIds?: string[];
   learnerProse?: string | null;
   task: FrozenTask;
   assisted: boolean;
@@ -386,6 +408,24 @@ export type Session = {
   needsConsolidation: boolean;
   runs: ModelStamp[];
 };
+function stableOrderKey(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export function interleaveDiagnosticOptions(
+  options: DiagnosticOption[],
+): DiagnosticOption[] {
+  return [...options].sort(
+    (a, b) =>
+      stableOrderKey(a.text + "|" + a.id) - stableOrderKey(b.text + "|" + b.id),
+  );
+}
+
 export function publicTask(task: Task, sourceBacked = false) {
   return {
     title: task.title,
@@ -395,6 +435,10 @@ export function publicTask(task: Task, sourceBacked = false) {
     outputForm: task.outputForm,
     resourceNote: sourceBacked ? financeResourceNote : task.resourceNote,
     stanceOptions: task.stanceOptions || [],
+    diagnosticChoices: (task.diagnosticOptions || []).map((o) => ({
+      id: o.id,
+      text: o.text,
+    })),
     ...safePresentation(task),
   };
 }
@@ -519,6 +563,122 @@ export function evaluateEvidence(
     nextAction: result.nextAction,
   };
 }
+
+export function evaluateStructuredChoices(
+  task: Task,
+  stance: string | null | undefined,
+  selectedOptionIds: string[],
+  assisted: boolean,
+): Assessment {
+  const options = task.diagnosticOptions || [];
+  if (options.length === 0) {
+    throw Error("当前任务缺少结构化判分标准。");
+  }
+  const selected = new Set(selectedOptionIds);
+  const traps = options.filter((o) => o.isTrap);
+  const pickedAllOptions =
+    traps.length > 0 && selected.size >= options.length;
+  const criteria: Assessment["criteria"] = [];
+
+  if (task.recommendedStance?.trim()) {
+    const cleanStance = stance?.trim() || "";
+    const hit = cleanStance === task.recommendedStance.trim();
+    criteria.push({
+      id: "choice-stance",
+      description: "核心判断方向",
+      critical: true,
+      status: hit ? "met" : "needs_work",
+      quote: cleanStance,
+      feedback: hit
+        ? "核心判断方向抓得准，直接看穿了原说法的硬伤。"
+        : `这个结论被表面说法带偏了，更站得住的判断是「${task.recommendedStance}」。`,
+    });
+  }
+
+  for (const opt of options) {
+    const picked = selected.has(opt.id);
+    if (!opt.isTrap) {
+      if (picked && !pickedAllOptions) {
+        criteria.push({
+          id: "opt-" + opt.id,
+          description: opt.text,
+          critical: true,
+          status: "met",
+          quote: opt.text,
+          feedback: opt.why,
+        });
+      } else if (picked && pickedAllOptions) {
+        criteria.push({
+          id: "opt-" + opt.id,
+          description: opt.text,
+          critical: true,
+          status: "undetermined",
+          quote: "",
+          feedback: "全选无法区分真依据和混淆项，请把下面的误区真正筛掉。",
+        });
+      } else {
+        criteria.push({
+          id: "opt-" + opt.id,
+          description: opt.text,
+          critical: true,
+          status: "undetermined",
+          quote: "",
+          feedback: "漏掉了这条关键依据：" + opt.why,
+        });
+      }
+    } else if (picked) {
+      criteria.push({
+        id: "trap-" + opt.id,
+        description: "避开混淆项：" + opt.text,
+        critical: true,
+        status: "needs_work",
+        quote: opt.text,
+        feedback: "这条是混淆项：" + opt.why,
+      });
+    } else {
+      criteria.push({
+        id: "trap-" + opt.id,
+        description: "避开混淆项：" + opt.text,
+        critical: false,
+        status: "met",
+        quote: "已主动排除该误区",
+        feedback: "没被误区带偏：" + opt.why,
+      });
+    }
+  }
+
+  const hasError = criteria.some((c) => c.status === "needs_work" && c.critical);
+  const hasGap = criteria.some((c) => c.status !== "met");
+  const verdict: Assessment["verdict"] = hasError
+    ? "needs_work"
+    : hasGap
+      ? "undetermined"
+      : "pass";
+  const eligible = verdict === "pass" && !assisted;
+
+  return {
+    verdict,
+    eligible,
+    summary:
+      verdict === "pass"
+        ? assisted
+          ? "核心判断与依据全部挑准，换道新题独立完成即可点亮该节点。"
+          : "判断准确且避开了全部混淆项，独立应用通过。"
+        : pickedAllOptions
+          ? "勾选了全部选项（包含混淆项），请重新甄别哪几条真正站得住。"
+          : verdict === "needs_work"
+            ? "踩进了混淆项或核心判断有偏差，先看下方标红项再试一道新题。"
+            : "方向不错，但还漏掉了一两条核心依据。",
+    criteria,
+    expression: "",
+    nextAction:
+      verdict === "pass"
+        ? "这套判断已经可以直接整理成知乎回复，或顺着路径进入下一阶。"
+        : pickedAllOptions
+          ? "不要全选：只勾真正拆穿漏洞的依据，把似是而非的混淆项剔除。"
+          : "对照下方红色差异项理清误区，点「换一道题」重新独立验证。",
+  };
+}
 export function publicSession(s: Session) {
   const currentGrounding = ["submitted", "complete"].includes(s.stage)
     ? s.attempts.at(-1)?.task.grounding
@@ -565,6 +725,7 @@ export function publicSession(s: Session) {
       text: a.text,
       stance: a.stance || null,
       selectedCheckpoints: a.selectedCheckpoints || [],
+      selectedOptionIds: a.selectedOptionIds || [],
       learnerProse: a.learnerProse || null,
       task: {
         id: a.task.id,

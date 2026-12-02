@@ -23,6 +23,7 @@ import {
 
 function TaskCard({
   task,
+  hideNote = false,
 }: {
   task: {
     title: string;
@@ -32,17 +33,22 @@ function TaskCard({
     resourceNote: string;
     tables?: TaskTable[];
   };
+  hideNote?: boolean;
 }) {
   return (
-    <div className="task">
-      <h2>{task.title}</h2>
-      <p className="prose">{task.context}</p>
+    <div className="task task-card-clean">
+      <h2 className="task-title">{task.title}</h2>
+      {task.context && <p className="task-context">{task.context}</p>}
       <TaskMaterial material={task.material} tables={task.tables} />
-      <p className="question prose">{task.question}</p>
-      <details>
-        <summary>材料说明</summary>
-        <p className="subtle">{task.resourceNote}</p>
-      </details>
+      <div className="task-prompt-bar">
+        <p>{task.question}</p>
+      </div>
+      {!hideNote && task.resourceNote && (
+        <details className="task-note-disclosure">
+          <summary>材料说明</summary>
+          <p className="subtle">{task.resourceNote}</p>
+        </details>
+      )}
     </div>
   );
 }
@@ -467,7 +473,10 @@ function ScaffoldedIndependent({
   busy: boolean;
 }) {
   const stances = task.stanceOptions || [];
+  const diagnosticChoices = task.diagnosticChoices || [];
+  const hasDiagnosticBoard = diagnosticChoices.length > 0;
   const [stance, setStance] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [checkpoints, setCheckpoints] = useState<string[]>([]);
   const [prose, setProse] = useState("");
   const [voiceBusy, setVoiceBusy] = useState(false);
@@ -476,9 +485,16 @@ function ScaffoldedIndependent({
 
   useEffect(() => {
     setStance("");
+    setSelectedIds([]);
     setCheckpoints([]);
     setProse("");
   }, [s.id, task.id]);
+
+  function toggleOptionId(id: string) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  }
 
   function toggleCheckpoint(cp: string) {
     setCheckpoints((prev) =>
@@ -486,20 +502,40 @@ function ScaffoldedIndependent({
     );
   }
 
+  const chosenReasonTexts = hasDiagnosticBoard
+    ? diagnosticChoices
+        .filter((c) => selectedIds.includes(c.id))
+        .map((c) => c.text)
+    : checkpoints;
+
+  const hasStructuredPick =
+    (stances.length === 0 || Boolean(stance)) &&
+    (hasDiagnosticBoard
+      ? selectedIds.length > 0
+      : stances.length > 0 || checkpoints.length > 0);
+  const canSubmit = !busy && !voiceBusy && (hasStructuredPick || Boolean(prose.trim()));
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (voiceBusy || !prose.trim()) return;
+    if (!canSubmit) return;
+    const cleanProse = prose.trim();
+    const fallbackReasoning =
+      cleanProse ||
+      (chosenReasonTexts.length
+        ? chosenReasonTexts.join("；")
+        : stance || "已完成结构化判断。");
     const composed = buildZhihuDraft({
       stance: stance || null,
-      checkpoints,
-      reasoning: prose.trim(),
+      checkpoints: chosenReasonTexts,
+      reasoning: cleanProse ? cleanProse : fallbackReasoning,
     });
     void run("submit", s.id, {
       taskId: task.id,
       text: composed,
       stance: stance || undefined,
-      selectedCheckpoints: checkpoints,
-      learnerProse: prose.trim(),
+      selectedCheckpoints: chosenReasonTexts,
+      ...(hasDiagnosticBoard ? { selectedOptionIds: selectedIds } : {}),
+      ...(cleanProse ? { learnerProse: cleanProse } : {}),
     });
   }
 
@@ -507,42 +543,90 @@ function ScaffoldedIndependent({
     <form className="scaffolded-form" onSubmit={handleSubmit}>
       {stances.length > 0 && (
         <div className="scaffold-step">
-          <span className="eyebrow">1. 先选你的核心判断</span>
-          <div className="stance-grid">
+          <div className="scaffold-step-head">
+            <span className="step-num">1</span>
+            <strong>你的判断</strong>
+          </div>
+          <div className="stance-cards">
             {stances.map((opt) => (
               <button
                 type="button"
                 key={opt}
-                className={"stance-pill " + (stance === opt ? "selected" : "")}
+                className={
+                  "stance-card-option " + (stance === opt ? "selected" : "")
+                }
                 onClick={() => setStance(opt)}
               >
-                {opt}
+                <span className="radio-dot" aria-hidden="true">
+                  {stance === opt ? "●" : "○"}
+                </span>
+                <span>{opt}</span>
               </button>
             ))}
           </div>
         </div>
       )}
 
-      {lens && lens.checkpoints.length > 0 && (
+      {hasDiagnosticBoard ? (
         <div className="scaffold-step">
-          <span className="eyebrow">2. 勾选你用到的判断抓手</span>
-          <div className="checkpoint-chips">
-            {lens.checkpoints.map((cp) => {
-              const active = checkpoints.includes(cp);
+          <div className="scaffold-step-head">
+            <span className="step-num">{stances.length > 0 ? "2" : "1"}</span>
+            <strong>挑出站得住的依据</strong>
+            <span className="step-hint-tag">内含混淆项 · 勿全选</span>
+          </div>
+          <div className="choice-check-list">
+            {diagnosticChoices.map((opt) => {
+              const active = selectedIds.includes(opt.id);
               return (
                 <button
                   type="button"
-                  key={cp}
-                  className={"chip-toggle " + (active ? "active" : "")}
-                  onClick={() => toggleCheckpoint(cp)}
+                  key={opt.id}
+                  className={
+                    "choice-check-card " + (active ? "active" : "")
+                  }
+                  onClick={() => toggleOptionId(opt.id)}
                 >
-                  {active ? "✓ " : "＋ "}
-                  <HighlightedText text={cp} />
+                  <span className="check-box-icon" aria-hidden="true">
+                    {active ? "✓" : ""}
+                  </span>
+                  <span>{opt.text}</span>
                 </button>
               );
             })}
           </div>
         </div>
+      ) : (
+        lens &&
+        lens.checkpoints.length > 0 && (
+          <div className="scaffold-step">
+            <div className="scaffold-step-head">
+              <span className="step-num">{stances.length > 0 ? "2" : "1"}</span>
+              <strong>选择支撑你判断的要点</strong>
+            </div>
+            <div className="choice-check-list">
+              {lens.checkpoints.map((cp) => {
+                const active = checkpoints.includes(cp);
+                return (
+                  <button
+                    type="button"
+                    key={cp}
+                    className={
+                      "choice-check-card " + (active ? "active" : "")
+                    }
+                    onClick={() => toggleCheckpoint(cp)}
+                  >
+                    <span className="check-box-icon" aria-hidden="true">
+                      {active ? "✓" : ""}
+                    </span>
+                    <span>
+                      <HighlightedText text={cp} />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )
       )}
 
       {hasNumericalMaterial(task) && (
@@ -580,41 +664,35 @@ function ScaffoldedIndependent({
         </details>
       )}
 
-      <div className="scaffold-step">
-        <label htmlFor="scaffold-prose">
-          {lens ? "3." : "2."} 用自己的话写或说 2~3 句理由
-        </label>
-        <textarea
-          id="scaffold-prose"
-          rows={3}
-          maxLength={8000}
-          value={prose}
-          onChange={(e) => setProse(e.target.value)}
-          placeholder="点出最关键的逻辑漏洞，说明下一步该核查什么证据即可（支持语音输入）。"
-        />
-        <VoiceInput
-          disabled={busy}
-          onActiveChange={setVoiceBusy}
-          onText={(text) => {
-            const next = [prose.trimEnd(), text].filter(Boolean).join("\n");
-            if (next.length > 8000) return false;
-            setProse(next);
-            return true;
-          }}
-        />
-      </div>
+      <details className="optional-prose-box">
+        <summary>补充自己的理由或语音（可选，不填也能直接提交）</summary>
+        <div className="optional-prose-inner">
+          <label className="sr-only" htmlFor="scaffold-prose">
+            补充理由（可选）
+          </label>
+          <textarea
+            id="scaffold-prose"
+            rows={3}
+            maxLength={8000}
+            value={prose}
+            onChange={(e) => setProse(e.target.value)}
+            placeholder="想练表达或顺手写知乎短评？直接打字或点下方语音（留空也能提交）。"
+          />
+          <VoiceInput
+            disabled={busy}
+            onActiveChange={setVoiceBusy}
+            onText={(text) => {
+              const next = [prose.trimEnd(), text].filter(Boolean).join("\n");
+              if (next.length > 8000) return false;
+              setProse(next);
+              return true;
+            }}
+          />
+        </div>
+      </details>
 
       <div className="actions">
-        <button
-          disabled={
-            busy ||
-            voiceBusy ||
-            !prose.trim() ||
-            (stances.length > 0 && !stance)
-          }
-        >
-          提交，查看量化反馈 →
-        </button>
+        <button disabled={!canSubmit}>提交，查看量化反馈 →</button>
       </div>
     </form>
   );
@@ -790,8 +868,8 @@ export default function Studio({
                   <span>{s.plan.diagnosticChoice.optionB}</span>
                 </button>
               </div>
-              <details>
-                <summary>或用文字补充直觉</summary>
+              <details className="optional-prose-box">
+                <summary>补充自己的直觉或语音（可选，点上方 A/B 已可直接开始）</summary>
                 <Answer
                   session={s}
                   run={run}
@@ -943,8 +1021,8 @@ export default function Studio({
       {s.stage === "independent" && s.task && (
         <div className="panel">
           {s.mentalLens && (
-            <details className="pinned-lens" open>
-              <summary>思维透镜 · {s.mentalLens.title}</summary>
+            <details className="pinned-lens">
+              <summary>查看思维透镜 · {s.mentalLens.title}</summary>
               <ul className="lens-checks compact">
                 {s.mentalLens.checkpoints.map((cp, i) => (
                   <li key={i}>
@@ -954,8 +1032,9 @@ export default function Studio({
               </ul>
             </details>
           )}
-          <TaskCard task={s.task} />
-          {s.task.stanceOptions && s.task.stanceOptions.length > 0 ? (
+          <TaskCard task={s.task} hideNote />
+          {(s.task.stanceOptions && s.task.stanceOptions.length > 0) ||
+          (s.task.diagnosticChoices && s.task.diagnosticChoices.length > 0) ? (
             <ScaffoldedIndependent
               session={s}
               task={s.task}
@@ -990,6 +1069,12 @@ export default function Studio({
             >
               换一道题
             </button>
+            {s.task.resourceNote && (
+              <details className="inline-note-disclosure">
+                <summary>材料说明</summary>
+                <p className="subtle">{s.task.resourceNote}</p>
+              </details>
+            )}
           </div>
         </div>
       )}

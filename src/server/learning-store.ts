@@ -23,6 +23,8 @@ import {
   validateTransfer,
   assertFreshTask,
   evaluateEvidence,
+  evaluateStructuredChoices,
+  interleaveDiagnosticOptions,
   canStartTransfer,
   extractZhihuQuestionUrl,
   zhihuLinkSchema,
@@ -113,6 +115,7 @@ export class LearningStore {
           a.text,
           a.learnerProse ?? null,
           a.stance ?? null,
+          a.selectedOptionIds ?? [],
           a.task,
           a.assisted,
           a.createdAt,
@@ -122,6 +125,7 @@ export class LearningStore {
             original.text,
             original.learnerProse ?? null,
             original.stance ?? null,
+            original.selectedOptionIds ?? [],
             original.task,
             original.assisted,
             original.createdAt,
@@ -432,11 +436,18 @@ export class LearningStore {
                 .max(6)
                 .parse(input.selectedCheckpoints)
             : [];
+          const selectedOptionIds = Array.isArray(input.selectedOptionIds)
+            ? z
+                .array(z.string().trim().min(1).max(32))
+                .max(6)
+                .parse(input.selectedOptionIds)
+            : [];
           const attempt = {
             id: uid(),
             text: content.parse(input.text),
             ...(stance ? { stance } : {}),
             ...(selectedCheckpoints.length ? { selectedCheckpoints } : {}),
+            ...(selectedOptionIds.length ? { selectedOptionIds } : {}),
             ...(learnerProse ? { learnerProse } : {}),
             task: structuredClone(s.task!),
             assisted: s.mode === "recall" && s.recallAssisted,
@@ -662,6 +673,11 @@ export class LearningStore {
           candidate.task.resourceNote = financeResourceNote;
         }
         const task = validateTransfer(prior, candidate, review);
+        if (task.diagnosticOptions?.length) {
+          task.diagnosticOptions = interleaveDiagnosticOptions(
+            task.diagnosticOptions,
+          );
+        }
         assertFreshTask(task, this.exposures(owner));
         s.task = {
           id: uid(),
@@ -684,13 +700,21 @@ export class LearningStore {
         const a = s.attempts.find((a) => a.id === pending.input.attemptId);
         if (!a || a.assessment) throw Error("原始答案已评估或不存在。");
         verifyFrozenTask(a.task, a.rubricVersion !== RUBRIC_VERSION);
-        a.assessment = evaluateEvidence(
-          a.task.data,
-          a.text,
-          payload.judgment,
-          a.assisted,
-          a.learnerProse,
-        );
+        a.assessment =
+          payload.structured === true
+            ? evaluateStructuredChoices(
+                a.task.data,
+                a.stance,
+                a.selectedOptionIds || [],
+                a.assisted,
+              )
+            : evaluateEvidence(
+                a.task.data,
+                a.text,
+                payload.judgment,
+                a.assisted,
+                a.learnerProse,
+              );
         a.evaluatedBy = stamp;
         a.error = null;
         s.stage = "complete";
