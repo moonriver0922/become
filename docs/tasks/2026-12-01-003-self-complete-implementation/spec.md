@@ -2,8 +2,8 @@
 
 - Task ID: 2026-12-01-003-self-complete-implementation
 - Created: 2026-12-01 (Asia/Hong_Kong, UTC+8)
-- Spec version: v4
-- Request source: owner's approval (`v1`), live-trial UX feedback (`v2`), latency fix approval (`v3`), and owner's product-appeal feedback on 2026-12-01 22:38–22:42 UTC+8 (`v4`: replace jargon-first textbook framing with engaging everyday/real-market hooks, add zero-jargon L1 leveraged-ETF volatility drag node backed by SEC Investor.gov, structure L1->L4 tiered progression so beginners aren't hit with accounting jargon up front, and surface live Zhihu real-question discovery on Explore & real-controversy transfer prompts).
+- Spec version: v5
+- Request source: owner's approval (`v1`), live-trial UX feedback (`v2`), latency fix approval (`v3`), product-appeal feedback (`v4`), and owner's bug report on 2026-12-02 15:47 UTC+8 (`v5`: "最后一步独立实战卡的严重，一直需要重试" — diagnosed to Node v25.8.0 / OpenSSL 3.6.1 `X25519MLKEM768` ClientHello fragmentation hanging on TUN virtual network `172.30.0.1` and hitting Undici's 10s `UND_ERR_CONNECT_TIMEOUT`, compounded by bloated `exposureHistory` envelopes during `transfer` + `review_transfer`).
 - Authorization: implement Slices 1–4 sequentially on dedicated branch `v2/self-complete-ux` (keeping Codex's synced `v2/finance-alpha` at `2fc184c` untouched), preserving existing OpenAI credentials/model/500-day cap, `.data/become.sqlite` records, and zero remote pushes or public deployments.
 - [Plan](plan.md) · [Execution log](log.md) · Task index: `docs/tasks/README.md`
 
@@ -50,6 +50,8 @@ Deliver the full self-complete V2 product upgrade specified in [become-v2-self-c
 | SC-16 | Tiered jargon-free hooks (L1 -> L4) on Explore & Growth | All 5 nodes present compelling jargon-free everyday/real-market headlines grouped by growth stage (`L1 新手破冰` -> `L2 看穿假象` -> `L3 进阶拆解` -> `L4 老手排雷`), introducing formal terms after intuition rather than at the door |
 | SC-17 | Live Zhihu real-question intake & real-controversy transfer | Explore includes a live Zhihu real-question discovery strip (`zhihu_discover`) that lets users click any fetched real Zhihu question to start exploring; transfer prompts forbid fictional textbook company names and anchor directly on real-world/Zhihu controversies |
 | SC-18 | Flagship Judge Tour refresh | Judge Tour showcases the irresistible `FIN-LEVERAGE` 2x leveraged ETF hook (`跌 10% 再涨 10% 怎么还亏？`), SEC Leveraged ETF X-Ray hashes, 3-tier quantized grading, and L1 -> L4 tiered growth progression |
+| SC-19 | Node/OpenSSL TLS ClientHello compatibility on TUN networks | Dedicated `src/server/network-tuning.ts` normalizes Node's `tls.DEFAULT_ECDH_CURVE` from `"auto"` / ML-KEM to classical TLS 1.3 curves (`X25519:P-256:P-384`) alongside IPv4-first DNS + 500ms Happy Eyeballs across all OpenAI server entrypoints (`learning-model.ts`, `gateway.ts`, `transcription.ts`, API routes), eliminating 10s `UND_ERR_CONNECT_TIMEOUT` hangs on macOS TUN networks |
+| SC-20 | Slim transfer prompt envelopes & transparent transfer error UX | `transfer` and `review_transfer` LLM envelopes send compact recent-exposure summaries (last 10 exposures: title/form/operation/question/short context) while server-side `assertFreshTask` continues checking all 30 full exposures; `Studio.tsx` surfaces the sanitized `s.error` message directly on the Lens card instead of hiding it behind a generic placeholder; isolated live verification confirms `FIN-LEVERAGE` `transfer` + `review_transfer` completes cleanly on first attempt |
 
 ## Discipline impact
 
@@ -69,3 +71,4 @@ Deliver the full self-complete V2 product upgrade specified in [become-v2-self-c
 | v2 / 2026-12-01 | Added SC-08..SC-11 incorporating owner's 6 live-trial UX refinements (keyword visual highlights, anti-AI-cliché & low small-text clutter, richer 5-step principle/case input pacing, deterministic tiered percentage + right/wrong diff feedback) | Owner live-trial feedback on 2026-12-01 21:43 UTC+8 |
 | v3 / 2026-12-01 | Added SC-12..SC-14 addressing latency and timeouts (stage-based effort routing, 0ms instant Finance 5-step guides + slim dynamic guide, IPv4-first connect tuning, 28s/30s Zhihu CLI timeout) | Owner explicit approval (`"认可"`) on 2026-12-01 22:09 UTC+8 |
 | v4 / 2026-12-01 | Added SC-15..SC-18 replacing jargon-first textbook cards with a zero-jargon L1->L4 growth ladder led by real-world 2x leveraged ETF volatility drag (SEC Investor.gov), live Zhihu real-question intake on Explore, real-controversy transfer prompts, and refreshed Judge Tour flagship case | Owner feedback on 2026-12-01 22:38–22:42 UTC+8 |
+| v5 / 2026-12-02 | Added SC-19..SC-20 fixing Node v25 / OpenSSL 3.6.1 `X25519MLKEM768` TLS ClientHello hang on TUN networks (`UND_ERR_CONNECT_TIMEOUT`), slimming LLM `exposureHistory` envelopes during `transfer`/`review_transfer`, and surfacing sanitized transfer errors clearly in `Studio.tsx` | Owner bug report on 2026-12-02 15:47 UTC+8 |

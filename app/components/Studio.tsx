@@ -118,11 +118,13 @@ function StoryCardDeck({
   }
 
   async function collectAndAdvance() {
-    await run("story", s.id, {
-      practiceId: s.practiceId,
-      step: lensStepIdx,
-      collectLens: true,
-    });
+    if (!s.storyProgress?.lensCollectedAt) {
+      await run("story", s.id, {
+        practiceId: s.practiceId,
+        step: lensStepIdx,
+        collectLens: true,
+      });
+    }
     void run("transfer", s.id);
   }
 
@@ -396,7 +398,7 @@ function StoryCardDeck({
           </article>
           {s.error && (
             <p role="alert" className="error">
-              下一步实战任务暂未生成，点击下方按钮重试即可。
+              {s.error}
             </p>
           )}
           <div className="actions">
@@ -412,7 +414,7 @@ function StoryCardDeck({
               disabled={busy || !!s.pending}
               onClick={() => void collectAndAdvance()}
             >
-              带着透镜去实战拆解 →
+              {s.error ? "重新生成实战拆解题 →" : "带着透镜去实战拆解 →"}
             </button>
           </div>
         </div>
@@ -719,7 +721,7 @@ export default function Studio({
           {s.pending.operation === "evaluate"
             ? "正在核对你的判断与依据…"
             : s.pending.operation === "transfer"
-              ? "正在生成跨场景实战题…"
+              ? "正在生成并核验跨场景实战题（约 20 秒）…"
               : s.pending.operation === "coach"
                 ? "正在核对你的思路…"
                 : "正在准备原理与案例卡片…"}

@@ -1,5 +1,4 @@
-import dns from "node:dns";
-import net from "node:net";
+import "./network-tuning";
 import OpenAI from "openai";
 import { z } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
@@ -7,14 +6,6 @@ import { modelConfig, type Env } from "./model-config";
 import { ProviderOutputError } from "./ai-errors";
 import { SYSTEM_POLICY } from "./learning-policy";
 import { PROMPT_VERSION } from "../domain/general";
-
-// Avoid macOS/TUN IPv6 stalls that trigger Undici's 10s connect timeout.
-try {
-  dns.setDefaultResultOrder("ipv4first");
-  if (typeof net.setDefaultAutoSelectFamilyAttemptTimeout === "function") {
-    net.setDefaultAutoSelectFamilyAttemptTimeout(500);
-  }
-} catch {}
 
 const FAST_STAGES = new Set([
   "plan",

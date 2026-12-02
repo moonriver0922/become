@@ -148,3 +148,24 @@
 - Handoff:
   - Completed: R001–R004 all implemented, tested (`114/114`), typechecked, built, and verified clean on `v2/self-complete-ux` (`v2/finance-alpha` untouched at `2fc184c`).
   - Next steps: owner restarts `npm start` and tests the new L1 2x leveraged ETF hook, L1->L4 filter tabs, live Zhihu intake strip, and refreshed Judge Tour; owner decides whether to accept `2026-12-01-003-self-complete-implementation` and whether/when to merge or push.
+
+## R005 — Independent transfer hang/timeout root-cause fix (`spec v5`, SC-19..SC-20)
+
+- Started: 2026-12-02 15:47 HKT · Executor: Antigravity (AI) · Spec baseline: `v5`
+- Diagnosis from live `.data/become.sqlite` & host network probes:
+  - Session `27807ba8-7406-4afb-bec3-9abf1f5f8699` (`FIN-LEVERAGE`) finished Card 0 + 5-step story cards in 0ms, then failed 6 consecutive times on `transfer` between 11:14:50 and 11:15:58 HKT with `{"kind":"timeout","retryable":true}` every ~11–17s.
+  - Host network probe confirmed `dns.lookup("api.openai.com")` resolves to virtual TUN fake-IP `172.30.0.1`. `curl` succeeded in 2.21s (`TLSv1.3`), whereas Node v25.8.0 (`OpenSSL 3.6.1`, `tls.DEFAULT_ECDH_CURVE = "auto"` enabling post-quantum `X25519MLKEM768` >1500B ClientHello) hung until Undici's 10,000ms `UND_ERR_CONNECT_TIMEOUT` (100% failure).
+  - Overriding `tls.DEFAULT_ECDH_CURVE = "X25519:P-256:P-384"` immediately fixed built-in `fetch` (`401` in 1932ms) and 3 consecutive live `OpenAI.models.list()` probes (`2787ms`, `1762ms`, `1350ms`; 0 billing / 0 quota).
+- Actual changes (`SC-19..SC-20`):
+  1. Added `src/server/network-tuning.ts` (`CLASSICAL_ECDH_CURVE = "X25519:P-256:P-384"`, IPv4-first DNS, 500ms Happy Eyeballs) and imported it at module load across `src/server/learning-model.ts`, `src/server/gateway.ts`, `src/server/transcription.ts`, `app/api/action/route.ts`, and `app/api/transcribe/route.ts`.
+  2. Slimmed `exposureHistory` sent to LLMs in `src/server/learning-app.ts` to the latest 10 compact exposure summaries (`title`, `outputForm`, `operation`, `question`, `context`<=120 chars), while preserving full 30-task deterministic freshness checks in `learning-store.ts`.
+  3. Updated `app/components/Studio.tsx` to skip redundant `story` writes on transfer retry once `lensCollectedAt` is set, display sanitized `{s.error}` directly on the lens card, show `"重新生成实战拆解题 →"` on retry, and display `"正在生成并核验跨场景实战题（约 20 秒）…"` while `transfer` + `review_transfer` run.
+- Verification evidence (2026-12-02 16:04 HKT):
+  - `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" npm test` -> **115/115 pass, 0 fail** (`3.1s`).
+  - `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" npm run typecheck` -> exit 0.
+  - `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" npm run build` (`next build && node scripts/check-build.mjs`) -> exit 0; zero `.env`/`.data` traces and zero banned server markers.
+  - **Live isolated `:memory:` end-to-end smoke check (`FIN-LEVERAGE`)**: `create` + `diagnose` + `story` + real OpenAI `transfer` + `review_transfer` (`gpt-6.2-sol`, `effort: "low"`, shared usage ledger honored, zero `.data/become.sqlite` session mutation) succeeded on the **very first try in 26.6s** (`stage: "independent"`, `reviewApproved: true`, `outputForm: "critique"`, `taskTitle: "价值投资加杠杆：看对终点，就能拿三年吗？"`, `targetQuestion: "https://www.zhihu.com/question/2099850512648750451"`, `error: null`).
+- Deviations & honest limits:
+  - One offline sandboxed probe incremented the shared usage ledger before the live run (3 total calls out of 500/day, well within cap; zero mutations to user `learning_sessions`).
+  - Owner must restart their local `npm start` process so Next.js loads the rebuilt `.next` bundle and `network-tuning.ts`. Browser live visual verification and owner acceptance remain pending.
+- Completed: 2026-12-02 16:04 HKT. Status returned to `awaiting_acceptance` on branch `v2/self-complete-ux`.

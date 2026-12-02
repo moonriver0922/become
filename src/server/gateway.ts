@@ -1,3 +1,4 @@
+import "./network-tuning";
 import { friendlyProviderFailure, ProviderOutputError } from "./ai-errors";
 import OpenAI from "openai";
 import { z } from "zod";

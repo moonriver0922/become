@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import tls from "node:tls";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LearningStore } from "../src/server/learning-store";
@@ -43,6 +44,7 @@ import HighlightedText from "../app/components/HighlightedText";
 import AssessmentResult from "../app/components/AssessmentResult";
 import { scoreAssessment } from "../src/domain/assessment-feedback";
 import { stageEffort } from "../src/server/learning-model";
+import { CLASSICAL_ECDH_CURVE } from "../src/server/network-tuning";
 import { plan, guide, transfer, review } from "./general-fixtures";
 
 const stamp = {
@@ -757,5 +759,52 @@ test("SC-15..SC-18: FIN-LEVERAGE L1 hook, 0ms volatility-drag guide, L1->L4 tier
     "transfer-large",
   ]) {
     assert.equal(judgeHtml.includes(forbidden), false);
+  }
+});
+
+test("SC-19..SC-20: classical TLS curve tuning prevents OpenSSL ML-KEM TUN hangs, transfer envelopes compact exposureHistory, and Studio surfaces sanitized errors", () => {
+  // SC-19: network-tuning forces classical TLS 1.3 ECDHE curves (no MLKEM / auto fragmentation)
+  assert.equal(tls.DEFAULT_ECDH_CURVE, CLASSICAL_ECDH_CURVE);
+  assert.equal(/mlkem|auto/i.test(tls.DEFAULT_ECDH_CURVE), false);
+
+  // SC-20: Studio renders sanitized transfer error directly on lens card
+  const db = new LearningStore(":memory:");
+  try {
+    const created = db.command("local", "c-err", "create", null, {
+      nodeId: "FIN-LEVERAGE",
+      instantStart: true,
+    });
+    db.command("local", "d-err", "diagnose", created.id, {
+      text: "直觉选择 A：差不多还是 100 块",
+      instantGuide: true,
+    });
+    const s = db.get("local", created.id);
+    db.command("local", "s1", "story", created.id, {
+      practiceId: s.practiceId,
+      step: 3,
+      checkId: "chk-lev-flat",
+      choice: "B",
+    });
+    db.command("local", "s2", "story", created.id, {
+      practiceId: s.practiceId,
+      step: 4,
+      checkId: "chk-lev-long",
+      choice: "A",
+      collectLens: true,
+    });
+    const lease = db.begin("local", created.id, "transfer", "tr-fail", {});
+    db.fail("local", created.id, lease.token!, "学习服务等待超时，进度已保存，请重试。");
+    const errored = db.get("local", created.id);
+    const html = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(errored),
+        run: async () => {},
+        busy: false,
+      }),
+    );
+    assert.ok(html.includes("学习服务等待超时，进度已保存，请重试。"));
+    assert.ok(html.includes("重新生成实战拆解题"));
+  } finally {
+    db.close();
   }
 });

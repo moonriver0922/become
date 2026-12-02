@@ -1,3 +1,4 @@
+import "./network-tuning";
 import { toFile } from "openai/uploads";
 import { requireLocal } from "./gateway";
 import { modelConfig, type Env } from "./model-config";

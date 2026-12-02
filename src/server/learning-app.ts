@@ -206,6 +206,16 @@ export async function learningAction(
         evaluating.rubricVersion !== RUBRIC_VERSION,
       );
     else if (session.grounding) verifyGrounding(session.grounding);
+    const compactExposures = db
+      .exposures(OWNER)
+      .slice(-10)
+      .map((t) => ({
+        title: t.data.title,
+        outputForm: t.data.outputForm,
+        operation: t.data.operation,
+        question: t.data.question,
+        context: t.data.context.slice(0, 120),
+      }));
     const learningEnvelope = {
       stage: operation,
       interest: session.topic,
@@ -218,7 +228,7 @@ export async function learningAction(
         original: a.text,
         assessment: a.assessment,
       })),
-      exposureHistory: db.exposures(OWNER).map((t) => t.data),
+      exposureHistory: compactExposures,
       availableTools: ["basic_arithmetic", "speech_to_text"],
       availableResources: session.grounding?.resources || [],
       curriculum: session.grounding?.node || null,
