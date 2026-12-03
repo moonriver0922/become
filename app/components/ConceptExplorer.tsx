@@ -254,6 +254,11 @@ export function LeveragePathExplorer() {
         <strong className="readout-neg">{last.leveraged.toFixed(1)}</strong>（{lDelta}%），
         两者净值差 <strong>{dragGap}</strong>。
       </p>
+      <p className={"explorer-mission" + (shock === 20 && exactPar && rounds >= 4 ? " done" : "")}>
+        {shock === 20 && exactPar && rounds >= 4
+          ? `✓ 已亲手验证：标的纹丝不动停在 100，${rounds} 轮剧烈震荡已把单日 2x 净值磨到只剩 ${last.leveraged.toFixed(1)}。`
+          : "动手试一下：把波幅切到 ±20%、点开「让标的回到 100」、拨到 4 轮，观察标的原地踏步时杠杆净值还剩多少。"}
+      </p>
     </div>
   );
 }
@@ -355,6 +360,11 @@ export function CashTimingExplorer() {
         </svg>
       </div>
       <p className="explorer-readout">{data.note}</p>
+      <p className={"explorer-mission" + (mode === "overdue" ? " done" : "")}>
+        {mode === "overdue"
+          ? "✓ 已亲手验证：账期一旦演变成逾期，前期账面 +400 万利润瞬间被坏账吞噬为 -400 万实亏。"
+          : "动手试一下：点「逾期仅回款 20%」，看账面赚的 400 万如何在客户违约后瞬间反转为亏损。"}
+      </p>
     </div>
   );
 }
@@ -532,6 +542,11 @@ export function RealPurchasingPowerExplorer() {
         存 {years} 年后：账面涨至 <strong>{last.nominal} 万</strong>，但按 {inflation}% 年通胀折算，真实购买力仅相当于今天的{" "}
         <strong className={last.real < 10 ? "readout-neg" : ""}>{last.real} 万</strong>。
       </p>
+      <p className={"explorer-mission" + (inflation === 4 && years === 20 ? " done" : "")}>
+        {inflation === 4 && years === 20
+          ? "✓ 已亲手验证：20 年后账面余额涨到 14.86 万，但真实购买力只剩今天的 6.78 万，缩水超三成。"
+          : "动手试一下：切到「4% 通胀 + 20 年」，看账面余额与真实购买力如何拉出巨大剪刀差。"}
+      </p>
     </div>
   );
 }
@@ -592,6 +607,11 @@ export function BondPriceRateExplorer() {
         <strong className={longPrice < 100 ? "readout-neg" : ""}>{longPrice.toFixed(1)} 元</strong>
         （久期越长，利率敏感度越高）。
       </p>
+      <p className={"explorer-mission" + (marketRate === 5 ? " done" : "")}>
+        {marketRate === 5
+          ? "✓ 已亲手验证：利率升至 5% 时，零违约的 10 年旧国债市价直跌超 15 元——这正是 2023 年硅谷银行巨额浮亏的数学根源。"
+          : "动手试一下：把市场利率调到 5%，对比 2 年期与 10 年期旧国债各自的市价跌幅。"}
+      </p>
     </div>
   );
 }
@@ -635,6 +655,11 @@ export function AprVsIrrExplorer() {
       <p className="explorer-readout">
         月费率 {monthlyFee}% 看似年化 <strong>{res.nominalAnnualPct}%</strong>，但因每月归还本金，实际资金成本{" "}
         <strong className="readout-neg">IRR 达 {res.effectiveAprPct}%</strong>（借 12,000 元总手续费 {res.totalFeeOn12k} 元）。
+      </p>
+      <p className={"explorer-mission" + (monthlyFee === 0.8 ? " done" : "")}>
+        {monthlyFee === 0.8
+          ? `✓ 已亲手验证：标称月费率 0.8%（看似 9.6%），实际有效年化 IRR 已逼近 ${res.effectiveAprPct}%。`
+          : "动手试一下：把月费率切到 0.8%，看看标称不到 10% 的分期真实年化利率冲到多高。"}
       </p>
     </div>
   );
@@ -749,6 +774,11 @@ export function FeeDragExplorer() {
       <p className="explorer-readout">
         持有 {years} 年，仅每年 1.35% 的确定性费率差就拉开了{" "}
         <strong className="readout-neg">{res.dragGap} 万元</strong> 期末净资产差距。
+      </p>
+      <p className={"explorer-mission" + (years === 30 ? " done" : "")}>
+        {years === 30
+          ? `✓ 已亲手验证：30 年复利下，1.35% 年费差吞噬了 ${res.dragGap} 万元——超过原始本金的 3 倍。`
+          : "动手试一下：把持有年限拉到 30 年，观察 1.35% 确定性费率差如何放大成数倍本金的鸿沟。"}
       </p>
     </div>
   );
@@ -887,6 +917,11 @@ export function CyclicalPeExplorer() {
         </svg>
       </div>
       <p className="explorer-readout">{d.note}</p>
+      <p className={"explorer-mission" + (phase === "normal" ? " done" : "")}>
+        {phase === "normal"
+          ? "✓ 已亲手验证：盈利回归常态后，即便股价已跌去 20%，市盈率反从 5 倍跃升至 20 倍。"
+          : "动手试一下：从「景气顶峰」切换到「常态盈利」，观察股价下跌时 P/E 为何反而飙升 4 倍。"}
+      </p>
     </div>
   );
 }

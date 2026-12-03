@@ -42,6 +42,11 @@ import {
   runJudgeLeverageCheck,
   runJudgeQuoteCheck,
 } from "../src/domain/judge-sandbox";
+import {
+  extractGlossaryTerms,
+  GLOSSARY_ENTRIES,
+  lookupGlossaryTerm,
+} from "../src/domain/glossary";
 import { instantGuideForNode } from "../src/domains/finance/instant-guides";
 import Explore from "../app/components/Explore";
 import Studio from "../app/components/Studio";
@@ -1506,4 +1511,168 @@ test("TG-01..TG-06: 12-node library, Lv.1->Lv.4 soft mastery ladder, adaptive te
   });
   assert.equal(badUrlAns.mode, "unavailable");
   assert.equal(badUrlAns.items.length, 0);
+});
+
+test("DR-01..DR-04: formula rigor, interactive Wikipedia glossary popovers, real-world case depth, SVG micro-missions, and Before-After mastery recap", () => {
+  // DR-01: Fisher formula defines every symbol explicitly; zero bare undefined (1 + r) ÷ (1 + i)
+  const infGuide = instantGuideForNode("FIN-INFLATION", "直觉选择 A")!;
+  const infText = JSON.stringify(infGuide);
+  assert.equal(infText.includes("(1 + r) ÷ (1 + i)"), false);
+  assert.ok(infText.includes("(1 + 名义利率 r) ÷ (1 + 通胀率 π) - 1"));
+  assert.ok(infText.includes("其中 r 为名义年利率"));
+
+  // DR-02: Glossary coverage, valid HTTPS Wikipedia links, alias lookup & interactive SSR trigger
+  assert.ok(GLOSSARY_ENTRIES.length >= 24);
+  for (const g of GLOSSARY_ENTRIES) {
+    assert.ok(
+      g.wikiUrl.startsWith("https://zh.wikipedia.org/wiki/"),
+      `Expected HTTPS Wikipedia URL for ${g.term}, got ${g.wikiUrl}`,
+    );
+    assert.ok(g.brief.length >= 15);
+    assert.ok(g.example.length >= 10);
+  }
+  assert.equal(lookupGlossaryTerm("久期")?.id, "duration");
+  assert.equal(lookupGlossaryTerm("单日复位（Daily Reset）")?.id, "daily-reset");
+  assert.equal(lookupGlossaryTerm("IRR/APR")?.id, "irr");
+  assert.equal(lookupGlossaryTerm("未知无义词"), null);
+
+  const interactiveHtml = renderToStaticMarkup(
+    createElement(HighlightedText, {
+      text: "先查【久期】和【经营现金流】，再核验【非词典强调】",
+    }),
+  );
+  assert.ok(interactiveHtml.includes("kw-term-trigger"));
+  assert.ok(interactiveHtml.includes('aria-haspopup="dialog"'));
+  assert.ok(interactiveHtml.includes('<mark class="kw-pill">久期</mark>'));
+  assert.ok(interactiveHtml.includes('<mark class="kw-pill">经营现金流</mark>'));
+  assert.ok(interactiveHtml.includes('<mark class="kw-pill">非词典强调</mark>'));
+
+  const extracted = extractGlossaryTerms([
+    "【单日复位】导致【波动率损耗】，同时要关注【久期】风险。",
+  ]);
+  assert.ok(extracted.some((e) => e.id === "daily-reset"));
+  assert.ok(extracted.some((e) => e.id === "volatility-drag"));
+
+  // DR-03: Real-world historical/commercial cases across nodes + SVG micro-missions
+  const caseChecks: Array<[string, string]> = [
+    ["FIN-LEVERAGE", "TQQQ"],
+    ["FIN-BOND-RATE", "硅谷银行"],
+    ["FIN-PE", "中远海控"],
+    ["FIN-INDEX-FEE", "巴菲特"],
+    ["FIN-DIVIDEND-TRAP", "AT&T"],
+    ["FIN-OWNERSHIP", "伯克希尔"],
+    ["FIN-PROFIT", "亚马逊"],
+    ["FIN-FX-CARRY", "日元套息"],
+  ];
+  for (const [nodeId, keyword] of caseChecks) {
+    const g = instantGuideForNode(nodeId, "直觉选择 A")!;
+    assert.ok(
+      JSON.stringify(g).includes(keyword),
+      `Expected real-world case keyword "${keyword}" in ${nodeId}`,
+    );
+  }
+
+  const levExplorerHtml = renderToStaticMarkup(
+    createElement(ConceptExplorer, { nodeId: "FIN-LEVERAGE" }),
+  );
+  const bondExplorerHtml = renderToStaticMarkup(
+    createElement(ConceptExplorer, { nodeId: "FIN-BOND-RATE" }),
+  );
+  assert.ok(levExplorerHtml.includes("动手试一下"));
+  assert.ok(bondExplorerHtml.includes("动手试一下"));
+
+  // DR-04: Completed Studio session renders Before->After Mastery Recap with clickable glossary chips
+  const db = new LearningStore(":memory:");
+  try {
+    const id = db.command("local", "dr-c1", "create", null, {
+      nodeId: "FIN-BOND-RATE",
+      instantStart: true,
+    }).id;
+    db.command("local", "dr-d1", "diagnose", id, {
+      text: "直觉选择 A：还是按 100 元原价买",
+      instantGuide: true,
+    });
+    const s = db.get("local", id);
+    const checks = s.guide!.story!.checks;
+    db.command("local", "dr-s1", "story", id, {
+      practiceId: s.practiceId,
+      step: 3,
+      checkId: checks[0].id,
+      choice: checks[0].recommended,
+    });
+    db.command("local", "dr-s2", "story", id, {
+      practiceId: s.practiceId,
+      step: 4,
+      checkId: checks[1].id,
+      choice: checks[1].recommended,
+      collectLens: true,
+    });
+    const trLease = db.begin("local", id, "transfer", "dr-tr", {});
+    const crit = s.grounding!.node.rubric.criteria;
+    db.commit(
+      "local",
+      id,
+      trLease.token!,
+      {
+        transfer: {
+          ...transfer,
+          task: {
+            ...transfer.task,
+            title: "加息周期下的纯债基金回撤拆解",
+            context: "储户看到国债基金近两月回撤 3% 怀疑出现违约。",
+            material: "市场 10 年期国债收益率近两月上行 0.4 个百分点，该基金持仓全部为国债。",
+            question: "零违约国债基金为何出现回撤，投资者最该核查什么指标？",
+            operation: "diagnose bond duration pullback",
+            representation: "bond pullback case",
+            criteria: crit,
+          },
+        },
+        review,
+        sourceIds: s.guideSourceIds!,
+      },
+      stamp,
+    );
+    const att = db.command("local", "dr-sub", "submit", id, {
+      taskId: db.get("local", id).task!.id,
+      text: "利率上行压低存量老债市价，久期越长回撤越大，还需查季报久期和持仓。",
+      learnerProse:
+        "利率上行压低存量老债市价，久期越长回撤越大，还需查季报久期和持仓。",
+    }).attemptId!;
+    const evLease = db.begin("local", id, "evaluate", "dr-ev", {
+      attemptId: att,
+    });
+    db.commit(
+      "local",
+      id,
+      evLease.token!,
+      {
+        judgment: {
+          criteria: crit.map((c) => ({
+            id: c.id,
+            status: "met",
+            quote: "利率上行压低存量老债市价，久期越长回撤越大，还需查季报久期和持仓。",
+            feedback: "完整",
+          })),
+          expression: "清晰",
+          nextAction: "继续下一题",
+        },
+      },
+      stamp,
+    );
+
+    const completeHtml = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(db.get("local", id)),
+        run: async () => {},
+        busy: false,
+      }),
+    );
+    assert.ok(completeHtml.includes("本次认知对照 · 5 分钟前 vs 现在"));
+    assert.ok(completeHtml.includes("直觉选择 A：还是按 100 元原价买"));
+    assert.ok(completeHtml.includes("硅谷银行"));
+    assert.ok(completeHtml.includes("本次带走的术语词条"));
+    assert.ok(completeHtml.includes("kw-term-trigger"));
+  } finally {
+    db.close();
+  }
 });

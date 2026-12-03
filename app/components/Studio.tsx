@@ -12,7 +12,8 @@ import type { Run } from "./types";
 import Answer from "./Answer";
 import AssessmentResult from "./AssessmentResult";
 import ConceptExplorer, { HAS_CONCEPT_EXPLORER } from "./ConceptExplorer";
-import HighlightedText from "./HighlightedText";
+import HighlightedText, { GlossaryTermChip } from "./HighlightedText";
+import { extractGlossaryTerms } from "../../src/domain/glossary";
 import type { ZhihuAnswerSummaryResult } from "../../src/server/zhihu/questions";
 import SourceDisclosure from "./SourceDisclosure";
 import TaskMaterial from "./TaskMaterial";
@@ -189,6 +190,9 @@ function StoryCardDeck({
           <h2>{story.mechanismTitle}</h2>
           <p className="prose">
             <HighlightedText text={story.mechanismSummary} />
+          </p>
+          <p className="glossary-hint">
+            提示：点击下方带虚线下划线的术语，可直接弹出释义卡并跳转维基百科。
           </p>
           {story.mechanismPoints && story.mechanismPoints.length > 0 && (
             <ol className="mechanism-points">
@@ -1177,6 +1181,62 @@ export default function Studio({
                 nextAction={a.assessment.nextAction}
                 expression={a.assessment.expression}
               />
+
+              {(s.diagnosis.trim() || s.mentalLens) && (() => {
+                const unlockedTerms = extractGlossaryTerms(
+                  [
+                    s.mentalLens?.corePrinciple || "",
+                    s.mentalLens?.truth || "",
+                    s.guide?.story?.keyRule || "",
+                    ...(s.guide?.story?.mechanismPoints || []),
+                    s.guide?.story?.caseWalkthrough?.verdict || "",
+                  ],
+                  4,
+                );
+                return (
+                  <div className="mastery-recap-card" role="region" aria-label="本次认知升级对照">
+                    <span className="eyebrow">本次认知对照 · 5 分钟前 vs 现在</span>
+                    <div className="recap-grid">
+                      <div className="recap-col recap-before">
+                        <span className="recap-label">起点的初始直觉</span>
+                        <p>{s.diagnosis.trim() || "直接进入机制拆解"}</p>
+                      </div>
+                      <div className="recap-col recap-after">
+                        <span className="recap-label">现在掌握的核心框架</span>
+                        {s.mentalLens ? (
+                          <p>
+                            <strong>{s.mentalLens.title}：</strong>
+                            <HighlightedText text={s.mentalLens.corePrinciple} />
+                          </p>
+                        ) : (
+                          <p>{s.plan?.goal || s.topic}</p>
+                        )}
+                        {s.guide?.story?.caseWalkthrough?.title && (
+                          <p className="recap-case-ref">
+                            现实案例锚点：{s.guide.story.caseWalkthrough.title}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    {unlockedTerms.length > 0 && (
+                      <div className="recap-terms">
+                        <span className="recap-label">
+                          本次带走的术语词条（点击查看释义与维基百科）
+                        </span>
+                        <div className="recap-term-list">
+                          {unlockedTerms.map((entry) => (
+                            <GlossaryTermChip
+                              key={entry.id}
+                              label={entry.term}
+                              entry={entry}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div className="zhihu-echo-panel">
                 <span className="eyebrow">首尾呼应 · 回到知乎</span>

@@ -262,8 +262,8 @@
       "id": "P-INF-POWER",
       "sourceId": "SEC-INFLATION",
       "locator": "Inflation definition and purchasing power erosion",
-      "text": "Editorial summary based on U.S. SEC Investor.gov: 通货膨胀指商品与服务一般价格水平持续上升，导致单位货币的实际购买力下降。名义余额增长不等于实际购买力增长，必须将名义收益率与同期通胀率放在一起核算实际收益率（约等于名义利率减去通胀率，精确计算为 (1+r)/(1+i) - 1）。",
-      "sha256": "9b19a2d7ef058abf43e185d61b4b7ef8195c23dd938bb284776b8b052add288c",
+      "text": "Editorial summary based on U.S. SEC Investor.gov: 通货膨胀指商品与服务一般价格水平持续上升，导致单位货币的实际购买力下降。名义余额增长不等于实际购买力增长，必须将名义收益率与同期通胀率放在一起核算实际收益率（近似为名义利率减去通胀率，精确公式为 (1 + 名义利率 r) ÷ (1 + 通胀率 π) - 1，其中 r 为名义年利率，π 为同期年通胀率）。",
+      "sha256": "7371dfa07fb78cd1e664f980356333ce4470fee5bf6c427030d549519e7f97dc",
       "keywords": [
         "通货膨胀",
         "通胀",
