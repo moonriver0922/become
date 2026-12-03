@@ -1,7 +1,7 @@
 # Become Knowledge Aesthetics & Editorial Standard
 
-- Status: Accepted editorial baseline (`D-025`, owner confirmed Option A + Phases 1–3 on 2026-12-02 21:44 HKT)
-- Applies to: All curated curriculum packs (`src/domains/**`), instant micro-lessons (`instant-guides.ts`), LLM stage prompts (`src/server/learning-app.ts`, `src/server/learning-policy.ts`), UI chrome/copy (`app/components/**`), and Judge Tour materials.
+- Status: Accepted editorial baseline v1.1 (`D-025` Option A + Phases 1–3 accepted on 2026-12-02 21:44 HKT; extended with `D-028` formula rigor, real-case depth, interactive glossary popovers & earned mastery recap on 2026-12-03; see [Milestone Retrospective](../reviews/v2-self-complete-retrospective.md))
+- Applies to: All curated curriculum packs (`src/domains/**`), instant micro-lessons (`instant-guides.ts`), verified term glossary (`src/domain/glossary.ts`), LLM stage prompts (`src/server/learning-app.ts`, `src/server/learning-policy.ts`), UI chrome/copy (`app/components/**`), and Judge Tour materials.
 
 ## 1. The 2x2 Map of Knowledge Aesthetics
 
@@ -49,3 +49,12 @@ Adult knowledge products fail in two opposite directions. Escaping one trap ofte
 4. **Earned Formalism**: Show the numeric or structural surprise first; introduce the canonical term (`每日复位`, `权责发生制`, `加权平均股数`, `周期高点静态市盈率`) *after* the reader already feels why it matters.
 5. **Purposeful Interactivity**: At least one tactile micro-interaction per core lesson where changing a parameter (e.g., daily volatility swing, receivable delay, share dilution) makes the counterintuitive result visually undeniable.
 6. **Honest Boundaries & Peer Feedback**: Explicitly state what the available data *cannot* prove; treat wrong choices as sensible intuitions worth unpacking rather than failures to scold.
+
+## 5. Depth, Rigor & Anti-"Plastic" Rules (v1.1 · `D-028`)
+
+Added after the 2026-12-03 live trial diagnosed why clean copy can still feel thin, repetitive, or unconvincing (`"公式严谨性不够… 没有觉得 learn a lot… 感觉还是很塑料"`):
+
+7. **Inline Formula & Symbol Rigor (Zero Undefined Variables)**: Never write bare algebraic shorthand such as `(1 + r) ÷ (1 + i) - 1`. Every formula must name and define every variable inline (e.g., `(1 + 名义利率 r) ÷ (1 + 通胀率 π) - 1，其中 r 为名义年利率，π 为同期年通胀率`) and supply concrete numbers so readers can verify the arithmetic mentally (`DR-01`).
+8. **Real-World Products & Landmark Cases First, Zero Step-to-Step Repetition**: Replace synthetic `"某公司 / 一个家庭"` placeholders with real-world financial instruments, commercial structures, or verified landmark market events (e.g., 2023 Silicon Valley Bank $21B bond loss, 2022 QQQ vs TQQQ, 2021–2023 COSCO Shipping cyclical P/E reversal, Buffett's 2008–2017 S&P 500 bet). Structure lessons with non-repetitive escalating depth—Step 2 must uncover a genuine second-order twist or boundary condition rather than paraphrasing Step 1 (`DR-03`).
+9. **On-Demand Clickable Glossary Popovers**: Key highlighted `【术语】` terms must never be decorative dead pills. Match canonical terms in `src/domain/glossary.ts` to interactive dotted-underline triggers opening calm floating explanation cards (English name, plain explanation, 1-line numerical anchor, and verified `zh.wikipedia.org` link) (`DR-02`).
+10. **Active Discovery Micro-Missions & Earned Before→After Contrast**: Pair every interactive SVG explorer with one concrete `动手试一下` micro-mission that rewards hands-on discovery, and close completed independent rounds with a calm **5 分钟前 vs 现在** cognitive contrast showing how the learner's model actually shifted (`DR-04`).

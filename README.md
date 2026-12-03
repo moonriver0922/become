@@ -1,10 +1,12 @@
 # Become
 
-Private source repository: [moonriver0922/become](https://github.com/moonriver0922/become). Current V2 development: [`v2/finance-alpha`](https://github.com/moonriver0922/become/tree/v2/finance-alpha); default branch `main` preserves the earlier source snapshot.
+Private source repository: [moonriver0922/become](https://github.com/moonriver0922/become).
+- Active V2 UX & content milestone: [`v2/self-complete-ux`](https://github.com/moonriver0922/become/tree/v2/self-complete-ux) (12-node real-case Finance library, Lv.1–Lv.4 soft mastery ladder, Option A editorial aesthetics, 10 SVG interactive explorers, clickable Wikipedia glossary popovers, read-only official Zhihu search/answers synergy, and isolated Judge Tour).
+- Earlier V2 grounding starter: [`v2/finance-alpha`](https://github.com/moonriver0922/become/tree/v2/finance-alpha) (preserved untouched at `2fc184c`); default branch `main` preserves the earlier source snapshot (`4da614e`).
 
 A private Chinese desktop Web pilot for adults: turn a changing interest into useful understanding, practice and an independently assessed application. Topic, time and depth are runtime inputs. The shared system policy plans, teaches and adapts; the application controls stages, immutable originals and evidence.
 
-Current implementation: [task 007](docs/tasks/2026-11-28-007-general-learning-implementation/spec.md). The narrow economics V1 was rejected after personal use; its records remain read-only in Growth. Product acceptance of the new experience is pending. See [feedback](docs/reviews/become-v1-pilot-feedback.md) and [general design](docs/specs/general-learning-workflow.md).
+Current milestone records: [V2 Self-Complete Retrospective](docs/reviews/v2-self-complete-retrospective.md) · [Knowledge Aesthetics Standard v1.1](docs/specs/knowledge-aesthetics-standard.md) · [Task Index](docs/tasks/README.md). Earlier V1 records remain read-only in Growth; see [V1 feedback audit](docs/reviews/become-v1-pilot-feedback.md) and [general design](docs/specs/general-learning-workflow.md). Product acceptance of the latest `v2/self-complete-ux` enhancements remains pending owner restart trial.
 
 ## Run locally
 
@@ -40,7 +42,7 @@ npm run check:artifacts
 npm run check:model
 ```
 
-Tests use real SQLite, provider fixtures and controlled clocks. Actual live/API/browser evidence and limitations are recorded in [task007 log](docs/tasks/2026-11-28-007-general-learning-implementation/log.md). Human learning value and real elapsed24h retention require the user's subsequent experience.
+Tests use real SQLite, provider fixtures and controlled clocks (`119/119` passing on `v2/self-complete-ux`, including all 106 prior regressions plus `SC-01..SC-23`, `AE-01..AE-05`, `TG-01..TG-06`, and `DR-01..DR-04`). Actual live/API/browser evidence and limitations are recorded in the [task index](docs/tasks/README.md) and [V2 milestone retrospective](docs/reviews/v2-self-complete-retrospective.md). Human learning value and real elapsed24h retention require the user's subsequent experience.
 
 Learning data lives in `.data/become.sqlite`. Generic tables coexist with preserved legacy tables. Growth supports per-session deletion; credentials and API usage are preserved. There is no whole-database reset/export button in this revision. Never delete `.data` to troubleshoot.
 
@@ -48,7 +50,7 @@ Learning data lives in `.data/become.sqlite`. Generic tables coexist with preser
 
 [Reference materials](docs/references/README.md) include the supplied [Zhihu Hackathon S3 technical guide](docs/references/zhihu-hackathon-s3-technical-guide.pdf).
 
-Official Skill0.7.5 and CLI0.6.3 are installed. Phase01 verified local API authentication, real question/search/summary responses and one approved private knowledge upload/document recall. The learner product now offers an explicitly selected three-core-node Finance starter with verified local canonical retrieval; remote provider summaries are not used as original authority. Live question matching remains pending. Two original question links exist only in the archived V1 pool. This revision does not claim live Zhihu question matching or publication. A learner may save and copy their own contribution draft for voluntary manual sharing.
+Official Skill0.7.5 and CLI0.6.3 are installed. Phase01 verified local API authentication, real question/search/summary responses and one approved private knowledge upload/document recall. On `v2/self-complete-ux`, read-only `zhihu-cli` integration powers level-matched topic discovery (`question recommend`), live Explore Q&A/column search (`search zhihu` with promo filtering), and a lazy collapsible community-perspectives drawer (`question answers`), strictly isolated from canonical local grading sources and exact-quote evaluation. No automatic publication occurs; learners save and copy their own contribution drafts for voluntary manual sharing.
 
 ## Collaboration
 
@@ -80,10 +82,12 @@ The [candidate V2 specification](docs/specs/become-v2-candidate.md), [baseline/p
 
 See [current development status](docs/project-status.md) and [repository/data boundaries](docs/repository.md). Git synchronizes source and reviewed records; local keys, learning history, audio, account observations and raw historical state captures are excluded. Some historical task links refer to local-only evidence and are intentionally unavailable in a fresh clone.
 
-## Source-backed Finance starter
+## Source-backed Finance starter & Self-complete V2 UX (`v2/self-complete-ux`)
 
-For the V2 starter after cloning, run `git fetch origin` and `git switch v2/finance-alpha` before installing the locked dependencies. The default branch is intentionally retained as the earlier comparison baseline.
+After cloning, check out the active V2 UX branch (`git fetch origin && git switch v2/self-complete-ux`) before installing dependencies (`v2/finance-alpha` preserves the earlier 3-core-node grounding baseline; `main` preserves the pre-V2 baseline).
 
-Explore retains free topic input and adds enterprise profit/cash → EPS → P/E entries. Each entry freezes the current pack/node/objectives/rubric and retrieved canonical passages; suggestions identify prerequisites without claiming they have been certified. Studio offers optional original-publisher links and explicitly labels local verified source mode. No actual learning-node scheduler, multi-session node certification, eight-node course or live Zhihu ability matching is claimed by this slice.
+- **12-node real-world Finance library & universal free-topic exploration**: Expands `src/domains/finance/pack.json` to 12 curated real-world nodes (`13` official SEC/CFPB/BIS/FINRA/IFRS sources, `22` SHA-256 verified passages, readable `readingBrief` articles) while preserving `FIN-PROFIT` -> `FIN-EPS` -> `FIN-PE` as the 3 `core` nodes and keeping arbitrary free-topic exploration unconstrained.
+- **Editorial Knowledge Aesthetics v1.1 (`D-025`, `D-028`)**: Replaces textbook jargon and tabloid hype with calm peer-level Chinese prose, real-world products and verified market cases (2023 SVB, 2022 TQQQ/QQQ, COSCO 601919, Buffett 10-year bet, AT&T, Amazon negative working capital, etc.), explicit inline formula variable definitions, clickable Wikipedia-backed glossary popovers (`src/domain/glossary.ts`), 10 zero-dependency interactive SVG micro-simulators with `动手试一下` discovery missions (`ConceptExplorer.tsx`), and a calm **「本次认知对照 · 5 分钟前 vs 现在」** mastery recap.
+- **Soft Mastery Ladder (`Lv.1–Lv.4`), Cognitive Revision Archive & Judge Tour**: Deterministically derives learner level and 3-layer cognitive revision trails from verified sessions in SQLite (`learner-model.ts`), adapts homepage ordering and LLM terminology density without hard-locking curious adults, supports 0-typing structured truth/trap discrimination alongside optional text/voice reasoning, and provides an isolated read-only 5-act **Judge Tour (`评委导览`)**.
 
 Sources are curated/versioned in [the Finance pack](src/domains/finance/pack.json), with [usage and jurisdiction notes](docs/references/finance/README.md). The retriever reuses MiniSearch7.2.0/MIT and native Intl.Segmenter; it is lexical small-corpus retrieval, not semantic/vector search. Insufficient objective coverage and invented source IDs cannot produce a grounded task. The evaluator uses the independent task's frozen original resources/criteria, never a fresh retrieval. Old sessions remain compatible without a schema migration.
