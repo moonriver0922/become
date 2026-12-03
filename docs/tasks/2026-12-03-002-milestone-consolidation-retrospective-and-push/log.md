@@ -21,3 +21,19 @@
    - `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" npm run check:artifacts`: passed (`Build artifacts omit private configuration/data traces and server-only assessment/config markers.`).
    - Pre-commit outgoing-history scan (`2fc184c..e25ff5f`, 10 commits / 191 unique blobs, 2 configured local secrets checked in memory without printing): `0` excluded paths, `0` configured secret hits, `0` credential-pattern hits, `0` oversize blobs (>500KB), and `0` broken relative links across consolidated markdown docs.
    - Record-inclusive post-commit scan and authorized non-force push (`git push --set-upstream origin v2/self-complete-ux`) run next.
+
+### Publication & remote-ref verification (2026-12-03 14:54 HKT)
+- Committed consolidation & retrospective records locally as `a4c00cfcef767dc243c596576dc57312a961e0d6`.
+- Record-inclusive outgoing privacy scan (`2fc184c..a4c00cf`, 11 commits / 204 unique blobs, 2 configured local secrets checked in memory without printing): `0` excluded paths, `0` configured secret hits, `0` credential-pattern hits, `0` oversize blobs (>500KB), and `0` broken relative doc links.
+- Pre-push `git ls-remote origin` confirmed `refs/heads/v2/self-complete-ux` did not exist remotely and `main` (`4da614e3c08bc45d32858d99679ac63944395c2b`) / `v2/finance-alpha` (`2fc184c669c1b612c81dc3ecdf260a00870b5ef1`) matched expected baselines.
+- Executed authorized non-force push `git push --set-upstream origin v2/self-complete-ux` to `git@github.com:moonriver0922/become.git` (`[new branch] v2/self-complete-ux -> v2/self-complete-ux`).
+- Post-push `git ls-remote origin` confirmed exact equality:
+  - `refs/heads/v2/self-complete-ux` = `a4c00cfcef767dc243c596576dc57312a961e0d6` (matches local commit)
+  - `refs/heads/v2/finance-alpha` = `2fc184c669c1b612c81dc3ecdf260a00870b5ef1` (untouched)
+  - `refs/heads/main` = `4da614e3c08bc45d32858d99679ac63944395c2b` (untouched)
+- No force push, branch merge, PR creation, visibility change, collaborator edit, or public deployment was performed. This final receipt is committed and pushed cleanly as the closing record step without inventing a self-referential hash inside itself.
+
+### Handoff
+- Completed: `MC-01` (`docs/reviews/v2-self-complete-retrospective.md`), `MC-02` (converged `README.md`, `AGENTS.md`, `knowledge-aesthetics-standard.md` v1.1, `architecture.md`, `operations.md`, `repository.md`, `project-status.md`, `decisions.md` `D-029`, `docs/tasks/README.md`), `MC-03` (`119/119` tests, `typecheck`, `check:artifacts`, 204-blob privacy scan), and `MC-04` (verified non-force push of `v2/self-complete-ux` to private GitHub origin).
+- Remaining / limits: Zero paid OpenAI calls spent; `.data/become.sqlite` and `.env.local` untouched and excluded; owner review of the synced GitHub branch & retrospective, plus live product acceptance of `2026-12-02-003` and `2026-12-03-001` after `npm start` restart remain pending. Future unrelated pushes still require explicit authorization.
+- Status updated to `awaiting_acceptance` in `docs/tasks/README.md`.
