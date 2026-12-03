@@ -79,18 +79,30 @@ export function simulateCashTiming(mode: CashTimingMode): CashTimingResult {
   };
 }
 
-export function LeveragePathExplorer() {
-  const [shock, setShock] = useState<5 | 10 | 20>(10);
-  const [rounds, setRounds] = useState<1 | 2 | 4 | 6>(1);
-  const [exactPar, setExactPar] = useState(false);
+function clampNum(value: number, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
 
-  const pts = simulateLeveragePath(shock, rounds, exactPar, 2);
+export function LeveragePathExplorer() {
+  const [shock, setShock] = useState<number>(10);
+  const [rounds, setRounds] = useState<number>(1);
+  const [exactPar, setExactPar] = useState(false);
+  const [leverage, setLeverage] = useState<2 | 3>(2);
+  const [showCustom, setShowCustom] = useState(false);
+
+  const safeShock = clampNum(shock, 1, 30, 10);
+  const safeRounds = Math.round(clampNum(rounds, 1, 10, 1));
+  const pts = simulateLeveragePath(safeShock, safeRounds, exactPar, leverage);
   const last = pts[pts.length - 1];
   const minVal = Math.min(
     40,
     Math.floor(Math.min(...pts.map((p) => Math.min(p.underlying, p.leveraged))) / 10) * 10 - 5,
   );
-  const maxVal = 108;
+  const maxVal = Math.max(
+    108,
+    Math.ceil(Math.max(...pts.map((p) => Math.max(p.underlying, p.leveraged))) / 10) * 10 + 5,
+  );
   const W = 520;
   const H = 190;
   const padL = 42;
@@ -102,11 +114,11 @@ export function LeveragePathExplorer() {
   const xFor = (day: number) =>
     padL + (day / Math.max(1, pts.length - 1)) * plotW;
   const yFor = (val: number) =>
-    padT + ((maxVal - val) / (maxVal - minVal)) * plotH;
+    padT + ((maxVal - val) / Math.max(1, maxVal - minVal)) * plotH;
 
   const uLine = pts.map((p) => `${xFor(p.day).toFixed(1)},${yFor(p.underlying).toFixed(1)}`).join(" ");
   const lLine = pts.map((p) => `${xFor(p.day).toFixed(1)},${yFor(p.leveraged).toFixed(1)}`).join(" ");
-  const ticks = [100, 80, 60, 40].filter((t) => t >= minVal);
+  const ticks = [100, 80, 60, 40].filter((t) => t >= minVal && t <= maxVal);
 
   const uDelta = (last.underlying - 100).toFixed(1);
   const lDelta = (last.leveraged - 100).toFixed(1);
@@ -121,7 +133,7 @@ export function LeveragePathExplorer() {
             <i className="legend-swatch swatch-u" /> 标的指数
           </span>
           <span className="legend-item">
-            <i className="legend-swatch swatch-l" /> 单日 2x 净值
+            <i className="legend-swatch swatch-l" /> 单日 {leverage}x 净值
           </span>
         </div>
       </div>
@@ -133,7 +145,7 @@ export function LeveragePathExplorer() {
             <button
               key={v}
               type="button"
-              className={"explorer-btn " + (shock === v ? "active" : "")}
+              className={"explorer-btn " + (safeShock === v ? "active" : "")}
               onClick={() => setShock(v)}
             >
               ±{v}%
@@ -146,7 +158,7 @@ export function LeveragePathExplorer() {
             <button
               key={r}
               type="button"
-              className={"explorer-btn " + (rounds === r ? "active" : "")}
+              className={"explorer-btn " + (safeRounds === r ? "active" : "")}
               onClick={() => setRounds(r)}
             >
               {r} 轮
@@ -160,14 +172,61 @@ export function LeveragePathExplorer() {
         >
           {exactPar ? "✓ 标的精确回 100" : "让标的回到 100"}
         </button>
+        <button
+          type="button"
+          className={"explorer-custom-toggle " + (showCustom ? "active" : "")}
+          onClick={() => setShowCustom((v) => !v)}
+        >
+          {showCustom ? "收起自定义" : "换成我的真实数字算一下"}
+        </button>
       </div>
+
+      {showCustom && (
+        <div className="explorer-custom-row">
+          <label>
+            单日波幅 (%)
+            <input
+              type="number"
+              min={1}
+              max={30}
+              step={1}
+              value={shock}
+              onChange={(e) => setShock(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            震荡轮次
+            <input
+              type="number"
+              min={1}
+              max={10}
+              step={1}
+              value={rounds}
+              onChange={(e) => setRounds(Number(e.target.value))}
+            />
+          </label>
+          <div className="control-group">
+            <span className="control-label">倍数</span>
+            {([2, 3] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={"explorer-btn " + (leverage === m ? "active" : "")}
+                onClick={() => setLeverage(m)}
+              >
+                {m}x{m === 3 ? " (如 TQQQ)" : ""}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="explorer-svg-wrap">
         <svg
           viewBox={`0 0 ${W} ${H}`}
           className="explorer-svg"
           role="img"
-          aria-label={`经过${rounds}轮±${shock}%震荡后，标的净值${last.underlying}，单日两倍净值${last.leveraged}`}
+          aria-label={`经过${safeRounds}轮±${safeShock}%震荡后，标的净值${last.underlying}，单日${leverage}倍净值${last.leveraged}`}
         >
           {ticks.map((t) => (
             <g key={t}>
@@ -248,15 +307,15 @@ export function LeveragePathExplorer() {
       </div>
 
       <p className="explorer-readout">
-        {rounds} 轮 ±{shock}%{exactPar ? "（每轮精确回到 100）" : ""} 后：标的{" "}
+        {safeRounds} 轮 ±{safeShock}%{exactPar ? "（每轮精确回到 100）" : ""} 后：标的{" "}
         <strong>{last.underlying.toFixed(1)}</strong>（{Number(uDelta) >= 0 ? "+" : ""}
-        {uDelta}%），单日 2x 净值{" "}
+        {uDelta}%），单日 {leverage}x 净值{" "}
         <strong className="readout-neg">{last.leveraged.toFixed(1)}</strong>（{lDelta}%），
         两者净值差 <strong>{dragGap}</strong>。
       </p>
-      <p className={"explorer-mission" + (shock === 20 && exactPar && rounds >= 4 ? " done" : "")}>
-        {shock === 20 && exactPar && rounds >= 4
-          ? `✓ 已亲手验证：标的纹丝不动停在 100，${rounds} 轮剧烈震荡已把单日 2x 净值磨到只剩 ${last.leveraged.toFixed(1)}。`
+      <p className={"explorer-mission" + (safeShock >= 20 && exactPar && safeRounds >= 4 ? " done" : "")}>
+        {safeShock >= 20 && exactPar && safeRounds >= 4
+          ? `✓ 已亲手验证：标的纹丝不动停在 100，${safeRounds} 轮剧烈震荡已把单日 ${leverage}x 净值磨到只剩 ${last.leveraged.toFixed(1)}。`
           : "动手试一下：把波幅切到 ±20%、点开「让标的回到 100」、拨到 4 轮，观察标的原地踏步时杠杆净值还剩多少。"}
       </p>
     </div>
@@ -373,12 +432,13 @@ export function simulatePurchasingPower(
   nominalPct: number,
   inflationPct: number,
   years: number,
+  principalWan = 10,
 ) {
   const r = nominalPct / 100;
   const inf = inflationPct / 100;
   const pts: { year: number; nominal: number; real: number }[] = [];
   for (let y = 0; y <= years; y++) {
-    const nominal = 10 * Math.pow(1 + r, y);
+    const nominal = principalWan * Math.pow(1 + r, y);
     const real = nominal / Math.pow(1 + inf, y);
     pts.push({
       year: y,
@@ -408,28 +468,39 @@ export function simulateBondPrice(
 export function simulateInstallmentIrr(
   monthlyFeePct: number,
   months: number,
-): { nominalAnnualPct: number; effectiveAprPct: number; totalFeeOn12k: number } {
-  const principal = 12000;
-  const feeRate = monthlyFeePct / 100;
-  const monthlyPayment = principal / months + principal * feeRate;
+  principal = 12000,
+): {
+  nominalAnnualPct: number;
+  effectiveAprPct: number;
+  totalFeeOn12k: number;
+  totalFee: number;
+  monthlyPayment: number;
+} {
+  const safePrincipal = clampNum(principal, 500, 10_000_000, 12000);
+  const safeMonths = Math.round(clampNum(months, 2, 120, 12));
+  const feeRate = clampNum(monthlyFeePct, 0, 5, 0.5) / 100;
+  const monthlyPayment = safePrincipal / safeMonths + safePrincipal * feeRate;
   // Solve monthly rate r via binary search: sum_{t=1..months} pmt/(1+r)^t = principal
   let lo = 0;
-  let hi = 0.25;
-  for (let i = 0; i < 40; i++) {
+  let hi = 0.5;
+  for (let i = 0; i < 48; i++) {
     const mid = (lo + hi) / 2;
     let pv = 0;
-    for (let t = 1; t <= months; t++) {
+    for (let t = 1; t <= safeMonths; t++) {
       pv += monthlyPayment / Math.pow(1 + mid, t);
     }
-    if (pv > principal) lo = mid;
+    if (pv > safePrincipal) lo = mid;
     else hi = mid;
   }
   const monthlyR = (lo + hi) / 2;
   const effectiveApr = (Math.pow(1 + monthlyR, 12) - 1) * 100;
+  const totalFee = Math.round(safePrincipal * feeRate * safeMonths);
   return {
     nominalAnnualPct: Math.round(monthlyFeePct * 12 * 10) / 10,
     effectiveAprPct: Math.round(effectiveApr * 10) / 10,
-    totalFeeOn12k: Math.round(principal * feeRate * months),
+    totalFeeOn12k: totalFee,
+    totalFee,
+    monthlyPayment: Math.round(monthlyPayment),
   };
 }
 
@@ -437,18 +508,29 @@ export function simulateFxCarry(
   usdRatePct: number,
   fxChangePct: number,
   spreadPct = 0.4,
-): { homeNetPct: number; finalRmbOn100k: number } {
+  principalRmb = 100000,
+): { homeNetPct: number; finalRmbOn100k: number; finalRmb: number } {
   const gross = (1 + usdRatePct / 100) * (1 + fxChangePct / 100) - spreadPct / 100;
   const netPct = (gross - 1) * 100;
+  const finalRmb = Math.round(principalRmb * gross);
   return {
     homeNetPct: Math.round(netPct * 100) / 100,
-    finalRmbOn100k: Math.round(100000 * gross),
+    finalRmbOn100k: finalRmb,
+    finalRmb,
   };
 }
 
-export function simulateFeeDrag(grossReturnPct: number, years: number) {
-  const lowEnd = 10 * Math.pow(1 + (grossReturnPct - 0.15) / 100, years);
-  const highEnd = 10 * Math.pow(1 + (grossReturnPct - 1.5) / 100, years);
+export function simulateFeeDrag(
+  grossReturnPct: number,
+  years: number,
+  principalWan = 10,
+  highFeePct = 1.5,
+  lowFeePct = 0.15,
+) {
+  const lowEnd =
+    principalWan * Math.pow(1 + (grossReturnPct - lowFeePct) / 100, years);
+  const highEnd =
+    principalWan * Math.pow(1 + (grossReturnPct - highFeePct) / 100, years);
   return {
     lowEnd: Math.round(lowEnd * 10) / 10,
     highEnd: Math.round(highEnd * 10) / 10,
@@ -472,27 +554,40 @@ export function simulateEpsDilution(
 }
 
 export function RealPurchasingPowerExplorer() {
-  const [inflation, setInflation] = useState<2 | 3 | 4>(3);
-  const [years, setYears] = useState<5 | 10 | 20>(10);
-  const pts = simulatePurchasingPower(2, inflation, years);
+  const [principalWan, setPrincipalWan] = useState<number>(10);
+  const [nominalRate, setNominalRate] = useState<number>(2);
+  const [inflation, setInflation] = useState<number>(3);
+  const [years, setYears] = useState<number>(10);
+  const [showCustom, setShowCustom] = useState(false);
+
+  const safePrincipal = clampNum(principalWan, 1, 1000, 10);
+  const safeNom = clampNum(nominalRate, 0, 15, 2);
+  const safeInf = clampNum(inflation, 0, 15, 3);
+  const safeYears = Math.round(clampNum(years, 1, 40, 10));
+
+  const pts = simulatePurchasingPower(safeNom, safeInf, safeYears, safePrincipal);
   const last = pts[pts.length - 1];
   const W = 520;
   const H = 176;
-  const padL = 46;
-  const padR = 54;
+  const padL = 48;
+  const padR = 58;
   const padT = 18;
   const padB = 26;
-  const maxVal = Math.max(15, Math.ceil(last.nominal + 1));
-  const minVal = Math.min(6, Math.floor(last.real - 1));
-  const xFor = (y: number) => padL + (y / years) * (W - padL - padR);
-  const yFor = (v: number) => padT + ((maxVal - v) / (maxVal - minVal)) * (H - padT - padB);
+  const allVals = pts.flatMap((p) => [p.nominal, p.real, safePrincipal]);
+  const maxVal = Math.max(...allVals) * 1.08 + 0.5;
+  const minVal = Math.max(0, Math.min(...allVals) * 0.9 - 0.5);
+  const xFor = (y: number) => padL + (y / safeYears) * (W - padL - padR);
+  const yFor = (v: number) =>
+    padT + ((maxVal - v) / Math.max(0.5, maxVal - minVal)) * (H - padT - padB);
   const nomLine = pts.map((p) => `${xFor(p.year).toFixed(1)},${yFor(p.nominal).toFixed(1)}`).join(" ");
   const realLine = pts.map((p) => `${xFor(p.year).toFixed(1)},${yFor(p.real).toFixed(1)}`).join(" ");
 
   return (
     <div className="explorer-box" role="region" aria-label="名义存款余额与真实购买力推演">
       <div className="explorer-header">
-        <span className="explorer-title">交互推演 · 10 万元存 2% 定期，对比不同通胀与年限</span>
+        <span className="explorer-title">
+          交互推演 · {safePrincipal} 万元存 {safeNom}% 定期，对比不同通胀与年限
+        </span>
         <div className="explorer-legend">
           <span className="legend-item"><i className="legend-swatch swatch-u" /> 账面余额</span>
           <span className="legend-item"><i className="legend-swatch swatch-l" /> 实际购买力</span>
@@ -505,7 +600,7 @@ export function RealPurchasingPowerExplorer() {
             <button
               key={inf}
               type="button"
-              className={"explorer-btn " + (inflation === inf ? "active" : "")}
+              className={"explorer-btn " + (safeInf === inf ? "active" : "")}
               onClick={() => setInflation(inf)}
             >
               {inf}%
@@ -518,33 +613,88 @@ export function RealPurchasingPowerExplorer() {
             <button
               key={y}
               type="button"
-              className={"explorer-btn " + (years === y ? "active" : "")}
+              className={"explorer-btn " + (safeYears === y ? "active" : "")}
               onClick={() => setYears(y)}
             >
               {y} 年
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className={"explorer-custom-toggle " + (showCustom ? "active" : "")}
+          onClick={() => setShowCustom((v) => !v)}
+        >
+          {showCustom ? "收起自定义" : "换成我的真实数字算一下"}
+        </button>
       </div>
+      {showCustom && (
+        <div className="explorer-custom-row">
+          <label>
+            存款本金 (万)
+            <input
+              type="number"
+              min={1}
+              max={1000}
+              step={1}
+              value={principalWan}
+              onChange={(e) => setPrincipalWan(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            名义利率 (%)
+            <input
+              type="number"
+              min={0}
+              max={15}
+              step={0.1}
+              value={nominalRate}
+              onChange={(e) => setNominalRate(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            年通胀率 (%)
+            <input
+              type="number"
+              min={0}
+              max={15}
+              step={0.1}
+              value={inflation}
+              onChange={(e) => setInflation(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            年限
+            <input
+              type="number"
+              min={1}
+              max={40}
+              step={1}
+              value={years}
+              onChange={(e) => setYears(Number(e.target.value))}
+            />
+          </label>
+        </div>
+      )}
       <div className="explorer-svg-wrap">
-        <svg viewBox={`0 0 ${W} ${H}`} className="explorer-svg" role="img" aria-label={`通胀${inflation}%下${years}年后名义余额${last.nominal}万，真实购买力${last.real}万`}>
-          <line x1={padL} y1={yFor(10)} x2={W - padR} y2={yFor(10)} stroke="#b8c4b4" strokeDasharray="3 3" strokeWidth="1" />
-          <text x={padL - 8} y={yFor(10) + 4} textAnchor="end" fontSize="11" fill="#6b7a71">10万</text>
+        <svg viewBox={`0 0 ${W} ${H}`} className="explorer-svg" role="img" aria-label={`通胀${safeInf}%下${safeYears}年后名义余额${last.nominal}万，真实购买力${last.real}万`}>
+          <line x1={padL} y1={yFor(safePrincipal)} x2={W - padR} y2={yFor(safePrincipal)} stroke="#b8c4b4" strokeDasharray="3 3" strokeWidth="1" />
+          <text x={padL - 8} y={yFor(safePrincipal) + 4} textAnchor="end" fontSize="11" fill="#6b7a71">{safePrincipal}万</text>
           <polyline fill="none" stroke="#6a7f73" strokeWidth="2" strokeDasharray="5 4" points={nomLine} />
           <polyline fill="none" stroke="#9d4230" strokeWidth="2.5" points={realLine} />
-          <text x={xFor(years) + 6} y={yFor(last.nominal) + 4} fontSize="11.5" fontWeight="600" fill="#4d6156">{last.nominal}万</text>
-          <text x={xFor(years) + 6} y={yFor(last.real) + 4} fontSize="11.5" fontWeight="700" fill="#9d4230">{last.real}万</text>
+          <text x={xFor(safeYears) + 6} y={yFor(last.nominal) + 4} fontSize="11.5" fontWeight="600" fill="#4d6156">{last.nominal}万</text>
+          <text x={xFor(safeYears) + 6} y={yFor(last.real) + 4} fontSize="11.5" fontWeight="700" fill="#9d4230">{last.real}万</text>
           <text x={padL} y={H - 6} fontSize="11" fill="#7c8a81">第 0 年</text>
-          <text x={W - padR} y={H - 6} textAnchor="end" fontSize="11" fill="#7c8a81">第 {years} 年</text>
+          <text x={W - padR} y={H - 6} textAnchor="end" fontSize="11" fill="#7c8a81">第 {safeYears} 年</text>
         </svg>
       </div>
       <p className="explorer-readout">
-        存 {years} 年后：账面涨至 <strong>{last.nominal} 万</strong>，但按 {inflation}% 年通胀折算，真实购买力仅相当于今天的{" "}
-        <strong className={last.real < 10 ? "readout-neg" : ""}>{last.real} 万</strong>。
+        存 {safeYears} 年后：账面涨至 <strong>{last.nominal} 万</strong>，但按 {safeInf}% 年通胀折算，真实购买力仅相当于今天的{" "}
+        <strong className={last.real < safePrincipal ? "readout-neg" : ""}>{last.real} 万</strong>。
       </p>
-      <p className={"explorer-mission" + (inflation === 4 && years === 20 ? " done" : "")}>
-        {inflation === 4 && years === 20
-          ? "✓ 已亲手验证：20 年后账面余额涨到 14.86 万，但真实购买力只剩今天的 6.78 万，缩水超三成。"
+      <p className={"explorer-mission" + (safeInf >= 4 && safeYears >= 20 ? " done" : "")}>
+        {safeInf >= 4 && safeYears >= 20
+          ? `✓ 已亲手验证：${safeYears} 年后账面余额涨到 ${last.nominal} 万，但真实购买力只剩今天的 ${last.real} 万。`
           : "动手试一下：切到「4% 通胀 + 20 年」，看账面余额与真实购买力如何拉出巨大剪刀差。"}
       </p>
     </div>
@@ -552,22 +702,31 @@ export function RealPurchasingPowerExplorer() {
 }
 
 export function BondPriceRateExplorer() {
-  const [marketRate, setMarketRate] = useState<2 | 3 | 4 | 5>(4);
-  const shortPrice = simulateBondPrice(3, marketRate, 2);
-  const longPrice = simulateBondPrice(3, marketRate, 10);
+  const [couponRate, setCouponRate] = useState<number>(3);
+  const [marketRate, setMarketRate] = useState<number>(4);
+  const [longYears, setLongYears] = useState<number>(10);
+  const [showCustom, setShowCustom] = useState(false);
+
+  const safeCoupon = clampNum(couponRate, 0.5, 10, 3);
+  const safeMarket = clampNum(marketRate, 0.5, 12, 4);
+  const safeLongY = Math.round(clampNum(longYears, 3, 30, 10));
+
+  const shortPrice = simulateBondPrice(safeCoupon, safeMarket, 2);
+  const longPrice = simulateBondPrice(safeCoupon, safeMarket, safeLongY);
   const W = 520;
   const H = 112;
-  const labelW = 132;
-  const scale = 2.6;
+  const labelW = 142;
+  const maxBarVal = Math.max(120, shortPrice, longPrice);
+  const scale = 280 / maxBarVal;
   const rows = [
-    { name: "2 年期 3% 旧国债", val: shortPrice },
-    { name: "10 年期 3% 旧国债", val: longPrice },
+    { name: `2 年期 ${safeCoupon}% 旧国债`, val: shortPrice },
+    { name: `${safeLongY} 年期 ${safeCoupon}% 旧国债`, val: longPrice },
   ];
 
   return (
     <div className="explorer-box" role="region" aria-label="市场利率与存量债券市价反向模拟">
       <div className="explorer-header">
-        <span className="explorer-title">交互推演 · 拨动市场新发利率，看 3% 旧国债的市价变化</span>
+        <span className="explorer-title">交互推演 · 拨动市场新发利率，看 {safeCoupon}% 旧国债的市价变化</span>
       </div>
       <div className="explorer-controls">
         <span className="control-label">市场利率</span>
@@ -575,25 +734,70 @@ export function BondPriceRateExplorer() {
           <button
             key={rate}
             type="button"
-            className={"explorer-btn " + (marketRate === rate ? "active" : "")}
+            className={"explorer-btn " + (safeMarket === rate ? "active" : "")}
             onClick={() => setMarketRate(rate)}
           >
-            {rate}%{rate === 3 ? "（平价）" : ""}
+            {rate}%{rate === safeCoupon ? "（平价）" : ""}
           </button>
         ))}
+        <button
+          type="button"
+          className={"explorer-custom-toggle " + (showCustom ? "active" : "")}
+          onClick={() => setShowCustom((v) => !v)}
+        >
+          {showCustom ? "收起自定义" : "换成我的真实数字算一下"}
+        </button>
       </div>
+      {showCustom && (
+        <div className="explorer-custom-row">
+          <label>
+            旧债票面利率 (%)
+            <input
+              type="number"
+              min={0.5}
+              max={10}
+              step={0.25}
+              value={couponRate}
+              onChange={(e) => setCouponRate(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            当前市场利率 (%)
+            <input
+              type="number"
+              min={0.5}
+              max={12}
+              step={0.25}
+              value={marketRate}
+              onChange={(e) => setMarketRate(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            长债剩余年限
+            <input
+              type="number"
+              min={3}
+              max={30}
+              step={1}
+              value={longYears}
+              onChange={(e) => setLongYears(Number(e.target.value))}
+            />
+          </label>
+        </div>
+      )}
       <div className="explorer-svg-wrap">
-        <svg viewBox={`0 0 ${W} ${H}`} className="explorer-svg" role="img" aria-label={`市场利率${marketRate}%时，2年期旧债${shortPrice}元，10年期旧债${longPrice}元`}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="explorer-svg" role="img" aria-label={`市场利率${safeMarket}%时，2年期旧债${shortPrice}元，${safeLongY}年期旧债${longPrice}元`}>
           <line x1={labelW + 100 * scale} y1={8} x2={labelW + 100 * scale} y2={H - 10} stroke="#b8c4b4" strokeDasharray="3 3" strokeWidth="1.2" />
           <text x={labelW + 100 * scale} y={H - 1} textAnchor="middle" fontSize="10.5" fill="#7c8a81">面值 100</text>
           {rows.map((r, idx) => {
             const y = 18 + idx * 40;
             const fill = r.val < 100 ? "#9d4230" : r.val > 100 ? "#2e5c44" : "#6a7f73";
+            const barW = Math.min(300, Math.max(20, r.val * scale));
             return (
               <g key={r.name}>
                 <text x={0} y={y + 15} fontSize="12" fill="#3a4c42">{r.name}</text>
-                <rect x={labelW} y={y} width={Math.max(20, r.val * scale)} height={20} rx={4} fill={fill} />
-                <text x={labelW + r.val * scale + 8} y={y + 15} fontSize="12" fontWeight="600" fill={fill}>
+                <rect x={labelW} y={y} width={barW} height={20} rx={4} fill={fill} />
+                <text x={labelW + barW + 8} y={y + 15} fontSize="12" fontWeight="600" fill={fill}>
                   {r.val.toFixed(1)} 元
                 </text>
               </g>
@@ -602,14 +806,14 @@ export function BondPriceRateExplorer() {
         </svg>
       </div>
       <p className="explorer-readout">
-        市场利率变动至 <strong>{marketRate}%</strong>：2 年期旧债市价{" "}
-        <strong>{shortPrice.toFixed(1)} 元</strong>，10 年期旧债市价{" "}
+        市场利率变动至 <strong>{safeMarket}%</strong>：2 年期旧债市价{" "}
+        <strong>{shortPrice.toFixed(1)} 元</strong>，{safeLongY} 年期旧债市价{" "}
         <strong className={longPrice < 100 ? "readout-neg" : ""}>{longPrice.toFixed(1)} 元</strong>
         （久期越长，利率敏感度越高）。
       </p>
-      <p className={"explorer-mission" + (marketRate === 5 ? " done" : "")}>
-        {marketRate === 5
-          ? "✓ 已亲手验证：利率升至 5% 时，零违约的 10 年旧国债市价直跌超 15 元——这正是 2023 年硅谷银行巨额浮亏的数学根源。"
+      <p className={"explorer-mission" + (safeMarket >= 5 ? " done" : "")}>
+        {safeMarket >= 5
+          ? `✓ 已亲手验证：利率升至 ${safeMarket}% 时，零违约的 ${safeLongY} 年旧国债市价跌至 ${longPrice.toFixed(1)} 元——这正是 2023 年硅谷银行巨额浮亏的数学根源。`
           : "动手试一下：把市场利率调到 5%，对比 2 年期与 10 年期旧国债各自的市价跌幅。"}
       </p>
     </div>
@@ -617,17 +821,27 @@ export function BondPriceRateExplorer() {
 }
 
 export function AprVsIrrExplorer() {
-  const [monthlyFee, setMonthlyFee] = useState<0.3 | 0.5 | 0.8>(0.5);
-  const res = simulateInstallmentIrr(monthlyFee, 12);
+  const [monthlyFee, setMonthlyFee] = useState<number>(0.5);
+  const [months, setMonths] = useState<number>(12);
+  const [principal, setPrincipal] = useState<number>(12000);
+  const [showCustom, setShowCustom] = useState(false);
+
+  const safeFee = clampNum(monthlyFee, 0.05, 3, 0.5);
+  const safeMonths = Math.round(clampNum(months, 3, 60, 12));
+  const safePrincipal = Math.round(clampNum(principal, 1000, 1_000_000, 12000));
+  const res = simulateInstallmentIrr(safeFee, safeMonths, safePrincipal);
   const W = 520;
   const H = 104;
   const labelW = 136;
-  const scale = 15;
+  const maxPct = Math.max(20, res.effectiveAprPct + 2);
+  const scale = 290 / maxPct;
 
   return (
     <div className="explorer-box" role="region" aria-label="分期名义年费率与真实有效年化利率对照">
       <div className="explorer-header">
-        <span className="explorer-title">交互对照 · 12 期等额还本分期：宣传费率 vs 真实年化 IRR</span>
+        <span className="explorer-title">
+          交互对照 · {safeMonths} 期等额还本分期：宣传费率 vs 真实年化 IRR
+        </span>
       </div>
       <div className="explorer-controls">
         <span className="control-label">标称月费率</span>
@@ -635,73 +849,186 @@ export function AprVsIrrExplorer() {
           <button
             key={f}
             type="button"
-            className={"explorer-btn " + (monthlyFee === f ? "active" : "")}
+            className={"explorer-btn " + (safeFee === f ? "active" : "")}
             onClick={() => setMonthlyFee(f)}
           >
             {f}% / 月
           </button>
         ))}
+        <button
+          type="button"
+          className={"explorer-custom-toggle " + (showCustom ? "active" : "")}
+          onClick={() => setShowCustom((v) => !v)}
+        >
+          {showCustom ? "收起自定义" : "换成我的真实数字算一下"}
+        </button>
       </div>
+      {showCustom && (
+        <div className="explorer-custom-row">
+          <label>
+            分期本金 (元)
+            <input
+              type="number"
+              min={1000}
+              max={1000000}
+              step={1000}
+              value={principal}
+              onChange={(e) => setPrincipal(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            分期期数 (月)
+            <input
+              type="number"
+              min={3}
+              max={60}
+              step={3}
+              value={months}
+              onChange={(e) => setMonths(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            月费率 (%)
+            <input
+              type="number"
+              min={0.05}
+              max={3}
+              step={0.05}
+              value={monthlyFee}
+              onChange={(e) => setMonthlyFee(Number(e.target.value))}
+            />
+          </label>
+        </div>
+      )}
       <div className="explorer-svg-wrap">
-        <svg viewBox={`0 0 ${W} ${H}`} className="explorer-svg" role="img" aria-label={`月费率${monthlyFee}%名义年化${res.nominalAnnualPct}%，真实年化${res.effectiveAprPct}%`}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="explorer-svg" role="img" aria-label={`月费率${safeFee}%名义年化${res.nominalAnnualPct}%，真实年化${res.effectiveAprPct}%`}>
           <text x={0} y={33} fontSize="12" fill="#3a4c42">宣传名义年费率</text>
-          <rect x={labelW} y={18} width={res.nominalAnnualPct * scale} height={20} rx={4} fill="#6a7f73" />
-          <text x={labelW + res.nominalAnnualPct * scale + 8} y={33} fontSize="12" fontWeight="600" fill="#4d6156">{res.nominalAnnualPct}%</text>
+          <rect x={labelW} y={18} width={Math.max(8, res.nominalAnnualPct * scale)} height={20} rx={4} fill="#6a7f73" />
+          <text x={labelW + Math.max(8, res.nominalAnnualPct * scale) + 8} y={33} fontSize="12" fontWeight="600" fill="#4d6156">{res.nominalAnnualPct}%</text>
           <text x={0} y={73} fontSize="12" fill="#3a4c42">真实有效年化 IRR</text>
-          <rect x={labelW} y={58} width={res.effectiveAprPct * scale} height={20} rx={4} fill="#9d4230" />
-          <text x={labelW + res.effectiveAprPct * scale + 8} y={73} fontSize="12" fontWeight="700" fill="#9d4230">{res.effectiveAprPct}%</text>
+          <rect x={labelW} y={58} width={Math.max(8, res.effectiveAprPct * scale)} height={20} rx={4} fill="#9d4230" />
+          <text x={labelW + Math.max(8, res.effectiveAprPct * scale) + 8} y={73} fontSize="12" fontWeight="700" fill="#9d4230">{res.effectiveAprPct}%</text>
         </svg>
       </div>
       <p className="explorer-readout">
-        月费率 {monthlyFee}% 看似年化 <strong>{res.nominalAnnualPct}%</strong>，但因每月归还本金，实际资金成本{" "}
-        <strong className="readout-neg">IRR 达 {res.effectiveAprPct}%</strong>（借 12,000 元总手续费 {res.totalFeeOn12k} 元）。
+        月费率 {safeFee}% 看似年化 <strong>{res.nominalAnnualPct}%</strong>，但因每月归还本金，实际资金成本{" "}
+        <strong className="readout-neg">IRR 达 {res.effectiveAprPct}%</strong>（借{" "}
+        {safePrincipal.toLocaleString("zh-CN")} 元分 {safeMonths} 期，每月还 {res.monthlyPayment.toLocaleString("zh-CN")} 元，总手续费{" "}
+        {res.totalFee.toLocaleString("zh-CN")} 元）。
       </p>
-      <p className={"explorer-mission" + (monthlyFee === 0.8 ? " done" : "")}>
-        {monthlyFee === 0.8
-          ? `✓ 已亲手验证：标称月费率 0.8%（看似 9.6%），实际有效年化 IRR 已逼近 ${res.effectiveAprPct}%。`
-          : "动手试一下：把月费率切到 0.8%，看看标称不到 10% 的分期真实年化利率冲到多高。"}
+      <p className={"explorer-mission" + (safeFee >= 0.8 ? " done" : "")}>
+        {safeFee >= 0.8
+          ? `✓ 已亲手验证：标称月费率 ${safeFee}%（看似 ${res.nominalAnnualPct}%），实际有效年化 IRR 已逼近 ${res.effectiveAprPct}%。`
+          : "动手试一下：把月费率切到 0.8%，或点「换成我的真实数字算一下」代入自己的账单报价。"}
       </p>
     </div>
   );
 }
 
 export function FxCarryExplorer() {
-  const [fxMove, setFxMove] = useState<2 | 0 | -3 | -5>(-5);
-  const res = simulateFxCarry(4.5, fxMove, 0.4);
+  const [fxMove, setFxMove] = useState<number>(-5);
+  const [usdRate, setUsdRate] = useState<number>(4.5);
+  const [spread, setSpread] = useState<number>(0.4);
+  const [principalWan, setPrincipalWan] = useState<number>(10);
+  const [showCustom, setShowCustom] = useState(false);
+
+  const safeFx = clampNum(fxMove, -20, 20, -5);
+  const safeUsd = clampNum(usdRate, 0, 12, 4.5);
+  const safeSpread = clampNum(spread, 0, 3, 0.4);
+  const safePrincipal = clampNum(principalWan, 1, 500, 10);
+  const res = simulateFxCarry(safeUsd, safeFx, safeSpread, safePrincipal * 10000);
   const W = 520;
   const H = 104;
   const labelW = 136;
   const zeroX = labelW + 150;
-  const scale = 18;
+  const maxAbs = Math.max(8, Math.abs(res.homeNetPct) + 1);
+  const scale = 125 / maxAbs;
   const rows = [
     { name: "国内 1 年定存参照", val: 1.8 },
-    { name: "换汇美元定存净回报", val: res.homeNetPct },
+    { name: "换汇外币定存净回报", val: res.homeNetPct },
   ];
 
   return (
     <div className="explorer-box" role="region" aria-label="美元定存利差与汇率波动本币回报对照">
       <div className="explorer-header">
-        <span className="explorer-title">交互推演 · 美元定存 4.5%（扣 0.4% 双边点差），拨动一年汇率变化</span>
+        <span className="explorer-title">
+          交互推演 · 外币定存 {safeUsd}%（扣 {safeSpread}% 双边点差），拨动一年汇率变化
+        </span>
       </div>
       <div className="explorer-controls">
-        <span className="control-label">一年美元兑人民币变动</span>
+        <span className="control-label">一年汇率变动</span>
         {([2, 0, -3, -5] as const).map((m) => (
           <button
             key={m}
             type="button"
-            className={"explorer-btn " + (fxMove === m ? "active" : "")}
+            className={"explorer-btn " + (safeFx === m ? "active" : "")}
             onClick={() => setFxMove(m)}
           >
             {m > 0 ? `+${m}%` : `${m}%`}
           </button>
         ))}
+        <button
+          type="button"
+          className={"explorer-custom-toggle " + (showCustom ? "active" : "")}
+          onClick={() => setShowCustom((v) => !v)}
+        >
+          {showCustom ? "收起自定义" : "换成我的真实数字算一下"}
+        </button>
       </div>
+      {showCustom && (
+        <div className="explorer-custom-row">
+          <label>
+            换汇本金 (万)
+            <input
+              type="number"
+              min={1}
+              max={500}
+              step={1}
+              value={principalWan}
+              onChange={(e) => setPrincipalWan(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            外币年利率 (%)
+            <input
+              type="number"
+              min={0}
+              max={12}
+              step={0.1}
+              value={usdRate}
+              onChange={(e) => setUsdRate(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            汇率变动 (%)
+            <input
+              type="number"
+              min={-20}
+              max={20}
+              step={0.5}
+              value={fxMove}
+              onChange={(e) => setFxMove(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            双边点差 (%)
+            <input
+              type="number"
+              min={0}
+              max={3}
+              step={0.1}
+              value={spread}
+              onChange={(e) => setSpread(Number(e.target.value))}
+            />
+          </label>
+        </div>
+      )}
       <div className="explorer-svg-wrap">
-        <svg viewBox={`0 0 ${W} ${H}`} className="explorer-svg" role="img" aria-label={`汇率变动${fxMove}%时本币净回报${res.homeNetPct}%`}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="explorer-svg" role="img" aria-label={`汇率变动${safeFx}%时本币净回报${res.homeNetPct}%`}>
           <line x1={zeroX} y1={10} x2={zeroX} y2={H - 10} stroke="#b8c4b4" strokeWidth="1.2" />
           {rows.map((r, idx) => {
             const y = 18 + idx * 40;
-            const w = Math.abs(r.val) * scale;
+            const w = Math.min(130, Math.abs(r.val) * scale);
             const x = r.val >= 0 ? zeroX : zeroX - w;
             const fill = r.val < 0 ? "#9d4230" : idx === 0 ? "#6a7f73" : "#2e5c44";
             return (
@@ -724,9 +1051,9 @@ export function FxCarryExplorer() {
         </svg>
       </div>
       <p className="explorer-readout">
-        10 万人民币换汇存 1 年（美元汇率变动 {fxMove > 0 ? `+${fxMove}%` : `${fxMove}%`}）：换回人民币约{" "}
+        {safePrincipal} 万人民币换汇存 1 年（汇率变动 {safeFx > 0 ? `+${safeFx}%` : `${safeFx}%`}）：换回人民币约{" "}
         <strong className={res.homeNetPct < 1.8 ? "readout-neg" : ""}>
-          {(res.finalRmbOn100k / 10000).toFixed(2)} 万
+          {(res.finalRmb / 10000).toFixed(2)} 万
         </strong>
         （本币净回报 {res.homeNetPct > 0 ? `+${res.homeNetPct}%` : `${res.homeNetPct}%`}）。
       </p>
@@ -735,8 +1062,17 @@ export function FxCarryExplorer() {
 }
 
 export function FeeDragExplorer() {
-  const [years, setYears] = useState<5 | 10 | 20 | 30>(20);
-  const res = simulateFeeDrag(8, years);
+  const [years, setYears] = useState<number>(20);
+  const [principalWan, setPrincipalWan] = useState<number>(10);
+  const [grossReturn, setGrossReturn] = useState<number>(8);
+  const [highFee, setHighFee] = useState<number>(1.5);
+  const [showCustom, setShowCustom] = useState(false);
+
+  const safeYears = Math.round(clampNum(years, 1, 40, 20));
+  const safePrincipal = clampNum(principalWan, 1, 1000, 10);
+  const safeGross = clampNum(grossReturn, 1, 20, 8);
+  const safeHighFee = clampNum(highFee, 0.2, 4, 1.5);
+  const res = simulateFeeDrag(safeGross, safeYears, safePrincipal, safeHighFee, 0.15);
   const W = 520;
   const H = 104;
   const labelW = 148;
@@ -746,7 +1082,9 @@ export function FeeDragExplorer() {
   return (
     <div className="explorer-box" role="region" aria-label="基金费率长期复利拖累模拟">
       <div className="explorer-header">
-        <span className="explorer-title">交互推演 · 10 万元同享 8% 毛年化，比较 0.15% 与 1.50% 年费终值</span>
+        <span className="explorer-title">
+          交互推演 · {safePrincipal} 万元同享 {safeGross}% 毛年化，比较 0.15% 与 {safeHighFee}% 年费终值
+        </span>
       </div>
       <div className="explorer-controls">
         <span className="control-label">持有年限</span>
@@ -754,31 +1092,86 @@ export function FeeDragExplorer() {
           <button
             key={y}
             type="button"
-            className={"explorer-btn " + (years === y ? "active" : "")}
+            className={"explorer-btn " + (safeYears === y ? "active" : "")}
             onClick={() => setYears(y)}
           >
             {y} 年
           </button>
         ))}
+        <button
+          type="button"
+          className={"explorer-custom-toggle " + (showCustom ? "active" : "")}
+          onClick={() => setShowCustom((v) => !v)}
+        >
+          {showCustom ? "收起自定义" : "换成我的真实数字算一下"}
+        </button>
       </div>
+      {showCustom && (
+        <div className="explorer-custom-row">
+          <label>
+            投入本金 (万)
+            <input
+              type="number"
+              min={1}
+              max={1000}
+              step={1}
+              value={principalWan}
+              onChange={(e) => setPrincipalWan(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            预期毛年化 (%)
+            <input
+              type="number"
+              min={1}
+              max={20}
+              step={0.5}
+              value={grossReturn}
+              onChange={(e) => setGrossReturn(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            对比基金年费 (%)
+            <input
+              type="number"
+              min={0.2}
+              max={4}
+              step={0.05}
+              value={highFee}
+              onChange={(e) => setHighFee(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            年限
+            <input
+              type="number"
+              min={1}
+              max={40}
+              step={1}
+              value={years}
+              onChange={(e) => setYears(Number(e.target.value))}
+            />
+          </label>
+        </div>
+      )}
       <div className="explorer-svg-wrap">
-        <svg viewBox={`0 0 ${W} ${H}`} className="explorer-svg" role="img" aria-label={`持有${years}年低费率终值${res.lowEnd}万，高费率终值${res.highEnd}万`}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="explorer-svg" role="img" aria-label={`持有${safeYears}年低费率终值${res.lowEnd}万，高费率终值${res.highEnd}万`}>
           <text x={0} y={33} fontSize="12" fill="#3a4c42">0.15% 低费率宽基</text>
-          <rect x={labelW} y={18} width={res.lowEnd * scale} height={20} rx={4} fill="#2e5c44" />
-          <text x={labelW + res.lowEnd * scale + 8} y={33} fontSize="12" fontWeight="600" fill="#2e5c44">{res.lowEnd} 万</text>
-          <text x={0} y={73} fontSize="12" fill="#3a4c42">1.50% 高费率基金</text>
-          <rect x={labelW} y={58} width={res.highEnd * scale} height={20} rx={4} fill="#9d4230" />
-          <text x={labelW + res.highEnd * scale + 8} y={73} fontSize="12" fontWeight="600" fill="#9d4230">{res.highEnd} 万</text>
+          <rect x={labelW} y={18} width={Math.max(8, res.lowEnd * scale)} height={20} rx={4} fill="#2e5c44" />
+          <text x={labelW + Math.max(8, res.lowEnd * scale) + 8} y={33} fontSize="12" fontWeight="600" fill="#2e5c44">{res.lowEnd} 万</text>
+          <text x={0} y={73} fontSize="12" fill="#3a4c42">{safeHighFee}% 高费率基金</text>
+          <rect x={labelW} y={58} width={Math.max(8, res.highEnd * scale)} height={20} rx={4} fill="#9d4230" />
+          <text x={labelW + Math.max(8, res.highEnd * scale) + 8} y={73} fontSize="12" fontWeight="600" fill="#9d4230">{res.highEnd} 万</text>
         </svg>
       </div>
       <p className="explorer-readout">
-        持有 {years} 年，仅每年 1.35% 的确定性费率差就拉开了{" "}
+        持有 {safeYears} 年，仅每年 {(safeHighFee - 0.15).toFixed(2)}% 的确定性费率差就拉开了{" "}
         <strong className="readout-neg">{res.dragGap} 万元</strong> 期末净资产差距。
       </p>
-      <p className={"explorer-mission" + (years === 30 ? " done" : "")}>
-        {years === 30
-          ? `✓ 已亲手验证：30 年复利下，1.35% 年费差吞噬了 ${res.dragGap} 万元——超过原始本金的 3 倍。`
-          : "动手试一下：把持有年限拉到 30 年，观察 1.35% 确定性费率差如何放大成数倍本金的鸿沟。"}
+      <p className={"explorer-mission" + (safeYears >= 30 ? " done" : "")}>
+        {safeYears >= 30
+          ? `✓ 已亲手验证：${safeYears} 年复利下，确定性费率差吞噬了 ${res.dragGap} 万元期末净资产。`
+          : "动手试一下：把持有年限拉到 30 年，或代入自己的持仓金额与基金年费率测算。"}
       </p>
     </div>
   );

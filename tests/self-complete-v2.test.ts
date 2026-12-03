@@ -47,6 +47,10 @@ import {
   GLOSSARY_ENTRIES,
   lookupGlossaryTerm,
 } from "../src/domain/glossary";
+import {
+  getNodeDebateHook,
+  NODE_DEBATE_HOOKS,
+} from "../src/domain/debate-hooks";
 import { instantGuideForNode } from "../src/domains/finance/instant-guides";
 import Explore from "../app/components/Explore";
 import Studio from "../app/components/Studio";
@@ -1675,4 +1679,238 @@ test("DR-01..DR-04: formula rigor, interactive Wikipedia glossary popovers, real
   } finally {
     db.close();
   }
+});
+
+test("V3S1-01..V3S1-05: focused Explore subtraction, Zhihu hidden-premise debate hooks, custom user-number calculators, and isolated Socratic side_question", async () => {
+  // V3S1-01: all 12 nodes have Option-A-clean popularClaim, hiddenPremise & 2 counterQuestions; buildZhihuDraft omits banned buzzwords
+  const allNodes = getAllFinanceNodes();
+  const banned = /[!！]|照妖镜|排雷|暴雷|躺赢|割韭菜|抓手|底层逻辑|降维打击/;
+  for (const n of allNodes) {
+    const hook = getNodeDebateHook(n.id);
+    assert.ok(hook, `Expected debate hook for ${n.id}`);
+    assert.ok(hook.popularClaim.length >= 16);
+    assert.ok(hook.hiddenPremise.length >= 16);
+    assert.equal(hook.counterQuestions.length, 2);
+    const combined = `${hook.popularClaim} ${hook.hiddenPremise} ${hook.counterQuestions.join(" ")}`;
+    assert.equal(
+      banned.test(combined),
+      false,
+      `Found banned editorial pattern in debate hook ${n.id}: ${combined}`,
+    );
+  }
+  assert.equal(Object.keys(NODE_DEBATE_HOOKS).length, 12);
+
+  const enrichedDraft = buildZhihuDraft({
+    hiddenPremise: NODE_DEBATE_HOOKS["FIN-APR-IRR"].hiddenPremise,
+    stance: "真实年化远高于 6%",
+    checkpoints: ["按平均占用本金测算 IRR"],
+    reasoning: "每月归还本金导致实际占用资金逐月减少。",
+  });
+  assert.ok(enrichedDraft.includes("先补一个原帖讨论里容易省略的前提"));
+  assert.ok(enrichedDraft.includes("核验这个问题的关键维度"));
+  assert.equal(enrichedDraft.includes("抓手"), false);
+
+  // V3S1-02: focused Explore renders top command bar, compact level bar, featured debate spotlight, and expandable remaining topics
+  const progress = deriveLearnerProgress(allNodes, [], Date.now());
+  const exploreHtml = renderToStaticMarkup(
+    createElement(Explore, {
+      run: async () => {},
+      busy: false,
+      configured: true,
+      curriculum: getFinanceCatalog(),
+      progress,
+      onLiveZhihuSearch: async () => undefined,
+    }),
+  );
+  assert.ok(exploreHtml.includes("explore-command-bar"));
+  assert.ok(exploreHtml.includes("level-strip-compact"));
+  assert.ok(exploreHtml.includes("featured-debate-quote"));
+  assert.ok(exploreHtml.includes("拆解这条高赞观点的隐含前提"));
+  assert.ok(exploreHtml.includes("more-topics-drawer"));
+  assert.ok(exploreHtml.indexOf("explore-command-bar") < exploreHtml.indexOf("curiosity-grid"));
+
+  // V3S1-03: custom user-number pure math + SSR toggle across all 6 flagship personal-finance explorers
+  const customIrr = simulateInstallmentIrr(0.65, 12, 36000);
+  assert.equal(customIrr.totalFee, 2808);
+  assert.equal(customIrr.monthlyPayment, 3234);
+  assert.ok(customIrr.effectiveAprPct >= 14 && customIrr.effectiveAprPct <= 15);
+
+  const customPow = simulatePurchasingPower(2, 3, 10, 20);
+  assert.ok(customPow[customPow.length - 1].nominal > 24);
+  assert.ok(customPow[customPow.length - 1].real < 20);
+
+  const customFx = simulateFxCarry(4.5, -5, 0.4, 200000);
+  assert.ok(customFx.finalRmb < 200000);
+
+  const customFee = simulateFeeDrag(8, 20, 20, 1.5, 0.15);
+  assert.ok(customFee.dragGap > 18);
+
+  const lev3x = simulateLeveragePath(10, 2, true, 3);
+  assert.ok(lev3x[lev3x.length - 1].leveraged < 90);
+
+  for (const nodeId of [
+    "FIN-LEVERAGE",
+    "FIN-INFLATION",
+    "FIN-BOND-RATE",
+    "FIN-APR-IRR",
+    "FIN-FX-CARRY",
+    "FIN-INDEX-FEE",
+  ]) {
+    const html = renderToStaticMarkup(createElement(ConceptExplorer, { nodeId }));
+    assert.ok(
+      html.includes("换成我的真实数字算一下"),
+      `Expected custom calculator toggle in ${nodeId}`,
+    );
+  }
+
+  // V3S1-04: isolated side_question works in practice, blocks in independent stage, never leaks private rubric/creates evidence
+  const db = new LearningStore(":memory:");
+  const usage = new Store(":memory:");
+  const env = { OPENAI_API_KEY: "test-key", OPENAI_MODEL: "gpt-6.2-sol" };
+  try {
+    const sid = db.command("local", "v3-c1", "create", null, {
+      nodeId: "FIN-APR-IRR",
+      instantStart: true,
+    }).id;
+
+    // Card 0 renders Zhihu popular-claim banner before user picks A/B
+    const card0Html = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(db.get("local", sid)),
+        run: async () => {},
+        busy: false,
+      }),
+    );
+    assert.ok(card0Html.includes("card0-debate-banner"));
+    assert.ok(card0Html.includes("0.5%"));
+
+    db.command("local", "v3-d1", "diagnose", sid, {
+      text: "直觉选择 A：年化就是 6%",
+      instantGuide: true,
+    });
+
+    // Story deck renders Socratic side-inquiry UI + tailored counter-question chips
+    const practiceHtml = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(db.get("local", sid)),
+        run: async () => {},
+        busy: false,
+        configured: true,
+        onSideQuestion: async () => ({}),
+      }),
+    );
+    assert.ok(practiceHtml.includes("等等，我有个反问"));
+    assert.ok(practiceHtml.includes("12 期真免息"));
+
+    let seenInstruction = "";
+    let seenEnvelope: unknown = null;
+    const beforeUsage = usage.usageCount("local");
+    const sideRes = await learningAction(
+      {
+        action: "side_question",
+        id: sid,
+        operationId: crypto.randomUUID(),
+        input: {
+          question: "如果我提前还清分期，手续费会退吗？",
+          stepKind: "mechanism",
+        },
+      },
+      db,
+      usage,
+      env,
+      async (_stage, schema, instruction, envelope) => {
+        seenInstruction = instruction;
+        seenEnvelope = envelope;
+        return {
+          value: schema.parse({
+            answer:
+              "多数银行分期协议约定提前结清时，未出账期的【手续费】仍可能一次性收取或加收违约金，具体以分期合同条款为准。",
+            takeaway: "签分期前先核查提前结清是否减免剩余手续费。",
+          }),
+          stamp,
+        };
+      },
+    );
+    assert.ok(sideRes.sideAnswer?.answer.includes("手续费"));
+    assert.ok(seenInstruction.includes("LEARNER LEVEL 1"));
+    assert.equal(JSON.stringify(seenEnvelope).includes("diagnosticOptions"), false);
+    assert.equal(JSON.stringify(seenEnvelope).includes("criteria"), false);
+    assert.equal(usage.usageCount("local"), beforeUsage + 1);
+    assert.equal(db.get("local", sid).evidence.length, 0);
+    assert.equal(db.get("local", sid).attempts.length, 0);
+
+    // Move session to independent stage -> side_question MUST refuse with 0 spend
+    const s = db.get("local", sid);
+    const checks = s.guide!.story!.checks;
+    db.command("local", "v3-s1", "story", sid, {
+      practiceId: s.practiceId,
+      step: 3,
+      checkId: checks[0].id,
+      choice: checks[0].recommended,
+    });
+    db.command("local", "v3-s2", "story", sid, {
+      practiceId: s.practiceId,
+      step: 4,
+      checkId: checks[1].id,
+      choice: checks[1].recommended,
+      collectLens: true,
+    });
+    const trLease = db.begin("local", sid, "transfer", "v3-tr", {});
+    db.commit(
+      "local",
+      sid,
+      trLease.token!,
+      {
+        transfer: {
+          ...transfer,
+          task: {
+            ...transfer.task,
+            title: "汽车金融等额分期真实利率辨析",
+            context: "销售宣称 24 期月息 0.4% 仅合年化 4.8%。",
+            material: "客户借款 10 万元，每期等额归还本金并按初始全额本金收 0.4% 手续费。",
+            question: "这条年化 4.8% 的说法为何失真？",
+            operation: "diagnose auto loan irr",
+            representation: "auto financing quote",
+            criteria: s.grounding!.node.rubric.criteria,
+          },
+        },
+        review,
+        sourceIds: s.guideSourceIds!,
+      },
+      stamp,
+    );
+    assert.equal(db.get("local", sid).stage, "independent");
+    const usageBeforeBlocked = usage.usageCount("local");
+    await assert.rejects(
+      () =>
+        learningAction(
+          {
+            action: "side_question",
+            id: sid,
+            operationId: crypto.randomUUID(),
+            input: { question: "这道题答案是不是 B？" },
+          },
+          db,
+          usage,
+          env,
+        ),
+      /独立检验进行中不支持课中追问/,
+    );
+    assert.equal(usage.usageCount("local"), usageBeforeBlocked);
+  } finally {
+    db.close();
+    usage.close();
+  }
+
+  // V3S1-05: Judge Tour Act 1 surfaces Become x Zhihu hidden-premise dissection cleanly
+  const judgeHtml = renderToStaticMarkup(
+    createElement(JudgeTour, {
+      nodes: allNodes,
+      onLiveZhihuProbe: async () => undefined,
+      onExitToExplore: () => {},
+    }),
+  );
+  assert.ok(judgeHtml.includes("Become × 知乎核心张力 · 拆解高赞隐含前提"));
+  assert.ok(judgeHtml.includes("原帖流行说法"));
+  assert.ok(judgeHtml.includes("它悄悄省略的前提"));
 });

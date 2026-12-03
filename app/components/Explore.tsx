@@ -12,6 +12,7 @@ import type {
   ZhihuDiscoveryResult,
   ZhihuSearchResult,
 } from "../../src/server/zhihu/questions";
+import { getNodeDebateHook } from "../../src/domain/debate-hooks";
 
 type MinimalCatalogItem = Pick<CatalogEntry, "id" | "name" | "prerequisites"> &
   Partial<Omit<CatalogEntry, "id" | "name" | "prerequisites">>;
@@ -201,6 +202,71 @@ export default function Explore({
     }
   }
 
+  const primaryCards =
+    stageFilter === "all" ? visibleCards.slice(0, 4) : visibleCards;
+  const overflowCards =
+    stageFilter === "all" ? visibleCards.slice(4) : [];
+
+  function renderTopicCard(
+    n: MinimalCatalogItem,
+    idx: number,
+    allowFeatured: boolean,
+  ) {
+    const st = nodeStatusById.get(n.id);
+    const statusBadge =
+      st && st.status !== "unseen"
+        ? st.needsConsolidation
+          ? "待巩固"
+          : TIER_LABEL[st.status]
+        : null;
+    const isFeatured =
+      allowFeatured && stageFilter === "all" && visibleCards.length >= 4 && idx === 0;
+    const level = n.level ?? 2;
+    const debateHook = isFeatured ? getNodeDebateHook(n.id) : null;
+    return (
+      <button
+        type="button"
+        className={"curiosity-card" + (isFeatured ? " featured-hook" : "")}
+        key={n.id}
+        disabled={busy || voiceBusy || !configured}
+        onClick={() => launchNode(n)}
+      >
+        <div className="curiosity-card-top">
+          <div className="card-tags-left">
+            <span className={"stage-pill level-" + level}>
+              {n.stageLabel || n.name}
+            </span>
+            {n.domainTag && (
+              <span className="domain-tag-chip">{n.domainTag}</span>
+            )}
+          </div>
+          {statusBadge && (
+            <span className="pill status-pill">{statusBadge}</span>
+          )}
+        </div>
+        <strong className="curiosity-headline">
+          {n.hookHeadline || n.name}
+        </strong>
+        {debateHook && (
+          <span className="featured-debate-quote">
+            <em>知乎高赞争议</em>
+            {debateHook.popularClaim}
+          </span>
+        )}
+        {n.zhihuHook && (
+          <span className="zhihu-chip">
+            {isFeatured ? "拆解这条高赞观点的隐含前提 →" : `知乎 · ${n.zhihuHook.title}`}
+          </span>
+        )}
+        {!isFeatured && n.prerequisites.length > 0 && (
+          <span className="curiosity-prereq">
+            建议前置：{n.prerequisites.join("、")}
+          </span>
+        )}
+      </button>
+    );
+  }
+
   return (
     <section className="hero">
       {nextAction && (
@@ -238,48 +304,132 @@ export default function Explore({
       )}
 
       <div className="hero-intro">
-        <h1>挑一个反直觉的现实问题，把机制看清</h1>
+        <h1>挑一个知乎真实争议，把底层机制看清</h1>
         <p className="subtle">
-          先凭直觉判断，再用交互推演与一手资料校准，最后做一道独立检验。
+          拆解流行观点里的隐含前提，代入自己的真实数字推演，再带着站得住的判断回到讨论。
         </p>
       </div>
 
-      {levelProfile && (
-        <div className="level-strip" role="region" aria-label="当前成长等级与术语深度">
-          <div className="level-strip-main">
-            <div className="level-strip-head">
-              <span className={"stage-pill level-" + levelProfile.current}>
-                {levelProfile.title}
-              </span>
-              <span className="level-meta-count">
-                已独立验证 {levelProfile.verifiedTotal} / {allCards.length} 主题
-              </span>
+      <form
+        className="explore-form explore-command-bar"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run("create", null, { topic, preferences: { minutes, depth } });
+        }}
+      >
+        <label className="sr-only" htmlFor="interest">
+          想学的内容
+        </label>
+        <div className="command-input-row">
+          <textarea
+            id="interest"
+            maxLength={1000}
+            value={topic}
+            onChange={(e) => changeTopic(e.target.value)}
+            placeholder="粘贴一条知乎问题链接，或输入此刻想弄懂的现实困惑（如：提前还房贷划算吗？）"
+            required
+            rows={2}
+          />
+          <button
+            className="command-submit-btn"
+            disabled={busy || voiceBusy || !topic.trim() || !configured}
+          >
+            开始探索 <span aria-hidden>↗</span>
+          </button>
+        </div>
+        <details className="command-options-toggle">
+          <summary>语音输入与学习节奏（{minutes} 分钟 · {depth === "overview" ? "先有概念" : depth === "deep" ? "深入推敲" : "能用起来"}）</summary>
+          <div className="command-options-body">
+            <VoiceInput
+              disabled={busy}
+              onActiveChange={setVoiceBusy}
+              onText={(text) => {
+                const next = [currentTopic.current.trimEnd(), text]
+                  .filter(Boolean)
+                  .join("\n");
+                if (next.length > 1000) return false;
+                changeTopic(next);
+                return true;
+              }}
+            />
+            <div className="preferences">
+              <label>
+                时长
+                <select
+                  aria-label="学习时长"
+                  value={minutes}
+                  onChange={(e) => setMinutes(Number(e.target.value))}
+                >
+                  <option value={5}>5 分钟</option>
+                  <option value={10}>10 分钟</option>
+                  <option value={20}>20 分钟</option>
+                  <option value={40}>40 分钟</option>
+                </select>
+              </label>
+              <label>
+                深度
+                <select
+                  aria-label="学习深度"
+                  value={depth}
+                  onChange={(e) => setDepth(e.target.value)}
+                >
+                  <option value="overview">先有概念</option>
+                  <option value="practical">能用起来</option>
+                  <option value="deep">深入推敲</option>
+                </select>
+              </label>
             </div>
-            <p className="level-rule">{levelProfile.terminologyRule}</p>
-            <p className="level-milestone subtle">
-              {levelProfile.nextMilestoneText}
-            </p>
           </div>
-          <div className="level-steps-mini" aria-label="四阶认知进度">
-            {levelProfile.levels.map((lv) => (
+        </details>
+      </form>
+
+      {levelProfile && (
+        <div
+          className="level-strip level-strip-compact"
+          role="region"
+          aria-label="当前成长等级与术语深度"
+        >
+          <div className="level-compact-left">
+            <span className={"stage-pill level-" + levelProfile.current}>
+              {levelProfile.title}
+            </span>
+            <span className="level-meta-count">
+              已独立验证 {levelProfile.verifiedTotal} / {allCards.length} 主题
+            </span>
+            <span className="level-compact-sep" aria-hidden="true">·</span>
+            <span className="level-compact-rule">{levelProfile.terminologyRule}</span>
+          </div>
+          <div className="level-compact-right">
+            <div className="level-steps-mini" aria-label="四阶认知进度">
+              {levelProfile.levels.map((lv) => (
+                <button
+                  key={lv.level}
+                  type="button"
+                  className={
+                    "level-step-pill " +
+                    (lv.level === levelProfile.current ? "current " : "") +
+                    (stageFilter === lv.level ? "filtered" : "")
+                  }
+                  onClick={() =>
+                    setStageFilter((cur) => (cur === lv.level ? "all" : lv.level))
+                  }
+                >
+                  <strong>Lv.{lv.level}</strong>
+                  <span>
+                    {lv.verifiedCount}/{lv.totalNodes}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {openGrowth && (
               <button
-                key={lv.level}
                 type="button"
-                className={
-                  "level-step-pill " +
-                  (lv.level === levelProfile.current ? "current " : "") +
-                  (stageFilter === lv.level ? "filtered" : "")
-                }
-                onClick={() =>
-                  setStageFilter((cur) => (cur === lv.level ? "all" : lv.level))
-                }
+                className="text-button"
+                onClick={openGrowth}
               >
-                <strong>Lv.{lv.level}</strong>
-                <span>
-                  {lv.verifiedCount}/{lv.totalNodes}
-                </span>
+                成长脉络 →
               </button>
-            ))}
+            )}
           </div>
         </div>
       )}
@@ -288,7 +438,7 @@ export default function Explore({
         <div className="finance-entry">
           <div className="row entry-head-row">
             <span className="eyebrow">
-              分阶探索 · 01 直觉反差 → 04 估值与周期（共 {allCards.length} 个主题）
+              今日焦点与分阶探索 · 01 直觉反差 → 04 估值与周期（共 {allCards.length} 个主题）
             </span>
             {openJudge && (
               <button
@@ -304,7 +454,7 @@ export default function Explore({
             <div className="stage-filter-bar" role="tablist" aria-label="按等级筛选问题">
               {(
                 [
-                  ["all", `全部主题（${allCards.length}）`],
+                  ["all", `推荐焦点（${allCards.length} 主题）`],
                   [1, "01 直觉反差"],
                   [2, "02 账本与回报"],
                   [3, "03 结构与成本"],
@@ -327,57 +477,18 @@ export default function Explore({
             </div>
           )}
           <div className="curiosity-grid">
-            {visibleCards.map((n, idx) => {
-              const st = nodeStatusById.get(n.id);
-              const statusBadge =
-                st && st.status !== "unseen"
-                  ? st.needsConsolidation
-                    ? "待巩固"
-                    : TIER_LABEL[st.status]
-                  : null;
-              const isFeatured =
-                stageFilter === "all" && visibleCards.length >= 5 && idx === 0;
-              const level = n.level ?? 2;
-              return (
-                <button
-                  type="button"
-                  className={
-                    "curiosity-card" + (isFeatured ? " featured-hook" : "")
-                  }
-                  key={n.id}
-                  disabled={busy || voiceBusy || !configured}
-                  onClick={() => launchNode(n)}
-                >
-                  <div className="curiosity-card-top">
-                    <div className="card-tags-left">
-                      <span className={"stage-pill level-" + level}>
-                        {n.stageLabel || n.name}
-                      </span>
-                      {n.domainTag && (
-                        <span className="domain-tag-chip">{n.domainTag}</span>
-                      )}
-                    </div>
-                    {statusBadge && (
-                      <span className="pill status-pill">{statusBadge}</span>
-                    )}
-                  </div>
-                  <strong className="curiosity-headline">
-                    {n.hookHeadline || n.name}
-                  </strong>
-                  {n.zhihuHook && (
-                    <span className="zhihu-chip">
-                      知乎 · {n.zhihuHook.title}
-                    </span>
-                  )}
-                  {n.prerequisites.length > 0 && (
-                    <span className="curiosity-prereq">
-                      建议前置：{n.prerequisites.join("、")}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            {primaryCards.map((n, idx) => renderTopicCard(n, idx, true))}
           </div>
+          {overflowCards.length > 0 && (
+            <details className="more-topics-drawer">
+              <summary>
+                展开其余 {overflowCards.length} 个分阶主题（覆盖 01 · 直觉反差 → 04 · 估值与周期）
+              </summary>
+              <div className="curiosity-grid more-topics-grid">
+                {overflowCards.map((n, idx) => renderTopicCard(n, idx, false))}
+              </div>
+            </details>
+          )}
         </div>
       )}
 
@@ -515,71 +626,6 @@ export default function Explore({
         </div>
       )}
 
-      <form
-        className="explore-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run("create", null, { topic, preferences: { minutes, depth } });
-        }}
-      >
-        <span className="eyebrow">或者 · 输入任何想弄懂的问题</span>
-        <label className="sr-only" htmlFor="interest">
-          想学的内容
-        </label>
-        <textarea
-          id="interest"
-          maxLength={1000}
-          value={topic}
-          onChange={(e) => changeTopic(e.target.value)}
-          placeholder="输入一个概念、困惑，或粘贴一条知乎问题链接……"
-          required
-          rows={3}
-        />
-        <VoiceInput
-          disabled={busy}
-          onActiveChange={setVoiceBusy}
-          onText={(text) => {
-            const next = [currentTopic.current.trimEnd(), text]
-              .filter(Boolean)
-              .join("\n");
-            if (next.length > 1000) return false;
-            changeTopic(next);
-            return true;
-          }}
-        />
-        <div className="form-footer">
-          <div className="preferences">
-            <label>
-              时长
-              <select
-                aria-label="学习时长"
-                value={minutes}
-                onChange={(e) => setMinutes(Number(e.target.value))}
-              >
-                <option value={5}>5 分钟</option>
-                <option value={10}>10 分钟</option>
-                <option value={20}>20 分钟</option>
-                <option value={40}>40 分钟</option>
-              </select>
-            </label>
-            <label>
-              深度
-              <select
-                aria-label="学习深度"
-                value={depth}
-                onChange={(e) => setDepth(e.target.value)}
-              >
-                <option value="overview">先有概念</option>
-                <option value="practical">能用起来</option>
-                <option value="deep">深入推敲</option>
-              </select>
-            </label>
-          </div>
-          <button disabled={busy || voiceBusy || !topic.trim() || !configured}>
-            开始探索 <span aria-hidden>↗</span>
-          </button>
-        </div>
-      </form>
       {!configured && (
         <p className="subtle">
           先到设置中连接服务，或直接点击右上角「评委导览」体验完整流程。

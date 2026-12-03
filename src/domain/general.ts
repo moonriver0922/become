@@ -119,20 +119,32 @@ export function extractZhihuQuestionUrl(input: string): string | null {
 }
 export function buildZhihuDraft(input: {
   questionTitle?: string;
+  popularClaim?: string | null;
+  hiddenPremise?: string | null;
   stance?: string | null;
   checkpoints?: string[];
   reasoning: string;
 }): string {
   const parts: string[] = [];
+  if (input.hiddenPremise?.trim()) {
+    parts.push(`先补一个原帖讨论里容易省略的前提：${input.hiddenPremise.trim()}`);
+  }
   if (input.stance?.trim()) parts.push(`核心判断：${input.stance.trim()}`);
   parts.push(input.reasoning.trim());
   if (input.checkpoints?.length) {
     parts.push(
-      `拆解这个问题的关键抓手：\n${input.checkpoints.map((c) => `- ${c}`).join("\n")}`,
+      `核验这个问题的关键维度：\n${input.checkpoints.map((c) => `- ${c}`).join("\n")}`,
     );
   }
   return parts.filter(Boolean).join("\n\n");
 }
+export const sideAnswerSchema = z
+  .object({
+    answer: text(600),
+    takeaway: text(140),
+  })
+  .strict();
+export type SideAnswer = z.infer<typeof sideAnswerSchema>;
 export const preferencesSchema = z
   .object({
     minutes: z.number().int().min(3).max(60).default(10),

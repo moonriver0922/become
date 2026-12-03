@@ -11,6 +11,7 @@ import type {
   ZhihuDiscoveryResult,
   ZhihuSearchResult,
 } from "../src/server/zhihu/questions";
+import type { SideAnswer } from "../src/domain/general";
 import { clearInterest } from "../src/client/interest-draft";
 
 export default function Become() {
@@ -181,6 +182,43 @@ export default function Become() {
     [],
   );
 
+  const askSideQuestion = useCallback(
+    async (
+      sessionId: string,
+      question: string,
+      stepKind: string,
+    ): Promise<
+      { sideAnswer?: SideAnswer & { question: string }; error?: string }
+    > => {
+      try {
+        const response = await fetch("/api/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "side_question",
+            id: sessionId,
+            input: { question, stepKind },
+            operationId: crypto.randomUUID(),
+          }),
+        });
+        const data = await response.json();
+        if (data.state) update(data.state);
+        if (!response.ok) {
+          return { error: data.error || "追问未完成，请重试。" };
+        }
+        if (data.sideAnswer) {
+          return { sideAnswer: data.sideAnswer };
+        }
+        return { error: data.message || "追问未完成，请稍后重试。" };
+      } catch (e) {
+        return {
+          error: e instanceof Error ? e.message : "追问连接中断，请重试。",
+        };
+      }
+    },
+    [update],
+  );
+
   const session = state?.sessions.find((s) => s.id === id);
 
   useEffect(() => {
@@ -314,7 +352,9 @@ export default function Become() {
             session={session}
             run={run}
             busy={busy || !!session.pending}
+            configured={state.config.configured}
             onFetchZhihuAnswers={fetchZhihuAnswers}
+            onSideQuestion={askSideQuestion}
           />
         ) : (
           <Explore

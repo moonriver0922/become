@@ -13,6 +13,7 @@ import {
   type JudgeProfileKey,
 } from "../../src/domain/judge-sandbox";
 import { buildZhihuDraft } from "../../src/domain/general";
+import { getNodeDebateHook } from "../../src/domain/debate-hooks";
 import type { CatalogNodeRef } from "../../src/domain/learner-model";
 import type { ZhihuDiscoveryResult } from "../../src/server/zhihu/questions";
 import AssessmentResult from "./AssessmentResult";
@@ -76,18 +77,21 @@ export default function JudgeTour({
   );
 
   // Act 5 draft state
+  const levDebateHook = getNodeDebateHook("FIN-LEVERAGE");
   const [copied, setCopied] = useState(false);
   const echoDraft = useMemo(
     () =>
       buildZhihuDraft({
         questionTitle: JUDGE_LEV_ORIGIN.title,
+        popularClaim: levDebateHook?.popularClaim,
+        hiddenPremise: levDebateHook?.hiddenPremise,
         stance: selectedStance,
         checkpoints: JUDGE_LEV_STORY.lens.checkpoints.slice(0, 2),
         reasoning: graded.eligible
           ? prose
           : JUDGE_LEV_GRADING_PRESETS.strong.prose,
       }),
-    [selectedStance, prose, graded.eligible],
+    [selectedStance, prose, graded.eligible, levDebateHook],
   );
 
   async function runProbe() {
@@ -172,8 +176,21 @@ export default function JudgeTour({
                 </a>
               </div>
               <p className="prose">
-                <HighlightedText text="不从抽象定义讲起：首页先用【两倍做多海力士（7709）这类 2 倍杠杆产品】在震荡中的直觉反差切入，零等待展开直觉判断与交互推演，再按 01→04 逐阶深入。" />
+                <HighlightedText text="不从抽象定义讲起：首页先用【两倍做多海力士（7709）这类 2 倍杠杆产品】在震荡中的直觉反差切入，零等待展开直觉判断、自定义数字推演与课中反例追问，再按 01→04 逐阶深入。" />
               </p>
+              {levDebateHook && (
+                <div className="debate-premise-card">
+                  <span className="eyebrow">Become × 知乎核心张力 · 拆解高赞隐含前提</span>
+                  <p className="debate-claim-line">
+                    <strong>原帖流行说法：</strong>
+                    {levDebateHook.popularClaim}
+                  </p>
+                  <p className="debate-premise-line">
+                    <strong>它悄悄省略的前提：</strong>
+                    <HighlightedText text={levDebateHook.hiddenPremise} />
+                  </p>
+                </div>
+              )}
               <div className="judge-probe-row">
                 <button
                   type="button"

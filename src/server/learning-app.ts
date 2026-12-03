@@ -42,6 +42,8 @@ import {
   transferSchema,
   transferReviewSchema,
   assessmentSchema,
+  sideAnswerSchema,
+  type SideAnswer,
   type Generation,
   type ModelStamp,
 } from "../domain/general";
@@ -82,6 +84,7 @@ const requestSchema = z
       "zhihu_discover",
       "zhihu_search",
       "zhihu_answers",
+      "side_question",
     ]),
     id: z.string().max(100).nullable().default(null),
     operationId: z.string().min(1).max(100),
@@ -109,6 +112,9 @@ const instructions = {
   evaluate:
     EDITORIAL_VOICE +
     " Evaluate ONLY originalOutput (the learner's own written or transcribed reasoning STRING) against frozenTask criteria/reference and the requested outputForm. Never grade supplied material, earlier practice, or pre-selected UI stance labels alone. Each criterion must quote an EXACT substring from originalOutput (no rephrasing); empty quote means no support, never met. Incorrect assertion => needs_work; insufficient or ambiguous => undetermined. Return EVERY criterion exactly once. Write direct, restrained Chinese feedback<=70 chars each (at most 1 【关键词】 highlight when helpful) and nextAction<=75 chars. Do not grant evidence; the program decides.",
+  side_question:
+    EDITORIAL_VOICE +
+    " Answer the learner's spontaneous mid-lesson counter-question or edge-case challenge directly like a sharp peer across a coffee table. Return: (1) answer<=240 Chinese chars addressing their exact counter-example head-on with concrete numbers or real-world mechanics, then stating the exact boundary condition (you may wrap 1-2 pivotal terms in 【关键词】 for interactive glossary popovers); (2) takeaway<=65 chars: one crisp sentence to carry forward. Never scold, never lecture, never reveal test keys, and never claim to grant evidence.",
 };
 export function learningState(
   db: LearningStore,
@@ -177,6 +183,73 @@ export async function learningAction(
     const limit = typeof input.limit === "number" ? input.limit : 3;
     zhihuAnswers = await fetchZhihuAnswerSummaries({ questionUrl, limit, env });
     return { state: learningState(db, usage, env, archive), zhihuAnswers };
+  }
+  if (action === "side_question") {
+    const question =
+      typeof input.question === "string" ? input.question.trim() : "";
+    if (!id) throw new LearningRuleError("请先进入一节课程再发起课中追问。");
+    if (!question || question.length > 280) {
+      throw new LearningRuleError("追问内容需在 1 至 280 字之间。");
+    }
+    const current = db.get(OWNER, id);
+    if (current.stage === "independent" || current.stage === "submitted") {
+      throw new LearningRuleError(
+        "独立检验进行中不支持课中追问；若需帮助请使用下方指导入口。",
+      );
+    }
+    const cfg = modelConfig(env);
+    if (!cfg.configured) {
+      throw new LearningRuleError("请先在设置中连接模型服务后再使用课中追问。");
+    }
+    const stepKind =
+      typeof input.stepKind === "string" ? input.stepKind.slice(0, 32) : "story";
+    const learnerLevel: LearnerLevel = deriveLearnerProgress(
+      getAllFinanceNodes(),
+      db.list(OWNER),
+    ).levelProfile.current;
+    const safeEnvelope = {
+      topic: current.topic,
+      goal: current.plan?.goal || current.topic,
+      stepKind,
+      lessonSummary: current.guide?.story
+        ? {
+            analogyTitle: current.guide.story.analogyTitle,
+            mechanismTitle: current.guide.story.mechanismTitle,
+            keyRule: current.guide.story.keyRule,
+            caseTitle: current.guide.story.caseWalkthrough?.title || null,
+          }
+        : { insight: current.guide?.insight || null },
+      learnerQuestion: question,
+    };
+    let sideAnswer: (SideAnswer & { question: string }) | undefined;
+    try {
+      usage.reserveCall(OWNER, cfg.dailyLimit);
+      const out = await generate(
+        "coach",
+        sideAnswerSchema,
+        `${instructions.side_question}\n${terminologyDirectiveForLevel(learnerLevel)}`,
+        safeEnvelope,
+        { ...env },
+        signal,
+      );
+      const parsed = sideAnswerSchema.parse(out.value);
+      sideAnswer = { question, ...parsed };
+    } catch (e) {
+      const safe =
+        e instanceof LearningRuleError
+          ? e.message
+          : friendlyProviderFailure(e)
+              .replaceAll("评估", "课中追问")
+              .replaceAll("回答", "进度");
+      usage.recordProviderFailure(
+        OWNER,
+        "coach",
+        null,
+        describeProviderFailure(e),
+      );
+      return { state: learningState(db, usage, env, archive), message: safe };
+    }
+    return { state: learningState(db, usage, env, archive), sideAnswer };
   }
   if (action === "models") {
     try {

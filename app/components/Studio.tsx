@@ -6,8 +6,13 @@ import {
   buildZhihuDraft,
   type MentalLens,
   type PublicSession,
+  type SideAnswer,
   type StoryGuide,
 } from "../../src/domain/general";
+import {
+  DEFAULT_COUNTER_QUESTIONS,
+  getNodeDebateHook,
+} from "../../src/domain/debate-hooks";
 import type { Run } from "./types";
 import Answer from "./Answer";
 import AssessmentResult from "./AssessmentResult";
@@ -56,16 +61,143 @@ function TaskCard({
   );
 }
 
+type SideQuestionHandler = (
+  sessionId: string,
+  question: string,
+  stepKind: string,
+) => Promise<{ sideAnswer?: SideAnswer & { question: string }; error?: string }>;
+
+function SideInquiryBox({
+  sessionId,
+  nodeId,
+  stepKind,
+  configured,
+  onSideQuestion,
+}: {
+  sessionId: string;
+  nodeId?: string | null;
+  stepKind: string;
+  configured: boolean;
+  onSideQuestion?: SideQuestionHandler;
+}) {
+  const [draft, setDraft] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [err, setErr] = useState("");
+  const [qaList, setQaList] = useState<Array<SideAnswer & { question: string }>>(
+    [],
+  );
+
+  useEffect(() => {
+    setQaList([]);
+    setDraft("");
+    setErr("");
+    setAsking(false);
+  }, [sessionId]);
+
+  const hook = getNodeDebateHook(nodeId);
+  const quickQuestions = hook?.counterQuestions || DEFAULT_COUNTER_QUESTIONS;
+
+  async function submitQuestion(text: string) {
+    const clean = text.trim();
+    if (!clean || asking || !onSideQuestion) return;
+    setAsking(true);
+    setErr("");
+    try {
+      const res = await onSideQuestion(sessionId, clean, stepKind);
+      if (res.sideAnswer) {
+        setQaList((prev) => [...prev, res.sideAnswer!]);
+        setDraft("");
+      } else {
+        setErr(res.error || "追问未完成，请稍后重试。");
+      }
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  return (
+    <div className="side-inquiry-box" role="region" aria-label="课中反例与追问">
+      <div className="side-inquiry-head">
+        <span className="eyebrow">等等，我有个反问</span>
+        <span className="side-inquiry-note">
+          针对这一步提出反例或边界疑问（不计入独立检验）
+        </span>
+      </div>
+      <div className="side-inquiry-chips">
+        {quickQuestions.map((q) => (
+          <button
+            key={q}
+            type="button"
+            className="side-chip"
+            disabled={asking || !configured || !onSideQuestion}
+            onClick={() => void submitQuestion(q)}
+          >
+            {q}
+          </button>
+        ))}
+      </div>
+      <form
+        className="side-inquiry-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submitQuestion(draft);
+        }}
+      >
+        <input
+          type="text"
+          maxLength={280}
+          value={draft}
+          disabled={asking || !configured || !onSideQuestion}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder={
+            configured
+              ? "输入你的反问或边界假设，例如：如果利率降到 1% 会怎样？"
+              : "连接模型服务后可随时发起课中追问"
+          }
+        />
+        <button
+          type="submit"
+          className="secondary"
+          disabled={asking || !draft.trim() || !configured || !onSideQuestion}
+        >
+          {asking ? "思考中…" : "追问 →"}
+        </button>
+      </form>
+      {err && <p className="error side-inquiry-error">{err}</p>}
+      {qaList.length > 0 && (
+        <div className="side-qa-list">
+          {qaList.map((item, idx) => (
+            <div className="side-qa-card" key={idx}>
+              <p className="side-qa-q">追问：{item.question}</p>
+              <p className="side-qa-a">
+                <HighlightedText text={item.answer} />
+              </p>
+              <p className="side-qa-takeaway">
+                <strong>边界结论：</strong>
+                <HighlightedText text={item.takeaway} />
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function StoryCardDeck({
   session: s,
   story,
   run,
   busy,
+  configured = true,
+  onSideQuestion,
 }: {
   session: PublicSession;
   story: StoryGuide;
   run: Run;
   busy: boolean;
+  configured?: boolean;
+  onSideQuestion?: SideQuestionHandler;
 }) {
   const hasCase = Boolean(story.caseWalkthrough?.steps?.length);
   const stepsMeta = hasCase
@@ -105,6 +237,7 @@ function StoryCardDeck({
   );
   const maxReachable = allChecksAnswered ? lensStepIdx : checkStepIdx;
   const activeKind = stepsMeta[step]?.kind || "analogy";
+  const debateHook = getNodeDebateHook(s.nodeId);
 
   function goStep(next: number, extra: Record<string, unknown> = {}) {
     setStep(next);
@@ -233,6 +366,19 @@ function StoryCardDeck({
               <HighlightedText text={story.keyRule} />
             </p>
           </div>
+          {debateHook && (
+            <div className="debate-premise-card">
+              <span className="eyebrow">拆开原帖高赞观点里的隐含前提</span>
+              <p className="debate-claim-line">
+                <strong>流行说法：</strong>
+                {debateHook.popularClaim}
+              </p>
+              <p className="debate-premise-line">
+                <strong>省略的前提：</strong>
+                <HighlightedText text={debateHook.hiddenPremise} />
+              </p>
+            </div>
+          )}
           <div className="actions">
             <button
               type="button"
@@ -283,6 +429,18 @@ function StoryCardDeck({
             </button>
           </div>
         </div>
+      )}
+
+      {(activeKind === "analogy" ||
+        activeKind === "mechanism" ||
+        activeKind === "case") && (
+        <SideInquiryBox
+          sessionId={s.id}
+          nodeId={s.nodeId}
+          stepKind={activeKind}
+          configured={configured}
+          onSideQuestion={onSideQuestion}
+        />
       )}
 
       {activeKind === "checks" && (
@@ -711,15 +869,19 @@ export default function Studio({
   session: s,
   run,
   busy,
+  configured = true,
   onFetchZhihuAnswers,
+  onSideQuestion,
 }: {
   session: PublicSession;
   run: Run;
   busy: boolean;
+  configured?: boolean;
   onFetchZhihuAnswers?: (
     questionUrl: string,
     limit?: number,
   ) => Promise<ZhihuAnswerSummaryResult | undefined>;
+  onSideQuestion?: SideQuestionHandler;
 }) {
   const [extraPractice, setExtraPractice] = useState(false);
   const [debate, setDebate] = useState<ZhihuAnswerSummaryResult | null>(null);
@@ -768,11 +930,14 @@ export default function Studio({
           ? "evaluate"
           : null;
 
+  const debateHook = getNodeDebateHook(s.nodeId);
   const echoQuestion = s.targetQuestion || s.originQuestion;
   const autoDraft =
     a && !a.contribution.text
       ? buildZhihuDraft({
           questionTitle: echoQuestion?.title,
+          popularClaim: debateHook?.popularClaim,
+          hiddenPremise: debateHook?.hiddenPremise,
           stance: a.stance,
           checkpoints: a.selectedCheckpoints,
           reasoning: a.learnerProse || a.text,
@@ -924,6 +1089,12 @@ export default function Studio({
 
       {s.stage === "diagnostic" && (
         <div className="panel diagnostic-panel">
+          {debateHook && (
+            <div className="card0-debate-banner">
+              <span className="eyebrow">知乎高赞常见观点 · 先听再判</span>
+              <p>{debateHook.popularClaim}</p>
+            </div>
+          )}
           {s.plan?.diagnosticChoice ? (
             <div className="binary-hook">
               <p className="prose hook-scenario">
@@ -995,6 +1166,8 @@ export default function Studio({
             story={s.guide.story}
             run={run}
             busy={busy}
+            configured={configured}
+            onSideQuestion={onSideQuestion}
           />
         ) : (
           <div className="panel">

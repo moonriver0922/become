@@ -236,3 +236,15 @@ On2026-11-30 the approved first Finance slice reuses existing general stages/SQL
   2. **Documentation Convergence**: Align `README.md`, `AGENTS.md`, `docs/architecture.md`, `docs/operations.md`, `docs/repository.md`, `docs/project-status.md`, and `docs/tasks/README.md` to match the verified `v2/self-complete-ux` baseline (`119/119` tests) without fabricating product acceptance on pending tasks.
   3. **Authorized Non-Force Private Push**: After verifying zero excluded files/secrets/credentials across the entire outgoing commit history (`2fc184c..HEAD`), push `v2/self-complete-ux` non-force to private `origin` (`git@github.com:moonriver0922/become.git`) while keeping `main` (`4da614e`), `v2/finance-alpha` (`2fc184c`), private visibility, and collaborators unchanged.
 - Impact: tracked in `2026-12-03-002-milestone-consolidation-retrospective-and-push`. Authorizes this dated milestone push only; future unrelated pushes, branch merges, or deployment remain subject to explicit owner authorization.
+
+## D-030: V3 "Living Debate & Compounding Mind" 3-Slice Direction & Immediate Authorization of Slice 1
+
+- Date: 2026-12-03 15:30 (UTC+8).
+- Source: owner's strategic alignment following the non-engineering product critique (`"你说的太对了"` -> dual positioning for both 3-minute Zhihu differentiation and long-term daily depth; selecting all 4 structural pillars -> `"很棒，开工"` approving the 3-Slice plan and immediate start of Slice 1).
+- User-confirmed direction:
+  1. **Dual Positioning**: Balance an unmistakable 3-minute **Become × Zhihu** identity (for both cold first-time users and hackathon review) with real, durable weekly learning depth.
+  2. **3-Slice Execution Sequence**:
+     - **Slice 1 (Authorized immediately — `2026-12-03-003`)**: Focused Explore subtraction (single sharp top command bar, compact level bar, 1+3 first-fold curated spotlight with expandable full 12-node library, elevated Zhihu debate intake), explicit **Zhihu high-upvote hidden-premise dissection** across Card 0 / story / Echo draft / Judge Tour, **custom user-number calculators** (`换成我的真实数字算一下`) across flagship SVG explorers, and **mid-lesson Socratic counter-questions** (`等等，我有个反问` via bounded `side_question` action strictly isolated from independent tests and evidence).
+     - **Slice 2 (Next after Slice 1 trial)**: Eliminate curated-vs-free asymmetry via dynamic `inlineGlossary` popovers, universal data-driven SVG visualizers (`visualSpec`), and automatic read-only `question answers` enrichment for pasted Zhihu URLs.
+     - **Slice 3 (Next after Slice 2)**: Cross-concept mechanism graph (`concept-links.ts`), live old-lens echoes in Studio, SVG Cognitive Network in Growth, and fresh-scenario 24h recall framing.
+- Impact: governs `2026-12-03-003-v3-slice1-focused-debate-and-active-inquiry` on branch `v2/self-complete-ux`. Preserves all 119 baseline tests, canonical SHA-256 hashes, Option A editorial standard v1.1, OpenAI config/500-day cap, `.data/become.sqlite` records, and local-only Git commits until push is authorized.
