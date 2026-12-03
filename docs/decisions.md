@@ -248,3 +248,12 @@ On2026-11-30 the approved first Finance slice reuses existing general stages/SQL
      - **Slice 2 (Next after Slice 1 trial)**: Eliminate curated-vs-free asymmetry via dynamic `inlineGlossary` popovers, universal data-driven SVG visualizers (`visualSpec`), and automatic read-only `question answers` enrichment for pasted Zhihu URLs.
      - **Slice 3 (Next after Slice 2)**: Cross-concept mechanism graph (`concept-links.ts`), live old-lens echoes in Studio, SVG Cognitive Network in Growth, and fresh-scenario 24h recall framing.
 - Impact: governs `2026-12-03-003-v3-slice1-focused-debate-and-active-inquiry` on branch `v2/self-complete-ux`. Preserves all 119 baseline tests, canonical SHA-256 hashes, Option A editorial standard v1.1, OpenAI config/500-day cap, `.data/become.sqlite` records, and local-only Git commits until push is authorized.
+
+## D-031: Standing Non-Force Auto-Sync Authorization for `v2/self-complete-ux` on Private GitHub
+
+- Date: 2026-12-03 15:59 (UTC+8).
+- Source: owner's explicit standing instruction (`"以后改完自动同步到 github"`).
+- User-confirmed rule:
+  1. After completing verified local edits and commits on the active development branch `v2/self-complete-ux`, automatically synchronize them via normal non-force Git/SSH push (`git push origin v2/self-complete-ux`) to the existing private remote `origin` (`git@github.com:moonriver0922/become.git`) without waiting for a separate push confirmation on each task.
+  2. **Unchanged hard boundaries**: never force-push, never merge or push to `main` (`4da614e`) or Codex's `v2/finance-alpha` (`2fc184c`), never change repository visibility or collaborators, never deploy publicly, and always verify clean `git status`, passing tests/typecheck/build checks, and zero leaked secrets or excluded local files (`.env*`, `.data/`, SQLite, audio, caches) before pushing.
+- Impact: updates `AGENTS.md`, `docs/repository.md`, `docs/operations.md`, and `docs/project-status.md`; supersedes the per-task push gate specifically for routine non-force sync of `v2/self-complete-ux` to private `origin`. Product acceptance remains independent of source synchronization.

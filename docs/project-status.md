@@ -10,6 +10,6 @@ Updated 2026-12-03 for V3 Slice 1 task `2026-12-03-003-v3-slice1-focused-debate-
 ## Verification boundary
 
 - `120/120` automated tests (all 106 original baseline tests + `SC-01..SC-23` + `AE-01..AE-05` + `TG-01..TG-06` + `DR-01..DR-04` + `V3S1-01..V3S1-05`), `npm run typecheck`, `npm run build`, and `scripts/check-build.mjs` privacy checks pass.
-- Prior milestone consolidation (`13d9be0`) was pushed non-force to `origin/v2/self-complete-ux`; subsequent R002 table fix (`18501e6`) and V3 Slice 1 are local-only commits on `v2/self-complete-ux` awaiting owner trial and push authorization.
+- Per `D-031` (2026-12-03), verified commits on `v2/self-complete-ux` (including R002 contrast-table fix `18501e6`, V3 Slice 1 `f678263`, and subsequent verified work) are automatically synced non-force to private `origin/v2/self-complete-ux` while keeping `main` (`4da614e`) and `v2/finance-alpha` (`2fc184c`) untouched.
 - Zero extra paid OpenAI API calls were spent for `2026-12-03-003`; live `side_question` latency/tone will be observed on first real use after `npm start` restart.
 - Owner visual/interactive experience trial after restarting `npm start` (focused Explore, Zhihu hidden-premise dissection, custom personal calculators, mid-lesson `等等，我有个反问`, contrast table layout, glossary popovers & Before→After recap), hardware microphone permission, real 24h human retention, branch merge, and next push remain pending owner review/authorization.

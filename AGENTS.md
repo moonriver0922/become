@@ -92,7 +92,7 @@ Task records explain what changed; discipline documents hold current facts. Upda
 - Once product and stack are selected, document actual versions and install, start, build, and test commands. Do not invent commands beforehand.
 - Verify observable behavior for features and fixes; cover important logic with necessary tests. Use proportionate checks for low-impact documentation and styling instead of mechanically adding tests.
 - Clearly label mock data and interfaces; they do not prove real integration.
-- Once Git exists, keep changes focused and commits understandable. Branches, commits, and releases follow current user authorization; do not assume permission to push or deploy.
+- Once Git exists, keep changes focused and commits understandable. Per `D-031` (2026-12-03), the owner granted standing authorization to automatically push verified commits on active branch `v2/self-complete-ux` non-force to private `origin` (`git@github.com:moonriver0922/become.git`) after checks and secret/excluded-file verification; never force-push, never alter `main` or `v2/finance-alpha`, never change visibility/collaborators, and never deploy publicly without separate explicit authorization.
 - Default to sequential execution by the current AI. Obtain user authorization before parallel AI work; define ownership, writable files, and interfaces, and isolate conflicting edits.
 
 ## 9. Change, evidence, and record discipline
