@@ -53,6 +53,10 @@ import {
   NODE_DEBATE_HOOKS,
 } from "../src/domain/debate-hooks";
 import { instantGuideForNode } from "../src/domains/finance/instant-guides";
+import {
+  backupTransferForNode,
+  hasBackupTransfer,
+} from "../src/domains/finance/backup-transfers";
 import Explore from "../app/components/Explore";
 import Studio from "../app/components/Studio";
 import Growth from "../app/components/Growth";
@@ -208,7 +212,7 @@ test("SC-02 & SC-03: story cards unlock transfer without essay practice, and sca
     );
     assert.ok(studioHtml.includes("1. 现象"));
     assert.ok(studioHtml.includes("3. 案例解剖"));
-    assert.ok(studioHtml.includes("5. 概念卡"));
+    assert.ok(studioHtml.includes("5. 本课结论卡"));
     assert.ok(studioHtml.includes("kw-pill"));
     assert.equal(studioHtml.includes("PRIVATE_REFERENCE"), false);
 
@@ -748,11 +752,11 @@ test("SC-15..SC-18: FIN-LEVERAGE L1 hook, 0ms volatility-drag guide, L1->L4 tier
       onLiveZhihuProbe: async () => undefined,
     }),
   );
-  assert.ok(exploreHtml.includes("01 · 直觉反差"));
-  assert.ok(exploreHtml.includes("04 · 估值与周期"));
+  assert.ok(exploreHtml.includes("Lv.1 · 直觉反差"));
+  assert.ok(exploreHtml.includes("Lv.4 估值与周期"));
   assert.ok(exploreHtml.includes("两倍做多海力士（7709）"));
   assert.ok(exploreHtml.includes("featured-hook"));
-  assert.ok(exploreHtml.includes("01 直觉反差"));
+  assert.ok(exploreHtml.includes("Lv.1 直觉反差"));
   assert.ok(exploreHtml.includes("知乎真实讨论"));
   assert.equal(exploreHtml.includes("热门实战"), false);
   assert.equal(exploreHtml.includes("已掌握"), false);
@@ -834,7 +838,9 @@ test("SC-19..SC-20: classical TLS curve tuning prevents OpenSSL ML-KEM TUN hangs
       }),
     );
     assert.ok(html.includes("学习服务等待超时，进度已保存，请重试。"));
-    assert.ok(html.includes("重新生成独立检验"));
+    assert.ok(html.includes("重新生成新题检验"));
+    assert.ok(html.includes("换用内置新题检验（0 秒）"));
+    assert.ok(html.includes("收下结论卡，先结束本轮"));
   } finally {
     db.close();
   }
@@ -934,7 +940,7 @@ test("SC-21..SC-23: material renders before table, publicTask strips private tra
   const blindScore = scoreAssessment(blindAll);
   assert.ok(blindScore.score < 50, `Expected blind select-all score <50, got ${blindScore.score}`);
 
-  // Sound stance + true reasons + zero traps -> 100% pass & eligible
+  // Sound stance + true reasons + zero traps -> D-032 Option A: verdict="pass", eligible=false (已辨识, does NOT grant Independent mastery without learnerProse)
   const cleanPass = evaluateStructuredChoices(
     discriminatingTask,
     "站不住：每日复位加震荡会磨亏本金，不能当底仓",
@@ -942,8 +948,10 @@ test("SC-21..SC-23: material renders before table, publicTask strips private tra
     false,
   );
   assert.equal(cleanPass.verdict, "pass");
-  assert.equal(cleanPass.eligible, true);
-  assert.equal(scoreAssessment(cleanPass).score, 100);
+  assert.equal(cleanPass.eligible, false);
+  const recognizedScore = scoreAssessment(cleanPass, { assisted: false });
+  assert.equal(recognizedScore.score, 85);
+  assert.equal(recognizedScore.tierLabel, "已辨识");
 
   // SC-23: End-to-end 0-typing submit + 0ms deterministic evaluate via learningAction spends 0 evaluate LLM calls
   const db = new LearningStore(":memory:");
@@ -1012,7 +1020,7 @@ test("SC-21..SC-23: material renders before table, publicTask strips private tra
       }),
     );
     assert.ok(indHtml.includes("内含混淆项 · 勿全选"));
-    assert.ok(indHtml.includes("不填也能直接提交"));
+    assert.ok(indHtml.includes("留空仅交选项 → 记为「已辨识」"));
     assert.equal(indHtml.includes('class="pinned-lens" open'), false);
     assert.equal(indHtml.includes("isTrap"), false);
 
@@ -1049,9 +1057,18 @@ test("SC-21..SC-23: material renders before table, publicTask strips private tra
     assert.equal(llmCalls, 0);
     const done = db.get("local", created.id);
     assert.equal(done.stage, "complete");
-    assert.equal(done.evidence.length, 1);
-    assert.equal(done.evidence[0].kind, "Independent");
-    assert.equal(done.recalls.length, 1);
+    assert.equal(done.attempts.at(-1)?.assessment?.verdict, "pass");
+    assert.equal(done.attempts.at(-1)?.assessment?.eligible, false);
+    // D-032 Option A: 0-typing pass is recorded as "recognized" (已辨识), NOT Independent evidence or 24h recall
+    assert.equal(done.evidence.length, 0);
+    assert.equal(done.recalls.length, 0);
+    const prog = deriveLearnerProgress(getAllFinanceNodes(), db.list("local"), Date.now());
+    assert.equal(
+      prog.nodes.find((n) => n.id === "FIN-LEVERAGE")?.status,
+      "recognized",
+    );
+    assert.equal(prog.levelProfile.verifiedTotal, 0);
+    assert.equal(prog.levelProfile.current, 1);
   } finally {
     db.close();
     usage.close();
@@ -1416,8 +1433,8 @@ test("TG-01..TG-06: 12-node library, Lv.1->Lv.4 soft mastery ladder, adaptive te
     );
     assert.ok(exploreHtml.includes("Lv.2 · 账本与回报"));
     assert.ok(exploreHtml.includes("搜知乎"));
-    assert.ok(exploreHtml.includes("02 账本与回报"));
-    assert.ok(exploreHtml.includes("03 结构与成本"));
+    assert.ok(exploreHtml.includes("Lv.2 账本与回报"));
+    assert.ok(exploreHtml.includes("Lv.3 结构与成本"));
 
     const studioHtml = renderToStaticMarkup(
       createElement(Studio, {
@@ -1428,7 +1445,7 @@ test("TG-01..TG-06: 12-node library, Lv.1->Lv.4 soft mastery ladder, adaptive te
       }),
     );
     assert.ok(studioHtml.includes("知乎原帖正在讨论什么"));
-    assert.ok(studioHtml.includes("延伸阅读"));
+    assert.ok(studioHtml.includes("延伸短文"));
 
     // Deleting sid2 rolls learner level cleanly back from Lv.2 to Lv.1
     db.command("local", "tg-del", "delete", sid2, {});
@@ -1898,7 +1915,7 @@ test("V3S1-01..V3S1-05: focused Explore subtraction, Zhihu hidden-premise debate
           usage,
           env,
         ),
-      /独立检验进行中不支持课中追问/,
+      /新题检验进行中不支持课中追问/,
     );
     assert.equal(usage.usageCount("local"), usageBeforeBlocked);
   } finally {
@@ -2042,7 +2059,7 @@ test("IA-01..IA-07: external judge integrity audit fixes & honest session finish
     );
     assert.equal(failedHtml.includes("现在掌握的核心框架"), false);
     assert.equal(failedHtml.includes("5 分钟前"), false);
-    assert.ok(failedHtml.includes("尚未完全过关"));
+    assert.ok(failedHtml.includes("尚未过关"));
     assert.ok(failedHtml.includes("以下要点本次尚未证成"));
     assert.ok(failedHtml.includes("我觉得定存绝对不会缩水。"));
     assert.ok(failedHtml.includes("本轮收官 · 学习路线图位置"));
@@ -2229,4 +2246,371 @@ test("IA-01..IA-07: external judge integrity audit fixes & honest session finish
   assert.equal(zeroIrr.totalFee, 0);
   assert.equal(zeroIrr.totalFeeOn12k, 0);
   assert.equal(zeroIrr.monthlyPayment, 1000);
+});
+
+test("UG-01..UG-04: D-032 Option A recognized vs independent split, universal transfer storyContext & previousRejection, 12-node 0ms backup bank, and unified 4-stage glossary", async () => {
+  const allNodes = getAllFinanceNodes();
+  assert.equal(allNodes.length, 12);
+
+  // UG-03: All 12 curated Finance nodes have editorial-clean backup transfers
+  const banned = ["照妖镜", "排雷", "暴雷", "躺赢", "包子铺", "披萨", "！"];
+  for (const node of allNodes) {
+    assert.equal(hasBackupTransfer(node.id), true, `Missing backup transfer for ${node.id}`);
+    const built = backupTransferForNode(
+      node.id,
+      [{ id: "c1", description: "d1", critical: true }],
+      ["P-1"],
+    );
+    assert.ok(built);
+    assert.ok((built.transfer.task.stanceOptions?.length || 0) >= 2);
+    assert.ok((built.transfer.task.diagnosticOptions?.length || 0) >= 4);
+    assert.ok(
+      built.transfer.task.diagnosticOptions!.some((o) => o.isTrap) &&
+        built.transfer.task.diagnosticOptions!.some((o) => !o.isTrap),
+      `${node.id} backup must mix truth and trap options`,
+    );
+    const blob = JSON.stringify(built.transfer.task);
+    for (const bad of banned) {
+      assert.equal(blob.includes(bad), false, `Backup ${node.id} contains banned token: ${bad}`);
+    }
+  }
+  assert.equal(hasBackupTransfer(null), false);
+  assert.equal(hasBackupTransfer("UNKNOWN-NODE"), false);
+
+  const db = new LearningStore(":memory:");
+  const usage = new Store(":memory:");
+  try {
+    // UG-02: Universal transfer receives storyContext + previousRejection on explicit retry (with 0 hidden retries)
+    const freeId = db.command("local", "ug-free-c", "create", null, {
+      topic: "为什么周期股不能只看低市盈率？",
+      preferences: { minutes: 10, depth: "practical" },
+    }).id;
+    const pLease = db.begin("local", freeId, "plan", "ug-free-p", {});
+    db.commit(
+      "local",
+      freeId,
+      pLease.token!,
+      {
+        plan: {
+          ...plan,
+          title: "周期股低市盈率陷阱",
+          goal: "能区分周期高点盈利膨胀与低估值安全边际。",
+        },
+      },
+      stamp,
+    );
+    db.command("local", "ug-free-d", "diagnose", freeId, {
+      text: "PE 只有 4 倍应该很便宜吧",
+    });
+    const gLease = db.begin("local", freeId, "guide", "ug-free-g", {});
+    db.commit(
+      "local",
+      freeId,
+      gLease.token!,
+      {
+        guide: {
+          ...guide,
+          story: {
+            analogyTitle: "高点盈利把分母撑大",
+            analogyBody: "煤炭与航运在景气顶峰时利润暴涨，静态市盈率反而降到个位数。",
+            analogyHighlights: [
+              { label: "景气高点", value: "PE 4x", tone: "negative" },
+              { label: "景气低谷", value: "PE 40x", tone: "positive" },
+            ],
+            mechanismTitle: "分母周期性回落",
+            mechanismSummary: "市盈率等于市值除以当前盈利，当盈利处在周期顶部时倍数会失真。",
+            contrastRows: [
+              { label: "静态倍数", surface: "4 倍很便宜", reality: "分母正处历史极值" },
+              { label: "买点判断", surface: "低 PE 抄底", reality: "先看常态化盈利与产能周期" },
+            ],
+            keyRule: "周期股高点低 PE 往往是盈利见顶信号。",
+            caseWalkthrough: {
+              title: "集装箱航运景气顶峰案例",
+              context: "运价飙升期，多家班轮公司静态市盈率跌破 3 倍。",
+              steps: [
+                { tag: "景气冲顶", headline: "运价暴涨推高单年利润", detail: "分母扩张让静态市盈率看起来极低。" },
+                { tag: "新船交付", headline: "行业扩产压低后续运价", detail: "新增运力上线后盈利快速回落。" },
+                { tag: "倍数反弹", headline: "股价回调同时市盈率变高", detail: "低 PE 买在高点反而承受回撤。" },
+              ],
+              verdict: "看周期股要先核验当前盈利是否高于历史中枢。",
+            },
+            checks: [
+              {
+                id: "ug-chk-1",
+                scenario: "某化纤厂因原料短缺单年利润翻三倍，市盈率降到 5 倍。",
+                prompt: "这能直接证明它进入低估区间吗？",
+                optionA: "能，5 倍已经低于全市场均值",
+                optionB: "不能，需先判断盈利是否处于周期顶点",
+                recommended: "B",
+                feedbackA: "单年异常高盈利会把分母撑大，掩盖估值风险。",
+                feedbackB: "先核验盈利持续性，才能避免买在盈利顶点。",
+                takeaway: "先看盈利处在周期哪个位置，再看静态倍数。",
+              },
+              {
+                id: "ug-chk-2",
+                scenario: "行业全线亏损底部时，龙头公司市盈率升至 50 倍。",
+                prompt: "此时高市盈率一定说明估值最贵吗？",
+                optionA: "不一定，底部微利会把分母压得很小",
+                optionB: "一定最贵，50 倍绝对不能看",
+                recommended: "A",
+                feedbackA: "底部微利让静态市盈率虚高，需改看市净率与产能出清。",
+                feedbackB: "周期底部的静态高 PE 往往源自暂时微利而非高估。",
+                takeaway: "周期底部更适合看市净率与现金流韧性。",
+              },
+            ],
+            lens: {
+              title: "周期盈利归一化标尺",
+              corePrinciple: "用跨周期常态盈利替代单年高点利润，避免落入低 PE 陷阱。",
+              trap: "把周期高点的低静态市盈率当成安全边际。",
+              truth: "景气顶峰盈利扩张会人为压低市盈率分母。",
+              checkpoints: ["核查盈利是否处于历史高位", "对照产能周期与市净率"],
+            },
+          },
+        },
+      },
+      stamp,
+    );
+    const fs = db.get("local", freeId);
+    db.command("local", "ug-st-1", "story", freeId, {
+      practiceId: fs.practiceId,
+      step: 3,
+      checkId: "ug-chk-1",
+      choice: "B",
+    });
+    db.command("local", "ug-st-2", "story", freeId, {
+      practiceId: fs.practiceId,
+      step: 4,
+      checkId: "ug-chk-2",
+      choice: "A",
+      collectLens: true,
+    });
+
+    const capturedEnvelopes: Array<{ stage: string; envelope: Record<string, unknown> }> = [];
+    let attemptNum = 0;
+    const transferGen: Generator = async (stage, _schema, _instruction, envelope) => {
+      capturedEnvelopes.push({ stage, envelope: envelope as Record<string, unknown> });
+      if (stage === "transfer") {
+        attemptNum++;
+        return {
+          value: {
+            ...transfer,
+            task: {
+              ...transfer.task,
+              title: attemptNum === 1 ? "重复题目" : "生猪养殖周期低市盈率辨析",
+              question:
+                attemptNum === 1
+                  ? "为什么低 PE 很便宜？"
+                  : "单凭猪价高点期的 4 倍静态市盈率判断养殖股最便宜，站得住脚吗？",
+              operation: attemptNum === 1 ? "same op" : "critique hog cycle low-PE claim",
+              representation: attemptNum === 1 ? "same rep" : "livestock cycle debate",
+            },
+          },
+          stamp,
+        };
+      }
+      // First explicit run: reviewer rejects as sameSolutionPattern; second explicit run: approves
+      return {
+        value:
+          attemptNum === 1
+            ? {
+                ...review,
+                isNewApplication: false,
+                sameSolutionPattern: true,
+              }
+            : review,
+        stamp,
+      };
+    };
+
+    // First explicit transfer fails cleanly with 0 hidden automatic retries (only 2 calls: transfer + review_transfer)
+    const firstTry = await learningAction(
+      { action: "transfer", id: freeId, operationId: crypto.randomUUID(), input: {} },
+      db,
+      usage,
+      env,
+      transferGen,
+    );
+    assert.equal(capturedEnvelopes.length, 2);
+    assert.equal(capturedEnvelopes[0].stage, "transfer");
+    assert.equal(
+      (capturedEnvelopes[0].envelope.storyContext as { caseTitle: string }).caseTitle,
+      "集装箱航运景气顶峰案例",
+    );
+    assert.equal(capturedEnvelopes[0].envelope.previousRejection, null);
+    assert.equal(capturedEnvelopes[1].stage, "review_transfer");
+    assert.equal(
+      (capturedEnvelopes[1].envelope.storyContext as { caseTitle: string }).caseTitle,
+      "集装箱航运景气顶峰案例",
+    );
+    assert.ok(firstTry.message?.includes("迁移"));
+
+    // Free topic Step-5 error state ALWAYS offers calm exit and NEVER shows curated backup button
+    const freeErrHtml = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(db.get("local", freeId)),
+        run: async () => {},
+        busy: false,
+        onFinishToExplore: () => {},
+      }),
+    );
+    assert.ok(freeErrHtml.includes("收下结论卡，先结束本轮"));
+    assert.ok(freeErrHtml.includes("重新生成新题检验"));
+    assert.equal(freeErrHtml.includes("换用内置新题检验"), false);
+
+    // Explicit second retry passes previousRejection into transfer envelope and succeeds!
+    await learningAction(
+      { action: "transfer", id: freeId, operationId: crypto.randomUUID(), input: {} },
+      db,
+      usage,
+      env,
+      transferGen,
+    );
+    assert.equal(capturedEnvelopes.length, 4);
+    assert.ok(
+      String(capturedEnvelopes[2].envelope.previousRejection || "").includes("迁移"),
+    );
+    assert.equal(db.get("local", freeId).stage, "independent");
+
+    // UG-03 + UG-01: Curated node fallback_transfer runs in 0ms / 0 LLM calls -> 0-typing submit yields "recognized" (已辨识)
+    let fallbackLlmCalls = 0;
+    const neverGen: Generator = async () => {
+      fallbackLlmCalls++;
+      throw Error("Should not call LLM during curated backup transfer or structured grading");
+    };
+    const curId = db.command("local", "ug-cur-c", "create", null, {
+      nodeId: "FIN-APR-IRR",
+      instantStart: true,
+    }).id;
+    db.command("local", "ug-cur-d", "diagnose", curId, {
+      text: "直觉选择 A",
+      instantGuide: true,
+    });
+    const cs = db.get("local", curId);
+    const curChecks = cs.guide!.story!.checks;
+    db.command("local", "ug-cur-s1", "story", curId, {
+      practiceId: cs.practiceId,
+      step: 3,
+      checkId: curChecks[0].id,
+      choice: curChecks[0].recommended,
+    });
+    db.command("local", "ug-cur-s2", "story", curId, {
+      practiceId: cs.practiceId,
+      step: 4,
+      checkId: curChecks[1].id,
+      choice: curChecks[1].recommended,
+      collectLens: true,
+    });
+    const fbRes = await learningAction(
+      { action: "fallback_transfer", id: curId, operationId: crypto.randomUUID(), input: {} },
+      db,
+      usage,
+      env,
+      neverGen,
+    );
+    assert.equal(fallbackLlmCalls, 0);
+    const afterFb = db.get("local", curId);
+    assert.equal(afterFb.stage, "independent");
+    assert.ok(afterFb.task?.integrityHash);
+    assert.equal(afterFb.task?.model.model, "curated-backup-transfer");
+    const pubFb = publicTask(afterFb.task!.data, true);
+    assert.equal("recommendedStance" in pubFb, false);
+    assert.ok(pubFb.diagnosticChoices.length >= 4);
+
+    // Submit 0-typing correct choices on backup task -> recognized (已辨识), NOT Lv promotion
+    const truthIds = afterFb.task!.data.diagnosticOptions!
+      .filter((o) => !o.isTrap)
+      .map((o) => o.id);
+    const fbSub = await learningAction(
+      {
+        action: "submit",
+        id: curId,
+        operationId: crypto.randomUUID(),
+        input: {
+          taskId: afterFb.task!.id,
+          text: afterFb.task!.data.recommendedStance!,
+          stance: afterFb.task!.data.recommendedStance!,
+          selectedOptionIds: truthIds,
+        },
+      },
+      db,
+      usage,
+      env,
+      neverGen,
+    );
+    await learningAction(
+      {
+        action: "evaluate",
+        id: curId,
+        operationId: crypto.randomUUID(),
+        input: { attemptId: fbSub.result!.attemptId },
+      },
+      db,
+      usage,
+      env,
+      neverGen,
+    );
+    assert.equal(fallbackLlmCalls, 0);
+    assert.ok(fbRes.state);
+
+    // UG-04: Unified 4-stage glossary & recognized status render consistently across Studio, Explore, Growth, JudgeTour
+    const unifiedProg = deriveLearnerProgress(allNodes, db.list("local"), Date.now());
+    assert.equal(
+      unifiedProg.nodes.find((n) => n.id === "FIN-APR-IRR")?.status,
+      "recognized",
+    );
+    assert.equal(unifiedProg.levelProfile.verifiedTotal, 0);
+
+    const studioDoneHtml = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(db.get("local", curId)),
+        progress: unifiedProg,
+        run: async () => {},
+        busy: false,
+        onFinishToExplore: () => {},
+        onOpenGrowth: () => {},
+      }),
+    );
+    for (const term of ["直觉起步", "机制推演", "新题检验", "收官复盘", "已辨识", "本课结论卡", "延伸短文"]) {
+      assert.ok(studioDoneHtml.includes(term), `Studio missing unified term: ${term}`);
+    }
+
+    const exploreHtml = renderToStaticMarkup(
+      createElement(Explore, {
+        run: async () => {},
+        busy: false,
+        configured: true,
+        curriculum: getFinanceCatalog(),
+        progress: unifiedProg,
+      }),
+    );
+    assert.ok(exploreHtml.includes("已辨识"));
+    assert.ok(exploreHtml.includes("Lv.1 直觉反差"));
+
+    const growthHtml = renderToStaticMarkup(
+      createElement(Growth, {
+        state: learningState(db, usage, env),
+        run: async () => {},
+        open: () => {},
+        busy: false,
+      }),
+    );
+    assert.ok(growthHtml.includes("已辨识"));
+    assert.ok(growthHtml.includes("本课结论卡"));
+    assert.ok(growthHtml.includes("延伸短文"));
+    assert.ok(growthHtml.includes("未开始"));
+
+    const judgeHtml = renderToStaticMarkup(
+      createElement(JudgeTour, {
+        nodes: allNodes,
+        onLiveZhihuProbe: async () => undefined,
+        onExitToExplore: () => {},
+      }),
+    );
+    assert.ok(judgeHtml.includes("二 · 机制推演"));
+    assert.ok(judgeHtml.includes("三 · 新题检验与评分"));
+    assert.ok(judgeHtml.includes("本课结论卡"));
+  } finally {
+    db.close();
+    usage.close();
+  }
 });

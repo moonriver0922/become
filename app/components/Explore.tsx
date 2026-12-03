@@ -18,9 +18,18 @@ type MinimalCatalogItem = Pick<CatalogEntry, "id" | "name" | "prerequisites"> &
   Partial<Omit<CatalogEntry, "id" | "name" | "prerequisites">>;
 
 const TIER_LABEL: Record<string, string> = {
-  guided: "已学概念",
-  independent: "已独立检验",
-  retained: "隔天已复验",
+  unseen: "未开始",
+  guided: "已学机制",
+  recognized: "已辨识",
+  independent: "已通过检验",
+  retained: "隔日已稳固",
+};
+
+const LEVEL_SUBTITLE: Record<number, string> = {
+  1: "直觉反差",
+  2: "账本与回报",
+  3: "结构与成本",
+  4: "估值与周期",
 };
 
 const LEVEL_ZHIHU_TOPICS: Record<
@@ -216,7 +225,7 @@ export default function Explore({
     const statusBadge =
       st && st.status !== "unseen"
         ? st.needsConsolidation
-          ? "待巩固"
+          ? "需巩固"
           : TIER_LABEL[st.status]
         : null;
     const isFeatured =
@@ -234,7 +243,7 @@ export default function Explore({
         <div className="curiosity-card-top">
           <div className="card-tags-left">
             <span className={"stage-pill level-" + level}>
-              {n.stageLabel || n.name}
+              {`Lv.${level} · ${LEVEL_SUBTITLE[level] || n.name}`}
             </span>
             {n.domainTag && (
               <span className="domain-tag-chip">{n.domainTag}</span>
@@ -394,7 +403,7 @@ export default function Explore({
               {levelProfile.title}
             </span>
             <span className="level-meta-count">
-              已独立验证 {levelProfile.verifiedTotal} / {allCards.length} 主题
+              已通过检验 {levelProfile.verifiedTotal} / {allCards.length} 主题
             </span>
             <span className="level-compact-sep" aria-hidden="true">·</span>
             <span className="level-compact-rule">{levelProfile.terminologyRule}</span>
@@ -438,7 +447,7 @@ export default function Explore({
         <div className="finance-entry">
           <div className="row entry-head-row">
             <span className="eyebrow">
-              今日焦点与分阶探索 · 01 直觉反差 → 04 估值与周期（共 {allCards.length} 个主题）
+              今日焦点与分阶探索 · Lv.1 直觉反差 → Lv.4 估值与周期（共 {allCards.length} 个主题）
             </span>
             {openJudge && (
               <button
@@ -455,10 +464,10 @@ export default function Explore({
               {(
                 [
                   ["all", `推荐焦点（${allCards.length} 主题）`],
-                  [1, "01 直觉反差"],
-                  [2, "02 账本与回报"],
-                  [3, "03 结构与成本"],
-                  [4, "04 估值与周期"],
+                  [1, "Lv.1 直觉反差"],
+                  [2, "Lv.2 账本与回报"],
+                  [3, "Lv.3 结构与成本"],
+                  [4, "Lv.4 估值与周期"],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -482,7 +491,7 @@ export default function Explore({
           {overflowCards.length > 0 && (
             <details className="more-topics-drawer">
               <summary>
-                展开其余 {overflowCards.length} 个分阶主题（覆盖 01 · 直觉反差 → 04 · 估值与周期）
+                展开其余 {overflowCards.length} 个分阶主题（覆盖 Lv.1 直觉反差 → Lv.4 估值与周期）
               </summary>
               <div className="curiosity-grid more-topics-grid">
                 {overflowCards.map((n, idx) => renderTopicCard(n, idx, false))}

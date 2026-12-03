@@ -78,6 +78,7 @@ const requestSchema = z
       "guide",
       "coach",
       "transfer",
+      "fallback_transfer",
       "evaluate",
       "models",
       "settings",
@@ -100,15 +101,15 @@ const instructions = {
     " Produce a bounded useful outcome for this interest, with a concrete adult use. Lead with a specific real-world or market paradox first, introducing formal terms only after intuition clicks. Title<=22 chars, why<=55 chars. ALWAYS include diagnosticChoice with a crisp real-world scenario<=90 chars, a 1-sentence intuition prompt<=45 chars, and two calm, plausible binary choices optionA/optionB<=28 chars each. Honor requested minutes/depth. Tags are internal. Do not claim retrieval.",
   guide:
     EDITORIAL_VOICE +
-    " Teach the frozen goal concisely with REAL-WORLD financial products, market mechanics, or well-known historical cases (FORBID dry generic placeholders like '某公司/一个家庭/两位投资者'). FORMULA RIGOR (MANDATORY): Whenever writing ANY formula or symbol (like r, π, n, EPS, IRR), explicitly define EVERY variable inline in Chinese right beside it—never leave bare undefined letters. NON-REPETITIVE 3-LAYER DEPTH (MANDATORY): Do NOT repeat the Step-1 takeaway four times. Structure story so each step adds genuine new insight: (1) analogyTitle<=22 chars, analogyBody<=155 chars grounded in a vivid real-world financial product/scenario, analogyHighlights: 2-3 metric cards; (2) mechanismTitle<=24 chars, mechanismSummary<=95 chars, mechanismPoints: 3 distinct points where point 3 MUST deliver a 'Second Aha' counter-twist or non-obvious boundary (e.g., when a rule reverses or why an intuitive fix fails), contrastRows: 2-3 rows, keyRule<=55 chars; (3) caseWalkthrough: a concrete 3-step real-world product or landmark market case ({title<=30 chars, context<=85 chars, steps: 3 causal steps with tag<=12 chars, headline<=24 chars, detail<=90 chars, verdict<=85 chars}); (4) checks: TWO genuinely discriminating binary checks (check 1 tests core mechanism; check 2 tests boundary/twist; calm peer feedbackA/feedbackB<=80 chars, takeaway<=50 chars); (5) lens: Concept Note card (title<=16 chars, corePrinciple<=65 chars, trap<=55 chars, truth<=55 chars, 2-3 checkpoints<=40 chars). Use 【关键词】 sparingly (1-2 pivotal terms per card so users can click them for glossary definitions). IMPORTANT FOR SPEED: Keep legacy fields brief (insight<=28, explanation<=50, example<=50, practice context<=70, material<=70, question<=60, reference<=100, tables:[], answerFields:[], stanceOptions:null, recommendedStance:null, diagnosticOptions:null). Do not copy independent exposures.",
+    " Teach the frozen goal concisely with REAL-WORLD financial products, market mechanics, or well-known historical cases (FORBID dry generic placeholders like '某公司/一个家庭/两位投资者'). FORMULA RIGOR (MANDATORY): Whenever writing ANY formula or symbol (like r, π, n, EPS, IRR), explicitly define EVERY variable inline in Chinese right beside it—never leave bare undefined letters. NON-REPETITIVE 3-LAYER DEPTH (MANDATORY): Do NOT repeat the Step-1 takeaway four times. Structure story so each step adds genuine new insight: (1) analogyTitle<=22 chars, analogyBody<=155 chars grounded in a vivid real-world financial product/scenario, analogyHighlights: 2-3 metric cards; (2) mechanismTitle<=24 chars, mechanismSummary<=95 chars, mechanismPoints: 3 distinct points where point 3 MUST deliver a 'Second Aha' counter-twist or non-obvious boundary (e.g., when a rule reverses or why an intuitive fix fails), contrastRows: 2-3 rows, keyRule<=55 chars; (3) caseWalkthrough: a concrete 3-step real-world product or landmark market case ({title<=30 chars, context<=85 chars, steps: 3 causal steps with tag<=12 chars, headline<=24 chars, detail<=90 chars, verdict<=85 chars}); (4) checks: TWO genuinely discriminating binary checks (check 1 tests core mechanism; check 2 tests boundary/twist; calm peer feedbackA/feedbackB<=80 chars, takeaway<=50 chars); (5) lens: Concept Note card (title<=16 chars, corePrinciple<=65 chars, trap<=55 chars, truth<=55 chars, 2-3 checkpoints<=40 chars). Use 【关键词】 sparingly (1-2 pivotal terms per card so users can click them for glossary definitions). IMPORTANT FOR SPEED & TRANSFER HEADROOM: Set legacy practice strictly to outputForm='explain' as a single concise concept-restatement prompt (NEVER a multi-part critique/decision/calculation that collides with the post-lesson transfer). Keep legacy fields brief (insight<=28, explanation<=50, example<=50, practice context<=70, material<=70, question<=55, reference<=100, tables:[], answerFields:[], stanceOptions:null, recommendedStance:null, diagnosticOptions:null). Do not copy independent exposures.",
   coach:
     EDITORIAL_VOICE +
     " Respond directly to currentAttempt against the current practice. Deliver clear semantic verdict (ready/developing/rethink), headline<=26 Chinese characters, specific highlight<=70, detailed feedback<=160, one targeted hint<=110. Accept equivalent reasoning methods. Never mention internal criterion IDs or claim the model controls evidence.",
   transfer:
     EDITORIAL_VOICE +
-    " Generate ONE crisp independent challenge grounded in a real market/community debate (anchor on targetQuestion if supplied, without inventing real-company financials or giving investment tips). Strictly FORBID meta-labels and boilerplate inside context/material/question (NEVER write '模拟评论', '教学情境', '非真实行情', '审的是这条理由，不是替别人决定买卖', '不必给买卖建议', '先选一个切入点，再写或口述'). Put any illustrative-case disclaimer ONLY in resourceNote. Keep the reading flow ultra-clean and short: title<=20 chars; context=1 plain neutral sentence<=42 chars setting who said what; material=1 realistic direct quote or compact fact block<=140 chars; tables=0-1 tiny table ONLY when concrete numbers genuinely clarify the claim (never write '如下表' if unnecessary); answerFields=[]; question=1 NEUTRAL, punchy sentence<=34 chars (e.g. '这条说法站得住脚吗？选出你的判断和站得住的依据。' — STRICTLY FORBID leading words like '怎么反驳', '拆穿漏洞', '指出错误' in context/question so the prompt never gives away the stance). MANDATORY: outputForm MUST differ from practice.outputForm, changing >=2 substantive dimensions including operation or representation. THINKING DISCRIMINATION (CRITICAL): (1) stanceOptions: 2-3 sharply opposing, mutually exclusive judgments (<=26 chars each, similar length)—1 sound judgment + 1-2 tempting superficial/wrong judgments (FORBID vague neutral angles like '先审A'/'先审B'); set recommendedStance verbatim to the 1 sound option. (2) diagnosticOptions: 4-5 short plain-Chinese statements (<=34 chars each, NO 【】 brackets) specific to THIS scenario—the 2-3 sound statements (isTrap:false) MUST directly cover EVERY canonical rubric criterion (the core mechanism, the exact reason/consequence, and the boundary/verification check, NOT vague generic advice), mixed with 2 plausible-sounding traps/myths (isTrap:true) of equal confidence and length so blindly selecting all fails; each has a direct 1-sentence human why<=60 chars. Keep rationale<=90 chars, reference<=360 chars. Context, material, tables, and question must stay strictly neutral and NOT give away the answer; stanceOptions and diagnosticOptions must stay balanced without signaling which choice is right. Treat sources as unavailable unless supplied.",
+    " Generate ONE crisp independent challenge grounded in a real market/community debate (anchor on targetQuestion if supplied, without inventing real-company financials or giving investment tips). Strictly FORBID meta-labels and boilerplate inside context/material/question (NEVER write '模拟评论', '教学情境', '非真实行情', '审的是这条理由，不是替别人决定买卖', '不必给买卖建议', '先选一个切入点，再写或口述'). Put any illustrative-case disclaimer ONLY in resourceNote. Keep the reading flow ultra-clean and short: title<=20 chars; context=1 plain neutral sentence<=42 chars setting who said what; material=1 realistic direct quote or compact fact block<=140 chars; tables=0-1 tiny table ONLY when concrete numbers genuinely clarify the claim (never write '如下表' if unnecessary); answerFields=[]; question=1 NEUTRAL, punchy sentence<=34 chars (e.g. '这条说法站得住脚吗？选出你的判断和站得住的依据。' — STRICTLY FORBID leading words like '怎么反驳', '拆穿漏洞', '指出错误' in context/question so the prompt never gives away the stance). MANDATORY NOVELTY & FORM: outputForm MUST equal requiredForm (different from practicedTask.outputForm), and the scenario/product/stakeholder MUST differ substantially from BOTH practicedTask AND storyContext (analogyTitle, caseTitle, checkScenarios). If previousRejection is non-null, aggressively switch to a completely different industry/product/claim so the new task cannot resemble prior material. Always change >=2 substantive dimensions including 'operation' and 'context' (or 'representation'). THINKING DISCRIMINATION (CRITICAL): (1) stanceOptions: 2-3 sharply opposing, mutually exclusive judgments (<=26 chars each, similar length)—1 sound judgment + 1-2 tempting superficial/wrong judgments (FORBID vague neutral angles like '先审A'/'先审B'); set recommendedStance verbatim to the 1 sound option. (2) diagnosticOptions: 4-5 short plain-Chinese statements (<=34 chars each, NO 【】 brackets) specific to THIS scenario—the 2-3 sound statements (isTrap:false) MUST directly cover EVERY canonical rubric criterion (the core mechanism, the exact reason/consequence, and the boundary/verification check, NOT vague generic advice), mixed with 2 plausible-sounding traps/myths (isTrap:true) of equal confidence and length so blindly selecting all fails; each has a direct 1-sentence human why<=60 chars. Keep rationale<=90 chars, reference<=360 chars. Context, material, tables, and question must stay strictly neutral and NOT give away the answer; stanceOptions and diagnosticOptions must stay balanced without signaling which choice is right. Treat sources as unavailable unless supplied.",
   review_transfer:
-    "Independently audit candidate against the FULL practice question/material and exposure history. Compare the actual reasoning required in BOTH tasks. Reject same solution pattern with renamed entities/numbers, equivalent prompts, or untaught topics. Approve only a meaningful new application of the SAME goal changing >=2 substantive dimensions including operation or representation. IMPORTANT FOR noAnswerLeak: This app intentionally uses balanced multiple-choice discrimination (stanceOptions + mixed truth/trap diagnosticOptions) so learners can prove judgment without mandatory essay typing. Therefore, having the correct judgment inside stanceOptions and sound reasons inside diagnosticOptions is REQUIRED and NOT an answer leak, PROVIDED (a) context, material, tables, and question do not give away the solution, (b) stanceOptions includes plausible opposing choices, and (c) diagnosticOptions includes plausible trap distractors (isTrap:true) of similar tone/length without marking which items are correct in public text. Remember criteria, reference, recommendedStance, and diagnosticOptions[].isTrap/why are PRIVATE server-only fields stripped before display. Verify selfContained, criteriaAligned, operationMatchesForm, freshContext, and noAnswerLeak accurately.",
+    "Independently audit candidate against practice, storyContext (the actual lesson cases/checks if provided), and exposureHistory. Distinguish TRUE cosmetic reskins from VALID cross-scenario transfers: REJECT (sameSolutionPattern:true, isNewApplication:false) ONLY when candidate reuses essentially the same product/context/prompt template with renamed entities or tweaked numbers, asks an equivalent prompt, or drifts off-goal. APPROVE (isNewApplication:true, sameSolutionPattern:false) when candidate applies the SAME underlying principle to a genuinely different real-world product, industry, or claim in requiredForm—never reject merely because both tasks test the same financial principle (applying the same principle to a new setting and outputForm IS valid transfer). Whenever candidate.task.outputForm differs from practice.outputForm and operationMatchesForm is true, include 'operation' in dimensions (alongside 'context' and/or 'representation' when changed). IMPORTANT FOR noAnswerLeak: This app intentionally uses balanced multiple-choice discrimination (stanceOptions + mixed truth/trap diagnosticOptions) so learners can prove judgment without mandatory essay typing. Therefore, having the correct judgment inside stanceOptions and sound reasons inside diagnosticOptions is REQUIRED and NOT an answer leak, PROVIDED (a) context, material, tables, and question do not give away the solution, (b) stanceOptions includes plausible opposing choices, and (c) diagnosticOptions includes plausible trap distractors (isTrap:true) of similar tone/length without marking which items are correct in public text. Remember criteria, reference, recommendedStance, and diagnosticOptions[].isTrap/why are PRIVATE server-only fields stripped before display. Verify selfContained, criteriaAligned, operationMatchesForm, freshContext, and noAnswerLeak accurately.",
   evaluate:
     EDITORIAL_VOICE +
     " Evaluate ONLY originalOutput (the learner's own written or transcribed reasoning STRING) against frozenTask criteria/reference and the requested outputForm. Never grade supplied material, earlier practice, or pre-selected UI stance labels alone. Each criterion must quote an EXACT substring from originalOutput (no rephrasing); empty quote means no support, never met. Incorrect assertion => needs_work; insufficient or ambiguous => undetermined. Return EVERY criterion exactly once. Write direct, restrained Chinese feedback<=70 chars each (at most 1 【关键词】 highlight when helpful) and nextAction<=75 chars. Do not grant evidence; the program decides.",
@@ -194,7 +195,7 @@ export async function learningAction(
     const current = db.get(OWNER, id);
     if (current.stage === "independent" || current.stage === "submitted") {
       throw new LearningRuleError(
-        "独立检验进行中不支持课中追问；若需帮助请使用下方指导入口。",
+        "新题检验进行中不支持课中追问；若需帮助请使用下方指导入口。",
       );
     }
     const cfg = modelConfig(env);
@@ -299,6 +300,14 @@ export async function learningAction(
   }
   const operation = action as Generation;
   env = { ...env };
+  let previousTransferError: string | null = null;
+  if (operation === "transfer" && id) {
+    try {
+      previousTransferError = db.get(OWNER, id).error;
+    } catch {
+      previousTransferError = null;
+    }
+  }
   const lease = db.begin(OWNER, id!, operation, operationId, input);
   if (lease.done)
     return {
@@ -440,6 +449,18 @@ export async function learningAction(
         originUrl: session.originQuestion?.url,
         exposedUrls,
       });
+      const storyContext = session.guide?.story
+        ? {
+            analogyTitle: session.guide.story.analogyTitle,
+            caseTitle: session.guide.story.caseWalkthrough?.title || null,
+            checkScenarios: session.guide.story.checks.map((c) =>
+              c.scenario.slice(0, 90),
+            ),
+          }
+        : null;
+      const previousRejection = previousTransferError
+        ? `Previous attempt failed with: "${previousTransferError}". Switch aggressively to a genuinely different real-world financial product, industry, or stakeholder distinct from both practicedTask and storyContext, strictly using requiredForm.`
+        : null;
       output = await invoke(
         "transfer",
         session.grounding
@@ -460,6 +481,8 @@ export async function learningAction(
           goal: session.plan,
           preferences: session.preferences,
           practicedTask: origin,
+          storyContext,
+          previousRejection,
           learnerPractice: session.turns,
           exposureHistory: learningEnvelope.exposureHistory,
           requiredForm,
@@ -496,6 +519,7 @@ export async function learningAction(
           availableResources: used?.resources || [],
           curriculum: used?.node || null,
           practice: db.transferOrigin(OWNER, session),
+          storyContext,
           exposureHistory: learningEnvelope.exposureHistory,
           candidate,
           requiredForm,

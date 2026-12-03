@@ -11,10 +11,11 @@ const date = (n: number) =>
   });
 
 const TIER_TEXT: Record<string, string> = {
-  unseen: "待探索",
-  guided: "已学概念",
-  independent: "独立检验",
-  retained: "隔天复验",
+  unseen: "未开始",
+  guided: "已学机制",
+  recognized: "已辨识",
+  independent: "已通过检验",
+  retained: "隔日已稳固",
 };
 
 export default function Growth({
@@ -40,8 +41,8 @@ export default function Growth({
       <div className="section-heading">
         <h1>我的成长</h1>
         <span className="pill">
-          {progress?.stats.lenses || 0} 张概念卡 · {independentCount} 次独立检验 ·{" "}
-          {retainedCount} 次延迟复验
+          {progress?.stats.lenses || 0} 张本课结论卡 · {independentCount} 次已通过检验 ·{" "}
+          {retainedCount} 次隔日稳固
         </span>
       </div>
 
@@ -50,7 +51,7 @@ export default function Growth({
           <div className="row capability-map-head">
             <div>
               <span className="eyebrow">
-                {progress.levelProfile.title} · 已独立验证{" "}
+                {progress.levelProfile.title} · 已通过检验{" "}
                 {progress.levelProfile.verifiedTotal}/{progress.nodes.length}
               </span>
               <h2>认知能力脉络图</h2>
@@ -88,7 +89,7 @@ export default function Growth({
                       <span className="level-group-sub">{lv.subtitle}</span>
                     </div>
                     <span className="level-group-count">
-                      已验证 {lv.verifiedCount} / {lv.totalNodes}
+                      已通过 {lv.verifiedCount} / {lv.totalNodes}
                     </span>
                   </div>
                   <div className="node-chain">
@@ -110,13 +111,13 @@ export default function Growth({
                             <span
                               className={"stage-pill level-" + (node.level ?? 2)}
                             >
-                              {node.stageLabel || `Lv.${lv.level}`}
+                              {`Lv.${lv.level}`}
                             </span>
                           )}
                           <span className="pill node-badge">
                             {node.needsConsolidation
-                              ? "待巩固"
-                              : TIER_TEXT[node.status] || "待探索"}
+                              ? "需巩固"
+                              : TIER_TEXT[node.status] || "未开始"}
                           </span>
                         </div>
                         <strong>{node.name}</strong>
@@ -125,7 +126,7 @@ export default function Growth({
                         )}
                         {node.readingBrief && (
                           <details className="node-brief-toggle">
-                            <summary>知识短文</summary>
+                            <summary>延伸短文</summary>
                             <p className="node-brief-lead">
                               {node.readingBrief.lead}
                             </p>
@@ -263,7 +264,7 @@ export default function Growth({
 
       {progress && progress.lensDeck.length > 0 && (
         <div className="panel lens-deck-section">
-          <h2>概念与机制卡片（{progress.lensDeck.length}）</h2>
+          <h2>本课结论卡（{progress.lensDeck.length}）</h2>
           <div className="lens-grid">
             {progress.lensDeck.map((item) => (
               <article className="lens-card" key={item.id}>
@@ -308,7 +309,7 @@ export default function Growth({
 
       {state.sessions.length === 0 && (
         <div className="panel empty">
-          从首页挑一个现实问题开始，这里会沉淀你的概念卡、认知演变档案与回答草稿。
+          从首页挑一个现实问题开始，这里会沉淀你的本课结论卡、认知演变档案与回答草稿。
         </div>
       )}
 

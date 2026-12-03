@@ -2,7 +2,12 @@ import type { PackZhihuQuestion, ReadingBrief } from "./curriculum";
 import type { MentalLens, Session, ZhihuLink } from "./general";
 import { scoreAssessment } from "./assessment-feedback";
 
-export type NodeTier = "unseen" | "guided" | "independent" | "retained";
+export type NodeTier =
+  | "unseen"
+  | "guided"
+  | "recognized"
+  | "independent"
+  | "retained";
 export type LearnerLevel = 1 | 2 | 3 | 4;
 
 export type LevelMilestone = {
@@ -167,8 +172,9 @@ export type LearnerProgressSummary = {
 const TIER_RANK: Record<NodeTier, number> = {
   unseen: 0,
   guided: 1,
-  independent: 2,
-  retained: 3,
+  recognized: 2,
+  independent: 3,
+  retained: 4,
 };
 
 function elevate(current: NodeTier, candidate: NodeTier): NodeTier {
@@ -206,6 +212,16 @@ export function deriveLearnerProgress(
       if (s.guide?.story?.lens && !lens) lens = s.guide.story.lens;
       if (s.guide || s.storyProgress?.completedAt || s.turns.length > 0) {
         status = elevate(status, "guided");
+      }
+      if (
+        s.attempts.some(
+          (a) =>
+            !a.assisted &&
+            a.assessment?.verdict === "pass" &&
+            !a.assessment.eligible,
+        )
+      ) {
+        status = elevate(status, "recognized");
       }
       if (s.needsConsolidation) needsConsolidation = true;
       for (const e of s.evidence) {
@@ -307,7 +323,9 @@ export function deriveLearnerProgress(
         .find((a) => a.assessment);
       const lens = s.guide?.story?.lens || null;
       const quantized = latestAssessed?.assessment
-        ? scoreAssessment(latestAssessed.assessment)
+        ? scoreAssessment(latestAssessed.assessment, {
+            assisted: latestAssessed.assisted,
+          })
         : null;
       const sourceAnchor = s.originQuestion
         ? { title: s.originQuestion.title, url: s.originQuestion.url }
@@ -367,9 +385,11 @@ export function deriveLearnerProgress(
         headline: `继续探索：${unfinished.plan?.title || unfinished.topic}`,
         reason:
           unfinished.stage === "independent"
-            ? "原理与辨析已完成，接下来做一道独立场景检验。"
+            ? "新题检验已备好，继续完成本次作答。"
             : unfinished.stage === "practice"
-              ? "原理卡片已备好，顺着看完即可进入独立检验。"
+              ? unfinished.storyProgress?.lensCollectedAt
+                ? "本课结论卡已收下，随时可继续做一道新题检验。"
+                : "机制推演已备好，顺着看完即可收下本课结论卡或进入新题检验。"
               : "上次的探索仍在进行，进度已保留。",
         ctaLabel: "继续上次进度 →",
         sessionId: unfinished.id,
@@ -379,7 +399,7 @@ export function deriveLearnerProgress(
         kind: "recall",
         headline: `24 小时隔天回访：${dueRecallSession.session.plan?.title || dueRecallSession.session.topic}`,
         reason:
-          "距上次通过已满 24 小时，用一道新情境检验这条判断是否已稳定掌握。",
+          "距上次通过已满 24 小时，用一道新题检验这条判断是否已隔日稳固。",
         ctaLabel: "开始隔天检验 →",
         sessionId: dueRecallSession.session.id,
         recallId: dueRecallSession.recall.id,
@@ -387,8 +407,8 @@ export function deriveLearnerProgress(
     } else if (consolidateNode) {
       nextAction = {
         kind: "consolidate",
-        headline: `复盘波动节点：${consolidateNode.hookHeadline || consolidateNode.name}`,
-        reason: `上次「${consolidateNode.name}」的回访表现有波动，可换一个情境重新巩固。`,
+        headline: `复盘需巩固主题：${consolidateNode.hookHeadline || consolidateNode.name}`,
+        reason: `上次「${consolidateNode.name}」的回访表现有波动，可换一道新题重新巩固。`,
         ctaLabel: "重新巩固 →",
         nodeId: consolidateNode.id,
         zhihuHook: consolidateNode.zhihuHook,
@@ -403,16 +423,16 @@ export function deriveLearnerProgress(
         reason: unlockedNames.length
           ? `已完成「${unlockedNames.at(-1)}」，下一步可推进「${nextCoreNode.name}」。`
           : `可从「${nextCoreNode.lensPreview || nextCoreNode.name}」开始，用现实案例拆清底层机制。`,
-        ctaLabel: "继续下一节点 →",
+        ctaLabel: "继续下一主题 →",
         nodeId: nextCoreNode.id,
         zhihuHook: nextCoreNode.zhihuHook,
       };
     } else {
       nextAction = {
         kind: "explore_more",
-        headline: "核心金融判断节点已全部通过独立检验",
+        headline: "核心金融判断主题已全部通过新题检验",
         reason:
-          "利润与现金流、每股收益、市盈率周期均已完成验证。可以回顾认知档案，或输入新问题继续拆解。",
+          "利润与现金流、每股收益、市盈率周期均已完成验证。可以回顾成长档案，或输入新问题继续拆解。",
         ctaLabel: "查看成长档案 →",
       };
     }
@@ -468,7 +488,7 @@ export function deriveLearnerProgress(
   if (current === 1) {
     nextLevel = 2;
     const rem = Math.max(0, 2 - verifiedTotal);
-    nextMilestoneText = `再通过 ${rem} 个主题的独立检验，即可升至 Lv.2（进入账本与真实回报口径）`;
+    nextMilestoneText = `再通过 ${rem} 个主题的新题检验（含自己的原话验证），即可升至 Lv.2（进入账本与真实回报口径）`;
     progressPct = Math.min(100, Math.round((verifiedTotal / 2) * 100));
   } else if (current === 2) {
     nextLevel = 3;
@@ -476,7 +496,7 @@ export function deriveLearnerProgress(
     const needL2 = lv2PlusVerified < 1;
     nextMilestoneText = needL2
       ? `累计通过 4 个主题且含至少 1 个 Lv.2+ 主题（当前已完成 ${verifiedTotal}/4），升至 Lv.3`
-      : `再通过 ${needTotal} 个主题的独立检验，即可升至 Lv.3（进入结构与成本分析）`;
+      : `再通过 ${needTotal} 个主题的新题检验，即可升至 Lv.3（进入结构与成本分析）`;
     progressPct = Math.min(
       100,
       Math.round(((verifiedTotal - 2) / 2) * 100),

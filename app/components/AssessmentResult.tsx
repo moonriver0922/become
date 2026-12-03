@@ -5,11 +5,13 @@ import HighlightedText from "./HighlightedText";
 export default function AssessmentResult({
   quantized,
   eligible,
+  recognized = false,
   nextAction,
   expression,
 }: {
   quantized: QuantizedFeedback;
   eligible: boolean;
+  recognized?: boolean;
   nextAction?: string;
   expression?: string;
 }) {
@@ -28,9 +30,15 @@ export default function AssessmentResult({
             <span className="score-ratio">
               核心要点 {quantized.metCount} / {quantized.totalCount}
             </span>
-            {eligible && (
-              <span className="tier-badge tier-mastered">已记入独立能力证据</span>
-            )}
+            {eligible ? (
+              <span className="tier-badge tier-mastered">
+                已通过检验 · 计入 Lv 晋升与回访
+              </span>
+            ) : recognized ? (
+              <span className="tier-badge tier-recognized">
+                已辨识 · 补写原话可升级为「已通过检验」
+              </span>
+            ) : null}
           </div>
           <h2>{quantized.headline}</h2>
           <p>{quantized.summaryCopy}</p>

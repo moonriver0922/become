@@ -501,7 +501,7 @@ export function validateTransfer(
     )
   )
     throw new LearningRuleError(
-      "这道题的迁移不足，正在保留进度；请重试生成新的应用任务。",
+      "系统拦截了与课内案例过于相似的新题（迁移度不足），进度已保留；可重试生成新题，或先收下结论卡结束本轮。",
     );
   if (new Set(task.criteria.map((c) => c.id)).size !== task.criteria.length)
     throw new LearningRuleError("任务标准无效，请重新生成。");
@@ -657,7 +657,9 @@ export function evaluateStructuredChoices(
     : hasGap
       ? "undetermined"
       : "pass";
-  const eligible = verdict === "pass" && !assisted;
+  // Option A (D-032): 0-typing structured choice recognition proves option recognition ("已辨识"),
+  // NOT independent free-prose recall; therefore eligible stays false until learnerProse is verified.
+  const eligible = false;
 
   return {
     verdict,
@@ -665,8 +667,8 @@ export function evaluateStructuredChoices(
     summary:
       verdict === "pass"
         ? assisted
-          ? "结构化辨识已选准立场与核心依据（未误选干扰项），换道新题无辅助完成即可计入节点记录。"
-          : "结构化辨识通过：从备选项中选准了核心立场与依据，且未误选干扰项（若想验证独立自主表述，可展开补充 1–2 句自己的话）。"
+          ? "选项辨识已选准核心立场与依据（未误选干扰项）；换道新题并用 1–2 句自己的话作答，即可点亮「已通过检验」。"
+          : "选项辨识通过（已辨识）：你从备选项中选准了立场与核心依据，且未误选干扰项。若要点亮「已通过检验」、计入 Lv.1–Lv.4 晋升并开启 24h 复验，请用 1–2 句自己的话写出或口述理由。"
         : pickedAllOptions
           ? "勾选了全部选项（包含混淆项），请重新甄别哪几条真正站得住。"
           : verdict === "needs_work"
@@ -674,13 +676,13 @@ export function evaluateStructuredChoices(
             : "方向不错，但还漏掉了一两条核心依据。",
     criteria,
     expression:
-      "评估模式：结构化选项辨识（0 打字快检，验证的是备选项辨认能力；如需验证独立原话表述，可在提交前补充 1–2 句自己的理由）。",
+      "本次为结构化选项辨识（0 打字快检），记为「已辨识」，暂不计入等级晋升或 24h 复验；补写或口述 1–2 句自己的原话并通过引用核验后，升级为「已通过检验」。",
     nextAction:
       verdict === "pass"
-        ? "你已完成本轮辨识检验，可在下方收官卡片结束本次学习，或补充自己的话整理成知乎回复。"
+        ? "你已达到「已辨识」，可直接收官结束本轮学习，或换一题补写 1–2 句自己的原话升级为「已通过检验」。"
         : pickedAllOptions
           ? "不要全选：只勾真正拆穿漏洞的依据，把似是而非的混淆项剔除。"
-          : "对照下方红色差异项理清误区，点「换一道题」重新独立验证。",
+          : "对照下方红色差异项理清误区，再换一道新题重新检验。",
   };
 }
 export function publicSession(s: Session) {

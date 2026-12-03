@@ -21,18 +21,19 @@ import { LeveragePathExplorer } from "./ConceptExplorer";
 import HighlightedText from "./HighlightedText";
 
 const ACTS = [
-  { id: 0, title: "一 · 现象切入", sub: "知乎原题 → 概念节点" },
-  { id: 1, title: "二 · 推演与机制", sub: "交互模拟 · 机制 · 案例 · 辨析 · 概念卡" },
-  { id: 2, title: "三 · 网关与分档", sub: "防换皮审计 + 量化对照" },
-  { id: 3, title: "四 · 调度与演化", sub: "多画像状态 + 24h 回访" },
+  { id: 0, title: "一 · 现象切入", sub: "知乎原题 → 机制主题" },
+  { id: 1, title: "二 · 机制推演", sub: "交互模拟 · 机制 · 案例 · 小测辨析 · 本课结论卡" },
+  { id: 2, title: "三 · 新题检验与评分", sub: "防换皮审计 + 反极性量化对照" },
+  { id: 3, title: "四 · 等级与 24h 回访", sub: "Lv.1→Lv.4 状态 + 24h 调度" },
   { id: 4, title: "五 · 回到原问题", sub: "验证判断 → 回答草稿" },
 ];
 
 const TIER_BADGE: Record<string, string> = {
-  unseen: "待探索",
-  guided: "已学概念",
-  independent: "独立检验",
-  retained: "隔天复验",
+  unseen: "未开始",
+  guided: "已学机制",
+  recognized: "已辨识",
+  independent: "已通过检验",
+  retained: "隔日已稳固",
 };
 
 export default function JudgeTour({
@@ -174,7 +175,7 @@ export default function JudgeTour({
               <h2>从具体市场现象切入：单日两倍杠杆的路径损耗</h2>
               <div className="echo-question-card">
                 <div>
-                  <span className="stage-pill level-1">01 · 直觉反差</span>{" "}
+                  <span className="stage-pill level-1">Lv.1 · 直觉反差</span>{" "}
                   <span className="kw-pill">知乎原题</span>
                   <p className="question">{JUDGE_LEV_ORIGIN.title}</p>
                 </div>
@@ -188,7 +189,7 @@ export default function JudgeTour({
                 </a>
               </div>
               <p className="prose">
-                <HighlightedText text="不从抽象定义讲起：首页先用【两倍做多海力士（7709）这类 2 倍杠杆产品】在震荡中的直觉反差切入，零等待展开直觉判断、自定义数字推演与课中反例追问，再按 01→04 逐阶深入。" />
+                <HighlightedText text="不从抽象定义讲起：首页先用【两倍做多海力士（7709）这类 2 倍杠杆产品】在震荡中的直觉反差切入，零等待展开直觉起步、自定义数字推演与课中反例追问，再按 Lv.1→Lv.4 逐阶深入。" />
               </p>
               {levDebateHook && (
                 <div className="debate-premise-card">
@@ -241,12 +242,12 @@ export default function JudgeTour({
             <div className="panel">
               <div className="story-stepper">
                 {[
-                  "0. 直觉判断",
-                  "1. 交互推演",
+                  "0. 直觉起步",
+                  "1. 现象模拟",
                   "2. 核心机制",
-                  "3. 市场案例",
-                  "4. 两轮辨析",
-                  "5. 概念卡",
+                  "3. 案例解剖",
+                  "4. 小测辨析",
+                  "5. 本课结论卡",
                 ].map((label, i) => (
                   <button
                     key={label}
@@ -477,7 +478,7 @@ export default function JudgeTour({
                   })}
                   <div className="actions">
                     <button type="button" onClick={() => setCardStep(5)}>
-                      收下概念卡 →
+                      收下本课结论卡 →
                     </button>
                   </div>
                 </div>
@@ -631,7 +632,7 @@ export default function JudgeTour({
 
               <div className="actions">
                 <button type="button" onClick={() => setAct(3)}>
-                  进入幕四：切换 L1→L4 阶梯与 24h 演化 →
+                  进入幕四：切换 Lv.1→Lv.4 阶梯与 24h 演化 →
                 </button>
               </div>
             </div>
@@ -678,11 +679,11 @@ export default function JudgeTour({
                   >
                     <div className="node-step-head">
                       <span className={"stage-pill level-" + (node.level ?? 2)}>
-                        {node.stageLabel || `L${idx + 1}`}
+                        {`Lv.${node.level ?? idx + 1}`}
                       </span>
                       <span className="pill node-badge">
                         {node.needsConsolidation
-                          ? "待巩固"
+                          ? "需巩固"
                           : TIER_BADGE[node.status]}
                       </span>
                     </div>

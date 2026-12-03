@@ -3,6 +3,7 @@ import { financeResourceNote } from "../domain/provenance";
 import { selectFinanceNode } from "./finance-pack";
 import { declaredGrounding, verifyFrozenTask } from "./retrieval/local";
 import { instantGuideForNode } from "../domains/finance/instant-guides";
+import { backupTransferForNode } from "../domains/finance/backup-transfers";
 import {
   validatePresentation,
   restoreDraft,
@@ -20,6 +21,8 @@ import {
   coachingSchema,
   transferSchema,
   transferReviewSchema,
+  transferForm,
+  LearningRuleError,
   validateTransfer,
   assertFreshTask,
   evaluateEvidence,
@@ -28,6 +31,7 @@ import {
   canStartTransfer,
   extractZhihuQuestionUrl,
   zhihuLinkSchema,
+  PROMPT_VERSION,
   RUBRIC_VERSION,
   RECALL_INTERVAL,
   type Session,
@@ -393,6 +397,64 @@ export class LearningStore {
           s.draft = "";
           s.draftState = null;
           result.turnId = turnId;
+        } else if (action === "fallback_transfer") {
+          const allowed =
+            (s.stage === "practice" && canStartTransfer(s)) ||
+            s.stage === "independent" ||
+            (s.stage === "preparing" &&
+              s.mode === "recall" &&
+              !s.recallAssisted);
+          if (!allowed) throw Error("学习步骤已变化，请刷新。");
+          const prior = this.transferOrigin(owner, s);
+          if (!prior || !s.grounding) {
+            throw new LearningRuleError(
+              "该主题暂无内置备用新题，请重试生成或先收下结论卡结束本轮。",
+            );
+          }
+          const sourceIds =
+            s.guideSourceIds && s.guideSourceIds.length > 0
+              ? s.guideSourceIds
+              : s.grounding.resources.map((r) => r.id);
+          const grounding = declaredGrounding(s.grounding, sourceIds);
+          const requiredForm = transferForm(prior.outputForm);
+          const built = backupTransferForNode(
+            grounding.node.id,
+            grounding.node.rubric.criteria,
+            grounding.declaredSourceIds || sourceIds,
+            requiredForm,
+          );
+          if (!built) {
+            throw new LearningRuleError(
+              "该主题暂无内置备用新题，请重试生成或先收下结论卡结束本轮。",
+            );
+          }
+          built.transfer.task.resourceNote = financeResourceNote;
+          const task = validateTransfer(prior, built.transfer, built.review);
+          if (task.diagnosticOptions?.length) {
+            task.diagnosticOptions = interleaveDiagnosticOptions(
+              task.diagnosticOptions,
+            );
+          }
+          assertFreshTask(task, this.exposures(owner));
+          const stamp: ModelStamp = {
+            model: "curated-backup-transfer",
+            effort: "none",
+            promptVersion: PROMPT_VERSION,
+            at: this.now(),
+          };
+          s.task = {
+            id: uid(),
+            data: task,
+            model: stamp,
+            review: built.review,
+            grounding,
+          };
+          s.task.integrityHash = snapshotHash({ data: s.task.data, grounding });
+          s.exposures.push(s.task);
+          s.stage = "independent";
+          s.draft = "";
+          s.draftState = null;
+          s.runs.push(stamp);
         } else if (action === "help") {
           if (s.stage !== "independent" || s.task?.id !== input.taskId)
             throw Error("任务已变化，请刷新。");

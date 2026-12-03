@@ -38,6 +38,7 @@ export type QuantizedFeedback = {
 
 export function scoreAssessment(
   assessment: Pick<GeneralAssessment, "verdict" | "eligible" | "criteria">,
+  opts?: { assisted?: boolean },
 ): QuantizedFeedback {
   const criteria = assessment.criteria || [];
   const totalCount = criteria.length;
@@ -63,7 +64,7 @@ export function scoreAssessment(
   if (assessment.verdict === "pass" && assessment.eligible) {
     score = Math.max(92, Math.min(100, score));
   } else if (assessment.verdict === "pass" && !assessment.eligible) {
-    // Passed with assistance: strong understanding, but capped below independent mastery
+    // Passed via 0-typing structured recognition or with assistance: capped below independent mastery
     score = Math.min(85, Math.max(78, score));
   } else {
     // Not passed: never show >= 80% if any critical gap remains
@@ -88,13 +89,21 @@ export function scoreAssessment(
       "核心矛盾、推导依据与适用边界均已对齐，这套分析可直接用于真实讨论。";
   } else if (score >= 70) {
     tier = "solid";
-    tierLabel = "主干成立";
-    headline = assessment.verdict === "pass"
-      ? "思路已理顺，换一道新情境独立检验即可完成记录"
-      : "主干判断成立，还差一层边界核验";
-    summaryCopy = assessment.verdict === "pass"
-      ? "本次在辅助下理清了完整链路，换一道全新场景独立作答即可形成独立记录。"
-      : "大方向没有问题，补齐下方标出的核验缺口，论证就严密了。";
+    const isStructuredRecognition =
+      assessment.verdict === "pass" &&
+      !assessment.eligible &&
+      opts?.assisted === false;
+    tierLabel = isStructuredRecognition ? "已辨识" : "主干成立";
+    headline = isStructuredRecognition
+      ? "选项辨识准确，已记为「已辨识」"
+      : assessment.verdict === "pass"
+        ? "思路已理顺，换一道新题独立检验即可完成通过记录"
+        : "主干判断成立，还差一层边界核验";
+    summaryCopy = isStructuredRecognition
+      ? "你已准确选出立场并避开了干扰误区；补写或口述 1–2 句自己的原话并通过核验，即可升级为「已通过检验」并计入 Lv 晋升与 24 小时回访。"
+      : assessment.verdict === "pass"
+        ? "本次在辅助下理清了完整链路，换一道全新场景独立作答即可形成通过记录。"
+        : "大方向没有问题，补齐下方标出的核验缺口，论证就严密了。";
   } else if (score >= 40) {
     tier = "partial";
     tierLabel = "部分抓准";

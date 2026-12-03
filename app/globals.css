@@ -3243,3 +3243,20 @@ main.wide-main {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* 2026-12-03-005 Unified Glossary, Option A Recognized State & Zero Dead-End Step 5 */
+.node-step.recognized {
+  border-color: #c8b68c;
+  background: #fbf8ef;
+}
+.tier-badge.tier-recognized {
+  background: #f6ecd5;
+  color: #7c5412;
+  border: 1px solid #dfd0a6;
+}
+.lens-exit-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}

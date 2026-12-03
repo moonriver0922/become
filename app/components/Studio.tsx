@@ -13,6 +13,7 @@ import {
   DEFAULT_COUNTER_QUESTIONS,
   getNodeDebateHook,
 } from "../../src/domain/debate-hooks";
+import { hasBackupTransfer } from "../../src/domains/finance/backup-transfers";
 import type { LearnerProgressSummary } from "../../src/domain/learner-model";
 import type { Run } from "./types";
 import Answer from "./Answer";
@@ -121,7 +122,7 @@ function SideInquiryBox({
       <div className="side-inquiry-head">
         <span className="eyebrow">等等，我有个反问</span>
         <span className="side-inquiry-note">
-          针对这一步提出反例或边界疑问（不计入独立检验）
+          针对这一步提出反例或边界疑问（不计入新题检验）
         </span>
       </div>
       <div className="side-inquiry-chips">
@@ -192,6 +193,7 @@ function StoryCardDeck({
   busy,
   configured = true,
   onSideQuestion,
+  onFinishToExplore,
 }: {
   session: PublicSession;
   story: StoryGuide;
@@ -199,6 +201,7 @@ function StoryCardDeck({
   busy: boolean;
   configured?: boolean;
   onSideQuestion?: SideQuestionHandler;
+  onFinishToExplore?: () => void;
 }) {
   const hasCase = Boolean(story.caseWalkthrough?.steps?.length);
   const stepsMeta = hasCase
@@ -206,14 +209,14 @@ function StoryCardDeck({
         { id: 0, label: "1. 现象", kind: "analogy" as const },
         { id: 1, label: "2. 机制", kind: "mechanism" as const },
         { id: 2, label: "3. 案例解剖", kind: "case" as const },
-        { id: 3, label: "4. 辨析", kind: "checks" as const },
-        { id: 4, label: "5. 概念卡", kind: "lens" as const },
+        { id: 3, label: "4. 小测辨析", kind: "checks" as const },
+        { id: 4, label: "5. 本课结论卡", kind: "lens" as const },
       ]
     : [
         { id: 0, label: "1. 现象", kind: "analogy" as const },
         { id: 1, label: "2. 机制", kind: "mechanism" as const },
-        { id: 2, label: "3. 辨析", kind: "checks" as const },
-        { id: 3, label: "4. 概念卡", kind: "lens" as const },
+        { id: 2, label: "3. 小测辨析", kind: "checks" as const },
+        { id: 3, label: "4. 本课结论卡", kind: "lens" as const },
       ];
 
   const checkStepIdx = stepsMeta.find((m) => m.kind === "checks")!.id;
@@ -269,6 +272,28 @@ function StoryCardDeck({
       });
     }
     void run("transfer", s.id);
+  }
+
+  async function collectAndFallback() {
+    if (!s.storyProgress?.lensCollectedAt) {
+      await run("story", s.id, {
+        practiceId: s.practiceId,
+        step: lensStepIdx,
+        collectLens: true,
+      });
+    }
+    void run("fallback_transfer", s.id);
+  }
+
+  async function collectAndFinish() {
+    if (!s.storyProgress?.lensCollectedAt) {
+      await run("story", s.id, {
+        practiceId: s.practiceId,
+        step: lensStepIdx,
+        collectLens: true,
+      });
+    }
+    onFinishToExplore?.();
   }
 
   return (
@@ -389,7 +414,7 @@ function StoryCardDeck({
               ← 上一步
             </button>
             <button type="button" onClick={() => goStep(2)}>
-              {hasCase ? "看真实案例解剖 →" : "做两道快问辨析 →"}
+              {hasCase ? "看真实案例解剖 →" : "进入小测辨析 →"}
             </button>
           </div>
         </div>
@@ -426,7 +451,7 @@ function StoryCardDeck({
               ← 回看原理
             </button>
             <button type="button" onClick={() => goStep(checkStepIdx)}>
-              进入现实辨析 →
+              进入小测辨析 →
             </button>
           </div>
         </div>
@@ -532,7 +557,7 @@ function StoryCardDeck({
               disabled={!allChecksAnswered}
               onClick={() => goStep(lensStepIdx, { collectLens: true })}
             >
-              {allChecksAnswered ? "收下概念卡 →" : "先完成上面的辨析"}
+              {allChecksAnswered ? "收下本课结论卡 →" : "先完成上面的小测辨析"}
             </button>
           </div>
         </div>
@@ -575,20 +600,38 @@ function StoryCardDeck({
               {s.error}
             </p>
           )}
-          <div className="actions">
+          <div className="actions lens-exit-actions">
             <button
               type="button"
               className="secondary"
               onClick={() => goStep(checkStepIdx)}
             >
-              ← 回看辨析
+              ← 回看小测辨析
             </button>
             <button
               type="button"
               disabled={busy || !!s.pending}
               onClick={() => void collectAndAdvance()}
             >
-              {s.error ? "重新生成独立检验 →" : "进入独立检验 →"}
+              {s.error ? "重新生成新题检验 →" : "进入新题检验 →"}
+            </button>
+            {s.error && hasBackupTransfer(s.nodeId) && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy || !!s.pending}
+                onClick={() => void collectAndFallback()}
+              >
+                换用内置新题检验（0 秒）
+              </button>
+            )}
+            <button
+              type="button"
+              className="text-button"
+              disabled={busy || !!s.pending}
+              onClick={() => void collectAndFinish()}
+            >
+              收下结论卡，先结束本轮
             </button>
           </div>
         </div>
@@ -832,19 +875,29 @@ function ScaffoldedIndependent({
         </details>
       )}
 
-      <details className="optional-prose-box">
-        <summary>补充自己的理由或语音（可选，不填也能直接提交）</summary>
+      <div className="scaffold-step">
+        <div className="scaffold-step-head">
+          <span className="step-num">
+            {stances.length > 0 && (hasDiagnosticBoard || (lens && lens.checkpoints.length > 0))
+              ? "3"
+              : "2"}
+          </span>
+          <strong>用自己的话补写或口述 1–2 句理由</strong>
+          <span className="step-hint-tag">
+            填写并通过核验 → 计入「已通过检验」与 Lv 晋升；留空仅交选项 → 记为「已辨识」
+          </span>
+        </div>
         <div className="optional-prose-inner">
           <label className="sr-only" htmlFor="scaffold-prose">
-            补充理由（可选）
+            补充自己的理由（可选）
           </label>
           <textarea
             id="scaffold-prose"
-            rows={3}
+            rows={2}
             maxLength={8000}
             value={prose}
             onChange={(e) => setProse(e.target.value)}
-            placeholder="想练表达或顺手写知乎短评？直接打字或点下方语音（留空也能提交）。"
+            placeholder="用自己的话解释为什么成立或不成立（填 1–2 句可冲击「已通过检验」；留空也能直接提交选项记为「已辨识」）。"
           />
           <VoiceInput
             disabled={busy}
@@ -857,10 +910,16 @@ function ScaffoldedIndependent({
             }}
           />
         </div>
-      </details>
+      </div>
 
       <div className="actions">
-        <button disabled={!canSubmit}>提交，查看量化反馈 →</button>
+        <button disabled={!canSubmit}>
+          {prose.trim()
+            ? "提交原话，冲击「已通过检验」 →"
+            : hasDiagnosticBoard
+              ? "提交选项，先完成「已辨识」 →"
+              : "提交，查看量化反馈 →"}
+        </button>
       </div>
     </form>
   );
@@ -951,7 +1010,9 @@ export default function Studio({
         })
       : a?.contribution.text || "";
 
-  const quantized = a?.assessment ? scoreAssessment(a.assessment) : null;
+  const quantized = a?.assessment
+    ? scoreAssessment(a.assessment, { assisted: a.assisted })
+    : null;
 
   return (
     <section className="studio">
@@ -1018,7 +1079,7 @@ export default function Studio({
       )}
 
       <div className="progress" aria-label="学习进度">
-        {["直觉判断", "机制拆解", "独立检验", "复盘与沉淀"].map((t, i) => (
+        {["直觉起步", "机制推演", "新题检验", "收官复盘"].map((t, i) => (
           <span
             key={t}
             className={
@@ -1035,7 +1096,7 @@ export default function Studio({
       <SourceDisclosure sources={s.sources} />
       {s.readingBrief && s.stage !== "independent" && (
         <details className="reading-brief-box">
-          <summary>延伸阅读 · {s.readingBrief.title}</summary>
+          <summary>延伸短文 · {s.readingBrief.title}</summary>
           <div className="reading-brief-body">
             <p className="reading-brief-lead">{s.readingBrief.lead}</p>
             {s.readingBrief.paragraphs.map((para, idx) => (
@@ -1063,7 +1124,7 @@ export default function Studio({
           {s.pending.operation === "evaluate"
             ? "正在核对你的判断与依据…"
             : s.pending.operation === "transfer"
-              ? "正在生成并核验跨场景实战题（约 20 秒）…"
+              ? "正在生成并核验跨场景新题（约 20 秒）…"
               : s.pending.operation === "coach"
                 ? "正在核对你的思路…"
                 : "正在准备原理与案例卡片…"}
@@ -1080,16 +1141,27 @@ export default function Studio({
         <div className="panel waiting">
           <p>{s.error || "正在准备…"}</p>
           {s.error && (
-            <button
-              disabled={busy}
-              onClick={() =>
-                void run(generation, s.id, {
-                  ...(generation === "evaluate" ? { attemptId: a?.id } : {}),
-                })
-              }
-            >
-              重试
-            </button>
+            <div className="actions">
+              <button
+                disabled={busy}
+                onClick={() =>
+                  void run(generation, s.id, {
+                    ...(generation === "evaluate" ? { attemptId: a?.id } : {}),
+                  })
+                }
+              >
+                重试
+              </button>
+              {onFinishToExplore && (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={onFinishToExplore}
+                >
+                  先返回首页
+                </button>
+              )}
+            </div>
           )}
         </div>
       ) : null}
@@ -1175,6 +1247,7 @@ export default function Studio({
             busy={busy}
             configured={configured}
             onSideQuestion={onSideQuestion}
+            onFinishToExplore={onFinishToExplore}
           />
         ) : (
           <div className="panel">
@@ -1294,7 +1367,7 @@ export default function Studio({
         <div className="panel">
           {s.mentalLens && (
             <details className="pinned-lens">
-              <summary>查看概念卡 · {s.mentalLens.title}</summary>
+              <summary>查看本课结论卡 · {s.mentalLens.title}</summary>
               <ul className="lens-checks compact">
                 {s.mentalLens.checkpoints.map((cp, i) => (
                   <li key={i}>
@@ -1303,6 +1376,11 @@ export default function Studio({
                 ))}
               </ul>
             </details>
+          )}
+          {s.error && (
+            <p role="alert" className="error">
+              {s.error}
+            </p>
           )}
           <TaskCard task={s.task} hideNote />
           {(s.task.stanceOptions && s.task.stanceOptions.length > 0) ||
@@ -1339,8 +1417,27 @@ export default function Studio({
               disabled={busy}
               onClick={() => void run("transfer", s.id)}
             >
-              换一道题
+              换一道新题
             </button>
+            {s.error && hasBackupTransfer(s.nodeId) && (
+              <button
+                type="button"
+                className="text-button"
+                disabled={busy}
+                onClick={() => void run("fallback_transfer", s.id)}
+              >
+                换用内置新题检验（0 秒）
+              </button>
+            )}
+            {onFinishToExplore && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={onFinishToExplore}
+              >
+                先结束本轮，返回首页
+              </button>
+            )}
             {s.task.resourceNote && (
               <details className="inline-note-disclosure">
                 <summary>材料说明</summary>
@@ -1358,6 +1455,11 @@ export default function Studio({
               <AssessmentResult
                 quantized={quantized}
                 eligible={a.assessment.eligible}
+                recognized={
+                  a.assessment.verdict === "pass" &&
+                  !a.assessment.eligible &&
+                  !a.assisted
+                }
                 nextAction={a.assessment.nextAction}
                 expression={a.assessment.expression}
               />
@@ -1374,7 +1476,8 @@ export default function Studio({
                   4,
                 );
                 const passed = a.assessment.verdict === "pass";
-                const usedProse = Boolean(a.learnerProse?.trim());
+                const isRecognized =
+                  passed && !a.assessment.eligible && !a.assisted;
                 const elapsedMin = Math.round(
                   Math.max(0, a.createdAt - s.createdAt) / 60000,
                 );
@@ -1397,21 +1500,24 @@ export default function Studio({
                     <div className="recap-grid">
                       <div className="recap-col recap-before">
                         <span className="recap-label">起点的初始直觉（你的原话）</span>
-                        <p>{s.diagnosis.trim() || "直接进入机制拆解"}</p>
+                        <p>{s.diagnosis.trim() || "直接进入机制推演"}</p>
                       </div>
                       <div
                         className={
-                          "recap-col " + (passed ? "recap-after" : "recap-pending")
+                          "recap-col " +
+                          (passed && a.assessment.eligible
+                            ? "recap-after"
+                            : "recap-pending")
                         }
                       >
                         <span className="recap-label">
                           {passed
                             ? a.assessment.eligible
-                              ? usedProse
-                                ? "本次检验 · 你的实际作答（自主表述通过）"
-                                : "本次检验 · 你的实际作答（结构化辨识通过）"
-                              : "本次检验 · 你的实际作答（辅助下答对·待独立复检）"
-                            : "本次检验 · 你的实际作答（尚未完全过关）"}
+                              ? "本次新题检验 · 你的实际作答（已通过检验）"
+                              : isRecognized
+                                ? "本次新题检验 · 你的实际作答（已辨识 · 仅选项通过）"
+                                : "本次新题检验 · 你的实际作答（辅助通过 · 待独立复检）"
+                            : "本次新题检验 · 你的实际作答（尚未过关）"}
                         </span>
                         {a.stance && (
                           <p className="recap-user-stance">
@@ -1437,7 +1543,7 @@ export default function Studio({
                     {(s.mentalLens || s.guide?.story?.caseWalkthrough?.title) && (
                       <div className="recap-ref-divider">
                         <span className="recap-label">
-                          本课参考框架（教材对照，不代表自动掌握）
+                          本课结论卡（教材对照，不代表自动掌握）
                         </span>
                         {s.mentalLens && (
                           <p className="recap-case-ref">
@@ -1559,19 +1665,21 @@ export default function Studio({
                   <div>
                     <span className="eyebrow">本轮收官 · 学习路线图位置</span>
                     <h3>
-                      {a.assessment.verdict === "pass"
-                        ? "这一轮已经可以告一段落"
-                        : "本轮记录已保存，可先收尾或换题巩固"}
+                      {a.assessment.verdict === "pass" && a.assessment.eligible
+                        ? "这一轮已通过新题检验，可以告一段落"
+                        : a.assessment.verdict === "pass" && !a.assisted
+                          ? "已完成选项辨识；可先收尾，或补写原话升级通过"
+                          : "本轮记录已保存，可先收尾或换题巩固"}
                     </h3>
                   </div>
                   <span className="pill status-pill">
                     {a.assessment.verdict === "pass" && a.assessment.eligible
-                      ? a.learnerProse?.trim()
-                        ? "独立表述已记录"
-                        : "结构化辨识已记录"
-                      : a.assessment.verdict === "pass"
-                        ? "辅助通过·待独立复检"
-                        : "本次未过关·未计入通过"}
+                      ? "已通过检验"
+                      : a.assessment.verdict === "pass" && !a.assisted
+                        ? "已辨识 · 暂不计入晋升"
+                        : a.assessment.verdict === "pass"
+                          ? "辅助通过 · 待独立复检"
+                          : "本次未过关"}
                   </span>
                 </div>
                 <p className="finish-summary">
@@ -1645,7 +1753,11 @@ export default function Studio({
                     disabled={busy}
                     onClick={() => void run("retry", s.id)}
                   >
-                    再换一个新场景巩固
+                    {a.assessment.verdict === "pass" &&
+                    !a.assessment.eligible &&
+                    !a.assisted
+                      ? "再换一道新题，用原话冲击「已通过检验」"
+                      : "再换一道新题巩固"}
                   </button>
                 </div>
               </div>
