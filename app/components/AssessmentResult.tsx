@@ -7,7 +7,6 @@ export default function AssessmentResult({
   eligible,
   recognized = false,
   nextAction,
-  expression,
 }: {
   quantized: QuantizedFeedback;
   eligible: boolean;
@@ -15,36 +14,40 @@ export default function AssessmentResult({
   nextAction?: string;
   expression?: string;
 }) {
+  const statusBadge = eligible
+    ? "已通过检验"
+    : recognized
+      ? "已辨识"
+      : quantized.tierLabel;
   return (
     <div className="quantized-result">
       <div className={"score-hero tier-" + quantized.tier} role="status">
-        <div className="score-dial" aria-label={`本次完成度 ${quantized.score}%`}>
-          <span className="score-number">{quantized.score}</span>
-          <span className="score-unit">%</span>
+        <div
+          className="score-dial score-ratio-dial"
+          aria-label={`核心要点 ${quantized.metCount} / ${quantized.totalCount}`}
+        >
+          <span className="score-number">
+            {quantized.metCount}/{quantized.totalCount}
+          </span>
+          <span className="score-unit">要点</span>
         </div>
         <div className="score-summary">
           <div className="score-tags">
-            <span className={"tier-badge tier-" + quantized.tier}>
-              {quantized.tierLabel}
+            <span
+              className={
+                "tier-badge " +
+                (eligible
+                  ? "tier-mastered"
+                  : recognized
+                    ? "tier-recognized"
+                    : "tier-" + quantized.tier)
+              }
+            >
+              {statusBadge}
             </span>
-            <span className="score-ratio">
-              核心要点 {quantized.metCount} / {quantized.totalCount}
-            </span>
-            {eligible ? (
-              <span className="tier-badge tier-mastered">
-                已通过检验 · 计入 Lv 晋升与回访
-              </span>
-            ) : recognized ? (
-              <span className="tier-badge tier-recognized">
-                已辨识 · 补写原话可升级为「已通过检验」
-              </span>
-            ) : null}
           </div>
           <h2>{quantized.headline}</h2>
           <p>{quantized.summaryCopy}</p>
-          <div className="score-bar" aria-hidden="true">
-            <span style={{ width: `${quantized.score}%` }} />
-          </div>
         </div>
       </div>
 
@@ -52,12 +55,10 @@ export default function AssessmentResult({
         <div className="diff-col diff-good">
           <div className="diff-col-head">
             <span className="diff-dot good">✓</span>
-            <strong>回答到位的地方（{quantized.strengths.length}）</strong>
+            <strong>到位的地方（{quantized.strengths.length}）</strong>
           </div>
           {quantized.strengths.length === 0 ? (
-            <p className="diff-empty">
-              这次还没踩中关键得分点，先看右侧标出的核心偏差。
-            </p>
+            <p className="diff-empty">这次还没踩中关键点，先看右侧缺口。</p>
           ) : (
             <ul className="diff-list">
               {quantized.strengths.map((c) => (
@@ -85,9 +86,7 @@ export default function AssessmentResult({
             <strong>漏掉或偏了的地方（{quantized.gaps.length}）</strong>
           </div>
           {quantized.gaps.length === 0 ? (
-            <p className="diff-empty">
-              关键维度全部过关，没有明显漏洞。
-            </p>
+            <p className="diff-empty">关键要点都站住了。</p>
           ) : (
             <ul className="diff-list">
               {quantized.gaps.map((c) => (
@@ -105,20 +104,11 @@ export default function AssessmentResult({
         </div>
       </div>
 
-      {(nextAction || expression) && (
+      {nextAction && (
         <div className="result-next-tip">
-          {nextAction && (
-            <p>
-              <strong>下一步：</strong>
-              <HighlightedText text={nextAction} />
-            </p>
-          )}
-          {expression && (
-            <p className="expression-tip">
-              <strong>表达参考：</strong>
-              <HighlightedText text={expression} />
-            </p>
-          )}
+          <p>
+            <HighlightedText text={nextAction} />
+          </p>
         </div>
       )}
     </div>

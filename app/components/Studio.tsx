@@ -19,8 +19,7 @@ import type { Run } from "./types";
 import Answer from "./Answer";
 import AssessmentResult from "./AssessmentResult";
 import ConceptExplorer, { HAS_CONCEPT_EXPLORER } from "./ConceptExplorer";
-import HighlightedText, { GlossaryTermChip } from "./HighlightedText";
-import { extractGlossaryTerms } from "../../src/domain/glossary";
+import HighlightedText from "./HighlightedText";
 import type { ZhihuAnswerSummaryResult } from "../../src/server/zhihu/questions";
 import SourceDisclosure from "./SourceDisclosure";
 import TaskMaterial from "./TaskMaterial";
@@ -118,71 +117,67 @@ function SideInquiryBox({
   }
 
   return (
-    <div className="side-inquiry-box" role="region" aria-label="课中反例与追问">
-      <div className="side-inquiry-head">
-        <span className="eyebrow">等等，我有个反问</span>
-        <span className="side-inquiry-note">
-          针对这一步提出反例或边界疑问（不计入新题检验）
-        </span>
-      </div>
-      <div className="side-inquiry-chips">
-        {quickQuestions.map((q) => (
-          <button
-            key={q}
-            type="button"
-            className="side-chip"
-            disabled={asking || !configured || !onSideQuestion}
-            onClick={() => void submitQuestion(q)}
-          >
-            {q}
-          </button>
-        ))}
-      </div>
-      <form
-        className="side-inquiry-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submitQuestion(draft);
-        }}
-      >
-        <input
-          type="text"
-          maxLength={280}
-          value={draft}
-          disabled={asking || !configured || !onSideQuestion}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder={
-            configured
-              ? "输入你的反问或边界假设，例如：如果利率降到 1% 会怎样？"
-              : "连接模型服务后可随时发起课中追问"
-          }
-        />
-        <button
-          type="submit"
-          className="secondary"
-          disabled={asking || !draft.trim() || !configured || !onSideQuestion}
-        >
-          {asking ? "思考中…" : "追问 →"}
-        </button>
-      </form>
-      {err && <p className="error side-inquiry-error">{err}</p>}
-      {qaList.length > 0 && (
-        <div className="side-qa-list">
-          {qaList.map((item, idx) => (
-            <div className="side-qa-card" key={idx}>
-              <p className="side-qa-q">追问：{item.question}</p>
-              <p className="side-qa-a">
-                <HighlightedText text={item.answer} />
-              </p>
-              <p className="side-qa-takeaway">
-                <strong>边界结论：</strong>
-                <HighlightedText text={item.takeaway} />
-              </p>
-            </div>
+    <details className="side-inquiry-toggle" aria-label="课中反问">
+      <summary>对这一步有疑问？提个反问</summary>
+      <div className="side-inquiry-box">
+        <div className="side-inquiry-chips">
+          {quickQuestions.map((q) => (
+            <button
+              key={q}
+              type="button"
+              className="side-chip"
+              disabled={asking || !configured || !onSideQuestion}
+              onClick={() => void submitQuestion(q)}
+            >
+              {q}
+            </button>
           ))}
         </div>
-      )}
-    </div>
+        <form
+          className="side-inquiry-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submitQuestion(draft);
+          }}
+        >
+          <input
+            type="text"
+            maxLength={280}
+            value={draft}
+            disabled={asking || !configured || !onSideQuestion}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder={
+              configured
+                ? "输入你的反问或边界假设，例如：如果利率降到 1% 会怎样？"
+                : "连接模型服务后可随时追问"
+            }
+          />
+          <button
+            type="submit"
+            className="secondary"
+            disabled={asking || !draft.trim() || !configured || !onSideQuestion}
+          >
+            {asking ? "思考中…" : "追问"}
+          </button>
+        </form>
+        {err && <p className="error side-inquiry-error">{err}</p>}
+        {qaList.length > 0 && (
+          <div className="side-qa-list">
+            {qaList.map((item, idx) => (
+              <div className="side-qa-card" key={idx}>
+                <p className="side-qa-q">{item.question}</p>
+                <p className="side-qa-a">
+                  <HighlightedText text={item.answer} />
+                </p>
+                <p className="side-qa-takeaway">
+                  <HighlightedText text={item.takeaway} />
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -192,6 +187,8 @@ function StoryCardDeck({
   run,
   busy,
   configured = true,
+  personalSummary,
+  onPersonalSummary,
   onSideQuestion,
   onFinishToExplore,
 }: {
@@ -200,6 +197,8 @@ function StoryCardDeck({
   run: Run;
   busy: boolean;
   configured?: boolean;
+  personalSummary?: string | null;
+  onPersonalSummary?: (summary: string) => void;
   onSideQuestion?: SideQuestionHandler;
   onFinishToExplore?: () => void;
 }) {
@@ -228,12 +227,10 @@ function StoryCardDeck({
   const [answers, setAnswers] = useState<Record<string, "A" | "B">>(
     s.storyProgress?.checkAnswers || {},
   );
-  const [showOptionalPractice, setShowOptionalPractice] = useState(false);
 
   useEffect(() => {
     setStep(Math.min(s.storyProgress?.step ?? 0, lensStepIdx));
     setAnswers(s.storyProgress?.checkAnswers || {});
-    setShowOptionalPractice(false);
   }, [s.id, s.practiceId, lensStepIdx]);
 
   const allChecksAnswered = story.checks.every(
@@ -241,7 +238,6 @@ function StoryCardDeck({
   );
   const maxReachable = allChecksAnswered ? lensStepIdx : checkStepIdx;
   const activeKind = stepsMeta[step]?.kind || "analogy";
-  const debateHook = getNodeDebateHook(s.nodeId);
 
   function goStep(next: number, extra: Record<string, unknown> = {}) {
     setStep(next);
@@ -323,7 +319,10 @@ function StoryCardDeck({
           <p className="prose story-body">
             <HighlightedText text={story.analogyBody} />
           </p>
-          <ConceptExplorer nodeId={s.nodeId} />
+          <ConceptExplorer
+            nodeId={s.nodeId}
+            onPersonalSummary={onPersonalSummary}
+          />
           {(!s.nodeId || !HAS_CONCEPT_EXPLORER.has(s.nodeId)) &&
             story.analogyHighlights &&
             story.analogyHighlights.length > 0 && (
@@ -349,9 +348,6 @@ function StoryCardDeck({
           <h2>{story.mechanismTitle}</h2>
           <p className="prose">
             <HighlightedText text={story.mechanismSummary} />
-          </p>
-          <p className="glossary-hint">
-            提示：点击下方带虚线下划线的术语，可直接弹出释义卡并跳转维基百科。
           </p>
           {story.mechanismPoints && story.mechanismPoints.length > 0 && (
             <ol className="mechanism-points">
@@ -387,24 +383,10 @@ function StoryCardDeck({
             </table>
           </div>
           <div className="key-rule-box">
-            <span className="eyebrow">核心机制</span>
             <p>
               <HighlightedText text={story.keyRule} />
             </p>
           </div>
-          {debateHook && (
-            <div className="debate-premise-card">
-              <span className="eyebrow">拆开常见说法里的隐含前提（编辑归纳）</span>
-              <p className="debate-claim-line">
-                <strong>常见流行说法：</strong>
-                {debateHook.popularClaim}
-              </p>
-              <p className="debate-premise-line">
-                <strong>省略的前提：</strong>
-                <HighlightedText text={debateHook.hiddenPremise} />
-              </p>
-            </div>
-          )}
           <div className="actions">
             <button
               type="button"
@@ -566,10 +548,7 @@ function StoryCardDeck({
       {activeKind === "lens" && (
         <div className="story-stage" key="stage-lens">
           <article className="lens-card featured-lens">
-            <div className="row">
-              <h2>{story.lens.title}</h2>
-              <span className="pill status-pill">已记入成长档案</span>
-            </div>
+            <h2>{story.lens.title}</h2>
             <p className="lens-principle">
               <HighlightedText text={story.lens.corePrinciple} />
             </p>
@@ -595,6 +574,9 @@ function StoryCardDeck({
               ))}
             </ul>
           </article>
+          {personalSummary && (
+            <p className="personal-calc-carry">你的测算：{personalSummary}</p>
+          )}
           {s.error && (
             <p role="alert" className="error">
               {s.error}
@@ -606,7 +588,7 @@ function StoryCardDeck({
               className="secondary"
               onClick={() => goStep(checkStepIdx)}
             >
-              ← 回看小测辨析
+              ← 回看
             </button>
             <button
               type="button"
@@ -636,36 +618,6 @@ function StoryCardDeck({
           </div>
         </div>
       )}
-
-      <div className="story-footer-tools">
-        <details
-          className="optional-deep-practice"
-          open={showOptionalPractice}
-          onToggle={(e) => setShowOptionalPractice(e.currentTarget.open)}
-        >
-          <summary>想再加练一道自由文字题？（可选）</summary>
-          <TaskCard task={s.guide!.practice} />
-          <Answer
-            key={s.id + ":" + s.practiceId + ":optional:" + s.turns.length}
-            session={s}
-            run={run}
-            action="practice"
-            task={s.guide!.practice}
-            label="提交练习"
-            busy={busy}
-          />
-        </details>
-        {s.nodeId && (
-          <button
-            type="button"
-            className="text-button"
-            disabled={busy || !!s.pending}
-            onClick={() => void run("refresh_guide", s.id)}
-          >
-            换一套 AI 实时生成案例 ↻
-          </button>
-        )}
-      </div>
     </div>
   );
 }
@@ -674,12 +626,14 @@ function ScaffoldedIndependent({
   session: s,
   task,
   lens,
+  personalSummary,
   run,
   busy,
 }: {
   session: PublicSession;
   task: NonNullable<PublicSession["task"]>;
   lens: MentalLens | null;
+  personalSummary?: string | null;
   run: Run;
   busy: boolean;
 }) {
@@ -752,6 +706,9 @@ function ScaffoldedIndependent({
 
   return (
     <form className="scaffolded-form" onSubmit={handleSubmit}>
+      {personalSummary && (
+        <p className="personal-calc-carry">你刚才的测算：{personalSummary}</p>
+      )}
       {stances.length > 0 && (
         <div className="scaffold-step">
           <div className="scaffold-step-head">
@@ -782,8 +739,7 @@ function ScaffoldedIndependent({
         <div className="scaffold-step">
           <div className="scaffold-step-head">
             <span className="step-num">{stances.length > 0 ? "2" : "1"}</span>
-            <strong>挑出站得住的依据</strong>
-            <span className="step-hint-tag">内含混淆项 · 勿全选</span>
+            <strong>支撑依据</strong>
           </div>
           <div className="choice-check-list">
             {diagnosticChoices.map((opt) => {
@@ -882,14 +838,12 @@ function ScaffoldedIndependent({
               ? "3"
               : "2"}
           </span>
-          <strong>用自己的话补写或口述 1–2 句理由</strong>
-          <span className="step-hint-tag">
-            填写并通过核验 → 计入「已通过检验」与 Lv 晋升；留空仅交选项 → 记为「已辨识」
-          </span>
+          <strong>用自己的话写一两句理由</strong>
+          <span className="subtle-inline">选填</span>
         </div>
         <div className="optional-prose-inner">
           <label className="sr-only" htmlFor="scaffold-prose">
-            补充自己的理由（可选）
+            补充自己的理由（选填）
           </label>
           <textarea
             id="scaffold-prose"
@@ -897,7 +851,7 @@ function ScaffoldedIndependent({
             maxLength={8000}
             value={prose}
             onChange={(e) => setProse(e.target.value)}
-            placeholder="用自己的话解释为什么成立或不成立（填 1–2 句可冲击「已通过检验」；留空也能直接提交选项记为「已辨识」）。"
+            placeholder="为什么这么判断？"
           />
           <VoiceInput
             disabled={busy}
@@ -913,13 +867,7 @@ function ScaffoldedIndependent({
       </div>
 
       <div className="actions">
-        <button disabled={!canSubmit}>
-          {prose.trim()
-            ? "提交原话，冲击「已通过检验」 →"
-            : hasDiagnosticBoard
-              ? "提交选项，先完成「已辨识」 →"
-              : "提交，查看量化反馈 →"}
-        </button>
+        <button disabled={!canSubmit}>提交</button>
       </div>
     </form>
   );
@@ -952,6 +900,7 @@ export default function Studio({
   const [extraPractice, setExtraPractice] = useState(false);
   const [debate, setDebate] = useState<ZhihuAnswerSummaryResult | null>(null);
   const [debateLoading, setDebateLoading] = useState(false);
+  const [personalSummary, setPersonalSummary] = useState<string | null>(null);
   const latestResponse = s.turns.at(-1)?.response;
   const ready =
     !!latestResponse && practiceSignal(latestResponse).verdict === "ready";
@@ -962,6 +911,7 @@ export default function Studio({
   useEffect(() => {
     setDebate(null);
     setDebateLoading(false);
+    setPersonalSummary(null);
   }, [s.id, s.originQuestion?.url]);
 
   async function loadCommunityDebate() {
@@ -996,14 +946,12 @@ export default function Studio({
           ? "evaluate"
           : null;
 
-  const debateHook = getNodeDebateHook(s.nodeId);
   const echoQuestion = s.targetQuestion || s.originQuestion;
   const autoDraft =
     a && !a.contribution.text
       ? buildZhihuDraft({
           questionTitle: echoQuestion?.title,
-          popularClaim: debateHook?.popularClaim,
-          hiddenPremise: debateHook?.hiddenPremise,
+          personalSummary,
           stance: a.stance,
           checkpoints: a.selectedCheckpoints,
           reasoning: a.learnerProse || a.text,
@@ -1013,70 +961,85 @@ export default function Studio({
   const quantized = a?.assessment
     ? scoreAssessment(a.assessment, { assisted: a.assisted })
     : null;
+  const hasReferenceDrawer = Boolean(
+    s.originQuestion ||
+      s.sources ||
+      (s.readingBrief && s.stage !== "independent"),
+  );
 
   return (
-    <section className="studio">
-      <div className="section-heading">
-        <div>
-          <span className="eyebrow">
-            {s.mode === "recall" ? "24 小时回访" : "本次探索"}
-          </span>
-          <h1>{s.plan?.title || s.topic}</h1>
-        </div>
-        <span className="pill">
-          {s.plan?.minutes || s.preferences.minutes} 分钟
-        </span>
-      </div>
-
-      {s.originQuestion && (
-        <div className="origin-question-stack">
-          <div className="origin-question-bar">
-            <span className="kw-pill">知乎原题</span>
-            <a
-              href={s.originQuestion.url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {s.originQuestion.title} ↗
-            </a>
-          </div>
-          {onFetchZhihuAnswers && (
-            <details
-              className="community-debate-box"
-              onToggle={(e) => {
-                if (e.currentTarget.open) void loadCommunityDebate();
-              }}
-            >
-              <summary>知乎原帖正在讨论什么（展开查看社区观点摘要）</summary>
-              {debateLoading && (
-                <p className="subtle">正在从知乎读取公开回答摘要…</p>
-              )}
-              {debate && debate.items.length > 0 && (
-                <div className="debate-list">
-                  {debate.items.map((item, idx) => (
-                    <article className="debate-item" key={item.url}>
-                      <span className="debate-index">观点 {idx + 1}</span>
-                      <p>{item.summary}</p>
-                      <a
-                        className="text-link"
-                        href={item.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        查看该回答 ↗
-                      </a>
-                    </article>
-                  ))}
-                  <p className="subtle debate-disclaimer">{debate.note}</p>
+    <section className="studio minimal-studio">
+      <div className="section-heading minimal-studio-head">
+        <h1>{s.plan?.title || s.topic}</h1>
+        {hasReferenceDrawer && (
+          <details
+            className="reference-drawer"
+            onToggle={(e) => {
+              if (e.currentTarget.open && s.originQuestion && onFetchZhihuAnswers) {
+                void loadCommunityDebate();
+              }
+            }}
+          >
+            <summary>参考与原帖</summary>
+            <div className="reference-drawer-body">
+              {s.originQuestion && (
+                <div className="reference-block">
+                  <a
+                    className="text-link"
+                    href={s.originQuestion.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    知乎原帖：{s.originQuestion.title} ↗
+                  </a>
+                  {debateLoading && (
+                    <p className="subtle">正在读取公开回答摘要…</p>
+                  )}
+                  {debate && debate.items.length > 0 && (
+                    <div className="debate-list">
+                      {debate.items.map((item, idx) => (
+                        <article className="debate-item" key={item.url}>
+                          <span className="debate-index">回答 {idx + 1}</span>
+                          <p>{item.summary}</p>
+                          <a
+                            className="text-link"
+                            href={item.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            原文 ↗
+                          </a>
+                        </article>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
-              {debate && debate.items.length === 0 && !debateLoading && (
-                <p className="subtle">{debate.note}</p>
+              {s.readingBrief && s.stage !== "independent" && (
+                <div className="reference-block">
+                  <strong>延伸短文 · {s.readingBrief.title}</strong>
+                  <p>{s.readingBrief.lead}</p>
+                  {s.readingBrief.paragraphs.map((para, idx) => (
+                    <p key={idx}>{para}</p>
+                  ))}
+                  <p className="reading-brief-takeaway">
+                    {s.readingBrief.takeaway}
+                  </p>
+                  <a
+                    className="text-link"
+                    href={s.readingBrief.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {s.readingBrief.sourceLabel} ↗
+                  </a>
+                </div>
               )}
-            </details>
-          )}
-        </div>
-      )}
+              <SourceDisclosure sources={s.sources} />
+            </div>
+          </details>
+        )}
+      </div>
 
       <div className="progress" aria-label="学习进度">
         {["直觉起步", "机制推演", "新题检验", "收官复盘"].map((t, i) => (
@@ -1092,31 +1055,6 @@ export default function Studio({
           </span>
         ))}
       </div>
-      {s.plan && <p className="goal">{s.plan.goal}</p>}
-      <SourceDisclosure sources={s.sources} />
-      {s.readingBrief && s.stage !== "independent" && (
-        <details className="reading-brief-box">
-          <summary>延伸短文 · {s.readingBrief.title}</summary>
-          <div className="reading-brief-body">
-            <p className="reading-brief-lead">{s.readingBrief.lead}</p>
-            {s.readingBrief.paragraphs.map((para, idx) => (
-              <p key={idx}>{para}</p>
-            ))}
-            <p className="reading-brief-takeaway">
-              <strong>核心要点：</strong>
-              {s.readingBrief.takeaway}
-            </p>
-            <a
-              className="text-link"
-              href={s.readingBrief.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              参考权威出处：{s.readingBrief.sourceLabel} ↗
-            </a>
-          </div>
-        </details>
-      )}
 
       {s.pending ? (
         <div className="panel waiting" role="status">
@@ -1168,12 +1106,6 @@ export default function Studio({
 
       {s.stage === "diagnostic" && (
         <div className="panel diagnostic-panel">
-          {debateHook && (
-            <div className="card0-debate-banner">
-              <span className="eyebrow">常见流行说法 · 编辑归纳 · 先听再判</span>
-              <p>{debateHook.popularClaim}</p>
-            </div>
-          )}
           {s.plan?.diagnosticChoice ? (
             <div className="binary-hook">
               <p className="prose hook-scenario">
@@ -1211,13 +1143,13 @@ export default function Studio({
                 </button>
               </div>
               <details className="optional-prose-box">
-                <summary>补充自己的直觉或语音（可选，点上方 A/B 已可直接开始）</summary>
+                <summary>或者写一句你自己的想法</summary>
                 <Answer
                   session={s}
                   run={run}
                   action="diagnose"
                   key={s.id + ":diagnostic"}
-                  label="从这里开始"
+                  label="开始"
                   busy={busy}
                 />
               </details>
@@ -1230,7 +1162,7 @@ export default function Studio({
                 run={run}
                 action="diagnose"
                 key={s.id + ":diagnostic"}
-                label="从这里开始"
+                label="开始"
                 busy={busy}
               />
             </>
@@ -1246,6 +1178,8 @@ export default function Studio({
             run={run}
             busy={busy}
             configured={configured}
+            personalSummary={personalSummary}
+            onPersonalSummary={setPersonalSummary}
             onSideQuestion={onSideQuestion}
             onFinishToExplore={onFinishToExplore}
           />
@@ -1389,6 +1323,7 @@ export default function Studio({
               session={s}
               task={s.task}
               lens={s.mentalLens}
+              personalSummary={personalSummary}
               run={run}
               busy={busy}
             />
@@ -1465,28 +1400,20 @@ export default function Studio({
               />
 
               {(() => {
-                const unlockedTerms = extractGlossaryTerms(
-                  [
-                    s.mentalLens?.corePrinciple || "",
-                    s.mentalLens?.truth || "",
-                    s.guide?.story?.keyRule || "",
-                    ...(s.guide?.story?.mechanismPoints || []),
-                    s.guide?.story?.caseWalkthrough?.verdict || "",
-                  ],
-                  4,
-                );
                 const passed = a.assessment.verdict === "pass";
                 const isRecognized =
                   passed && !a.assessment.eligible && !a.assisted;
+                const diagnosisClean = s.diagnosis.trim();
+                const isPresetChoice = diagnosisClean.startsWith("直觉选择 ");
                 const elapsedMin = Math.round(
                   Math.max(0, a.createdAt - s.createdAt) / 60000,
                 );
                 const elapsedLabel =
-                  elapsedMin >= 1 ? ` · 本次用时约 ${elapsedMin} 分钟` : "";
+                  elapsedMin >= 1 ? ` · 用时约 ${elapsedMin} 分钟` : "";
                 const userAnswerText =
                   a.learnerProse?.trim() ||
                   (a.selectedCheckpoints && a.selectedCheckpoints.length > 0
-                    ? `选出的依据：${a.selectedCheckpoints.join("；")}`
+                    ? a.selectedCheckpoints.join("；")
                     : a.text.trim());
                 return (
                   <div
@@ -1499,8 +1426,10 @@ export default function Studio({
                     </span>
                     <div className="recap-grid">
                       <div className="recap-col recap-before">
-                        <span className="recap-label">起点的初始直觉（你的原话）</span>
-                        <p>{s.diagnosis.trim() || "直接进入机制推演"}</p>
+                        <span className="recap-label">
+                          {isPresetChoice ? "起点的直觉选择" : "起点的初始直觉"}
+                        </span>
+                        <p>{diagnosisClean || "直接进入机制推演"}</p>
                       </div>
                       <div
                         className={
@@ -1513,15 +1442,15 @@ export default function Studio({
                         <span className="recap-label">
                           {passed
                             ? a.assessment.eligible
-                              ? "本次新题检验 · 你的实际作答（已通过检验）"
+                              ? "本次新题检验 · 已通过检验"
                               : isRecognized
-                                ? "本次新题检验 · 你的实际作答（已辨识 · 仅选项通过）"
-                                : "本次新题检验 · 你的实际作答（辅助通过 · 待独立复检）"
-                            : "本次新题检验 · 你的实际作答（尚未过关）"}
+                                ? "本次新题检验 · 已辨识"
+                                : "本次新题检验 · 辅助通过"
+                            : "本次新题检验 · 尚未过关"}
                         </span>
                         {a.stance && (
                           <p className="recap-user-stance">
-                            <strong>你的判断：</strong>
+                            <strong>判断：</strong>
                             {a.stance}
                           </p>
                         )}
@@ -1540,121 +1469,9 @@ export default function Studio({
                         )}
                       </div>
                     </div>
-                    {(s.mentalLens || s.guide?.story?.caseWalkthrough?.title) && (
-                      <div className="recap-ref-divider">
-                        <span className="recap-label">
-                          本课结论卡（教材对照，不代表自动掌握）
-                        </span>
-                        {s.mentalLens && (
-                          <p className="recap-case-ref">
-                            <strong>{s.mentalLens.title}：</strong>
-                            <HighlightedText text={s.mentalLens.corePrinciple} />
-                          </p>
-                        )}
-                        {s.guide?.story?.caseWalkthrough?.title && (
-                          <p className="recap-case-ref">
-                            现实案例参考：{s.guide.story.caseWalkthrough.title}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                    {unlockedTerms.length > 0 && (
-                      <div className="recap-terms">
-                        <span className="recap-label">
-                          本课涉及的术语词条（点击查看释义与维基百科）
-                        </span>
-                        <div className="recap-term-list">
-                          {unlockedTerms.map((entry) => (
-                            <GlossaryTermChip
-                              key={entry.id}
-                              label={entry.term}
-                              entry={entry}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    )}
                   </div>
                 );
               })()}
-
-              <div className="zhihu-echo-panel">
-                <span className="eyebrow">首尾呼应 · 回到知乎</span>
-                {echoQuestion && (
-                  <div className="echo-question-card">
-                    <p className="question">{echoQuestion.title}</p>
-                    <a
-                      className="secondary-link"
-                      href={echoQuestion.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      去知乎原题 ↗
-                    </a>
-                  </div>
-                )}
-                <SavedText
-                  key={a.id + "contribution:" + a.contribution.text.length}
-                  label="知乎回答草稿"
-                  value={autoDraft}
-                  savedValue={a.contribution.text}
-                  save={(text) =>
-                    run("contribution", s.id, { attemptId: a.id, text })
-                  }
-                />
-                <div className="echo-actions">
-                  {(a.contribution.text || autoDraft) && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={async () => {
-                        const textToCopy = a.contribution.text || autoDraft;
-                        if (!a.contribution.text) {
-                          await run("contribution", s.id, {
-                            attemptId: a.id,
-                            text: textToCopy,
-                          });
-                        }
-                        try {
-                          await navigator.clipboard.writeText(textToCopy);
-                          await run("copied", s.id, { attemptId: a.id });
-                        } catch {
-                          alert("未能复制，请选中文字手动复制。");
-                        }
-                      }}
-                    >
-                      {a.contribution.copiedAt ? "✓ 已复制草稿" : "复制回答草稿"}
-                    </button>
-                  )}
-                  {s.originQuestion &&
-                    s.targetQuestion &&
-                    s.originQuestion.url !== s.targetQuestion.url && (
-                      <a
-                        className="text-button"
-                        href={s.originQuestion.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        打开起点原问题 ↗
-                      </a>
-                    )}
-                </div>
-              </div>
-
-              <details>
-                <summary>查看原题与原始作答</summary>
-                <TaskCard task={a.task} />
-                <p className="prose original">{a.text}</p>
-                <SavedText
-                  key={a.id + "revision"}
-                  label="回看修订笔记"
-                  value={a.revision}
-                  savedValue={a.revision}
-                  save={(text) =>
-                    run("revision", s.id, { attemptId: a.id, text })
-                  }
-                />
-              </details>
 
               <div
                 className="session-finish-card"
@@ -1666,28 +1483,27 @@ export default function Studio({
                     <span className="eyebrow">本轮收官 · 学习路线图位置</span>
                     <h3>
                       {a.assessment.verdict === "pass" && a.assessment.eligible
-                        ? "这一轮已通过新题检验，可以告一段落"
+                        ? "这一轮已经完成"
                         : a.assessment.verdict === "pass" && !a.assisted
-                          ? "已完成选项辨识；可先收尾，或补写原话升级通过"
-                          : "本轮记录已保存，可先收尾或换题巩固"}
+                          ? "已完成本轮辨识"
+                          : "本轮记录已保存"}
                     </h3>
                   </div>
-                  <span className="pill status-pill">
-                    {a.assessment.verdict === "pass" && a.assessment.eligible
-                      ? "已通过检验"
-                      : a.assessment.verdict === "pass" && !a.assisted
-                        ? "已辨识 · 暂不计入晋升"
-                        : a.assessment.verdict === "pass"
-                          ? "辅助通过 · 待独立复检"
-                          : "本次未过关"}
-                  </span>
                 </div>
                 <p className="finish-summary">
-                  本轮完成主题：<strong>{s.plan?.title || s.topic}</strong>
+                  <strong>{s.plan?.title || s.topic}</strong>
+                  {progress && (
+                    <>
+                      {" "}
+                      · 当前 {progress.levelProfile.title}（已通过{" "}
+                      {progress.levelProfile.verifiedTotal} /{" "}
+                      {progress.nodes.length}）
+                    </>
+                  )}
                   {s.recalls.some((r) => !r.completedAt) && (
                     <>
                       {" "}
-                      · 已预约 24 小时后隔天回访（
+                      · 24 小时回访将于{" "}
                       {new Date(
                         s.recalls.find((r) => !r.completedAt)!.dueAt,
                       ).toLocaleString("zh-CN", {
@@ -1695,42 +1511,11 @@ export default function Studio({
                         day: "numeric",
                         hour: "2-digit",
                         minute: "2-digit",
-                      })}
-                      解锁）
+                      })}{" "}
+                      解锁
                     </>
                   )}
                 </p>
-
-                {progress && (
-                  <div className="finish-roadmap-block">
-                    <div className="finish-roadmap-strip" aria-label="四阶学习路线图进度">
-                      {progress.levelProfile.levels.map((lv) => (
-                        <div
-                          key={lv.level}
-                          className={
-                            "finish-roadmap-step " +
-                            (lv.level === progress.levelProfile.current
-                              ? "current"
-                              : lv.level < progress.levelProfile.current
-                                ? "completed"
-                                : "")
-                          }
-                        >
-                          <span className="roadmap-lv">Lv.{lv.level}</span>
-                          <strong>{lv.subtitle}</strong>
-                          <span className="roadmap-count">
-                            {lv.verifiedCount} / {lv.totalNodes}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                    <p className="subtle finish-roadmap-note">
-                      当前位于 <strong>{progress.levelProfile.title}</strong>（已验证{" "}
-                      {progress.levelProfile.verifiedTotal} / {progress.nodes.length}{" "}
-                      个主题）· {progress.levelProfile.nextMilestoneText}
-                    </p>
-                  </div>
-                )}
 
                 <div className="finish-actions">
                   {onFinishToExplore && (
@@ -1753,14 +1538,68 @@ export default function Studio({
                     disabled={busy}
                     onClick={() => void run("retry", s.id)}
                   >
-                    {a.assessment.verdict === "pass" &&
-                    !a.assessment.eligible &&
-                    !a.assisted
-                      ? "再换一道新题，用原话冲击「已通过检验」"
-                      : "再换一道新题巩固"}
+                    换一道新题
                   </button>
                 </div>
               </div>
+
+              <details className="finish-extra-drawer">
+                <summary>整理为回复草稿</summary>
+                <div className="zhihu-echo-panel">
+                  {echoQuestion && (
+                    <div className="echo-question-card">
+                      <p className="question">{echoQuestion.title}</p>
+                      <a
+                        className="secondary-link"
+                        href={echoQuestion.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        原帖 ↗
+                      </a>
+                    </div>
+                  )}
+                  <SavedText
+                    key={a.id + "contribution:" + a.contribution.text.length + ":" + (personalSummary || "")}
+                    label="回复草稿"
+                    value={autoDraft}
+                    savedValue={a.contribution.text}
+                    copied={Boolean(a.contribution.copiedAt)}
+                    save={(text) =>
+                      run("contribution", s.id, { attemptId: a.id, text })
+                    }
+                    onCopy={async (liveText) => {
+                      if (liveText !== a.contribution.text) {
+                        await run("contribution", s.id, {
+                          attemptId: a.id,
+                          text: liveText,
+                        });
+                      }
+                      try {
+                        await navigator.clipboard.writeText(liveText);
+                        await run("copied", s.id, { attemptId: a.id });
+                      } catch {
+                        alert("未能复制，请选中文字手动复制。");
+                      }
+                    }}
+                  />
+                </div>
+              </details>
+
+              <details className="finish-extra-drawer">
+                <summary>查看原题与作答记录</summary>
+                <TaskCard task={a.task} />
+                <p className="prose original">{a.text}</p>
+                <SavedText
+                  key={a.id + "revision"}
+                  label="修订笔记"
+                  value={a.revision}
+                  savedValue={a.revision}
+                  save={(text) =>
+                    run("revision", s.id, { attemptId: a.id, text })
+                  }
+                />
+              </details>
             </>
           )}
           {!a.assessment && (
@@ -1797,12 +1636,16 @@ function SavedText({
   label,
   value,
   savedValue,
+  copied = false,
   save,
+  onCopy,
 }: {
   label: string;
   value: string;
   savedValue: string;
+  copied?: boolean;
   save: (text: string) => Promise<void>;
+  onCopy?: (liveText: string) => Promise<void>;
 }) {
   const [text, setText] = useState(value);
   return (
@@ -1821,12 +1664,24 @@ function SavedText({
           maxLength={16000}
         />
       </label>
-      <button
-        className="secondary"
-        disabled={text === savedValue || !text.trim()}
-      >
-        保存
-      </button>
+      <div className="actions">
+        <button
+          className="secondary"
+          disabled={text === savedValue || !text.trim()}
+        >
+          保存
+        </button>
+        {onCopy && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={!text.trim()}
+            onClick={() => void onCopy(text)}
+          >
+            {copied && text === savedValue ? "✓ 已复制" : "复制草稿"}
+          </button>
+        )}
+      </div>
     </form>
   );
 }

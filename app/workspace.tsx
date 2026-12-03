@@ -288,16 +288,10 @@ export default function Become() {
             className={page === "growth" ? "selected" : ""}
             onClick={() => setPage("growth")}
           >
-            成长{state?.progress?.levelProfile ? ` · Lv.${state.progress.levelProfile.current}` : ""}
+            成长
           </button>
         </nav>
         <div className="header-right">
-          <button
-            className={"judge-link " + (page === "judge" ? "selected" : "")}
-            onClick={() => setPage("judge")}
-          >
-            评委导览
-          </button>
           <button
             className={
               "settings-link " + (page === "settings" ? "selected" : "")
@@ -380,7 +374,16 @@ export default function Become() {
           />
         )}
       </main>
-      <footer>好奇，看透原理，然后带着判断回到真实问题。</footer>
+      <footer className="minimal-footer">
+        <span>好奇，看透原理，再回到真实问题。</span>
+        <button
+          type="button"
+          className="text-button footer-judge-link"
+          onClick={() => setPage("judge")}
+        >
+          评委导览
+        </button>
+      </footer>
     </div>
   );
 }

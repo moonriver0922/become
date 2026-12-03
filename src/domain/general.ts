@@ -121,20 +121,38 @@ export function buildZhihuDraft(input: {
   questionTitle?: string;
   popularClaim?: string | null;
   hiddenPremise?: string | null;
+  personalSummary?: string | null;
   stance?: string | null;
   checkpoints?: string[];
   reasoning: string;
 }): string {
   const parts: string[] = [];
-  if (input.hiddenPremise?.trim()) {
-    parts.push(`先补一个原帖讨论里容易省略的前提：${input.hiddenPremise.trim()}`);
-  }
-  if (input.stance?.trim()) parts.push(`核心判断：${input.stance.trim()}`);
-  parts.push(input.reasoning.trim());
-  if (input.checkpoints?.length) {
+  const title = input.questionTitle?.trim();
+  const stance = input.stance?.trim();
+  const reasoning = input.reasoning.trim();
+  const personal = input.personalSummary?.trim();
+  if (title) {
     parts.push(
-      `核验这个问题的关键维度：\n${input.checkpoints.map((c) => `- ${c}`).join("\n")}`,
+      stance
+        ? `关于「${title}」，我的看法是：${stance}`
+        : `关于「${title}」：`,
     );
+  } else if (stance) {
+    parts.push(stance);
+  }
+  if (reasoning && reasoning !== stance) {
+    parts.push(reasoning);
+  }
+  if (personal) {
+    parts.push(`按我自己的数字算了一遍：${personal}`);
+  }
+  if (input.checkpoints?.length) {
+    const extra = input.checkpoints.filter(
+      (c) => c.trim() && !reasoning.includes(c.trim()),
+    );
+    if (extra.length) {
+      parts.push(extra.map((c) => `- ${c}`).join("\n"));
+    }
   }
   return parts.filter(Boolean).join("\n\n");
 }
@@ -435,6 +453,12 @@ export function interleaveDiagnosticOptions(
   return [...options].sort(
     (a, b) =>
       stableOrderKey(a.text + "|" + a.id) - stableOrderKey(b.text + "|" + b.id),
+  );
+}
+
+export function interleaveStanceOptions(stances: string[]): string[] {
+  return [...stances].sort(
+    (a, b) => stableOrderKey("stance|" + a) - stableOrderKey("stance|" + b),
   );
 }
 

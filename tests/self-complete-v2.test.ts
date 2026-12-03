@@ -26,6 +26,7 @@ import {
   buildZhihuDraft,
   evaluateEvidence,
   evaluateStructuredChoices,
+  interleaveStanceOptions,
   publicSession,
   publicTask,
   RECALL_INTERVAL,
@@ -299,7 +300,7 @@ test("SC-02 & SC-03: story cards unlock transfer without essay practice, and sca
         busy: false,
       }),
     );
-    assert.ok(doneHtml.includes("首尾呼应"));
+    assert.ok(doneHtml.includes("整理为回复草稿"));
     assert.ok(
       doneHtml.includes("https://www.zhihu.com/question/1905940826376372372"),
     );
@@ -406,7 +407,7 @@ test("SC-04: deterministic node progression, returning-user NextBestAction, Ment
         progress: dueState,
       }),
     );
-    assert.ok(exploreHtml.includes("到期隔天回访"));
+    assert.ok(exploreHtml.includes("24 小时隔天回访"));
     const growthHtml = renderToStaticMarkup(
       createElement(Growth, {
         state: { ...stateObj, progress: dueState },
@@ -622,8 +623,9 @@ test("SC-08..SC-11: keyword pills render safely, and quantized tiered scoring sp
       nextAction: "补齐【现金流量表】核验项",
     }),
   );
-  assert.ok(resultHtml.includes("回答到位的地方（1）"));
+  assert.ok(resultHtml.includes("到位的地方（1）"));
   assert.ok(resultHtml.includes("漏掉或偏了的地方（2）"));
+  assert.ok(resultHtml.includes("1/3"));
   assert.ok(resultHtml.includes("部分抓准"));
   assert.ok(resultHtml.includes('<mark class="kw-pill">现金流量表</mark>'));
 });
@@ -722,10 +724,8 @@ test("SC-15..SC-18: FIN-LEVERAGE L1 hook, 0ms volatility-drag guide, L1->L4 tier
       instantStart: true,
     });
     const s0 = db.get("local", created.id);
-    assert.equal(
-      s0.originQuestion?.url,
-      "https://www.zhihu.com/question/2093467407721424393",
-    );
+    // D-033: FIN-LEVERAGE no longer attaches the mismatched 5%-margin-Nasdaq Zhihu question
+    assert.equal(s0.originQuestion, undefined);
     db.command("local", "d-lev", "diagnose", created.id, {
       text: "直觉选择 A：差不多还是 100 块",
       instantGuide: true,
@@ -740,7 +740,7 @@ test("SC-15..SC-18: FIN-LEVERAGE L1 hook, 0ms volatility-drag guide, L1->L4 tier
     db.close();
   }
 
-  // SC-17: Explore renders editorial 01->04 tiered cards, featured 7709 hook, stage filter tabs, and live Zhihu intake
+  // SC-17: Minimalist Explore renders clean lived-in scenario cards, spoiler-free leverage title, and Zhihu search without taxonomy clutter
   const progress = deriveLearnerProgress(allNodes, [], Date.now());
   const exploreHtml = renderToStaticMarkup(
     createElement(Explore, {
@@ -752,12 +752,11 @@ test("SC-15..SC-18: FIN-LEVERAGE L1 hook, 0ms volatility-drag guide, L1->L4 tier
       onLiveZhihuProbe: async () => undefined,
     }),
   );
-  assert.ok(exploreHtml.includes("Lv.1 · 直觉反差"));
-  assert.ok(exploreHtml.includes("Lv.4 估值与周期"));
-  assert.ok(exploreHtml.includes("两倍做多海力士（7709）"));
-  assert.ok(exploreHtml.includes("featured-hook"));
-  assert.ok(exploreHtml.includes("Lv.1 直觉反差"));
-  assert.ok(exploreHtml.includes("知乎真实讨论"));
+  assert.ok(exploreHtml.includes("先弄清眼前这件事"));
+  assert.ok(exploreHtml.includes("两倍做多 ETF 回到原点了吗"));
+  assert.equal(exploreHtml.includes("净值只剩 96"), false);
+  assert.ok(exploreHtml.includes("搜知乎"));
+  assert.equal(exploreHtml.includes("level-strip-compact"), false);
   assert.equal(exploreHtml.includes("热门实战"), false);
   assert.equal(exploreHtml.includes("已掌握"), false);
 
@@ -1019,8 +1018,9 @@ test("SC-21..SC-23: material renders before table, publicTask strips private tra
         busy: false,
       }),
     );
-    assert.ok(indHtml.includes("内含混淆项 · 勿全选"));
-    assert.ok(indHtml.includes("留空仅交选项 → 记为「已辨识」"));
+    assert.ok(indHtml.includes("支撑依据"));
+    assert.ok(indHtml.includes("用自己的话写一两句理由"));
+    assert.equal(indHtml.includes("留空仅交选项 → 记为「已辨识」"), false);
     assert.equal(indHtml.includes('class="pinned-lens" open'), false);
     assert.equal(indHtml.includes("isTrap"), false);
 
@@ -1203,8 +1203,8 @@ test("AE-01..AE-05: editorial anti-slop lint, deterministic SVG micro-simulators
       "单日杠杆的复位损耗",
     );
     assert.equal(
-      prog1.cognitiveTrails[0].sourceAnchor?.url,
-      "https://www.zhihu.com/question/2093467407721424393",
+      prog1.cognitiveTrails[0].sourceAnchor?.title,
+      "杠杆产品与波动损耗",
     );
 
     const stateObj = learningState(db, usage, env);
@@ -1244,7 +1244,9 @@ test("TG-01..TG-06: 12-node library, Lv.1->Lv.4 soft mastery ladder, adaptive te
   for (const n of allNodes) {
     assert.ok(n.domainTag, `Missing domainTag on ${n.id}`);
     assert.ok(n.readingBrief?.title, `Missing readingBrief on ${n.id}`);
-    assert.ok(n.zhihuHook?.url.startsWith("https://www.zhihu.com/question/"));
+    if (n.zhihuHook) {
+      assert.ok(n.zhihuHook.url.startsWith("https://www.zhihu.com/question/"));
+    }
     const snap = selectFinanceNode(n.id);
     assert.ok(snap.resources.length >= 1, `No canonical resources for ${n.id}`);
     const gA = instantGuideForNode(n.id, "直觉选择 A");
@@ -1420,7 +1422,7 @@ test("TG-01..TG-06: 12-node library, Lv.1->Lv.4 soft mastery ladder, adaptive te
     );
     assert.ok(seenInstructions[0].includes("LEARNER LEVEL 2"));
 
-    // Explore & Studio & Growth SSR render Lv.2 strip, Zhihu search input, readingBrief, and community debate drawer
+    // Minimalist Explore & Studio SSR render Zhihu search, unified reference drawer, and readingBrief cleanly
     const exploreHtml = renderToStaticMarkup(
       createElement(Explore, {
         run: async () => {},
@@ -1431,10 +1433,9 @@ test("TG-01..TG-06: 12-node library, Lv.1->Lv.4 soft mastery ladder, adaptive te
         onLiveZhihuSearch: async () => undefined,
       }),
     );
-    assert.ok(exploreHtml.includes("Lv.2 · 账本与回报"));
     assert.ok(exploreHtml.includes("搜知乎"));
-    assert.ok(exploreHtml.includes("Lv.2 账本与回报"));
-    assert.ok(exploreHtml.includes("Lv.3 结构与成本"));
+    assert.ok(exploreHtml.includes("已通过检验"));
+    assert.equal(exploreHtml.includes("stage-filter-bar"), false);
 
     const studioHtml = renderToStaticMarkup(
       createElement(Studio, {
@@ -1444,7 +1445,7 @@ test("TG-01..TG-06: 12-node library, Lv.1->Lv.4 soft mastery ladder, adaptive te
         onFetchZhihuAnswers: async () => undefined,
       }),
     );
-    assert.ok(studioHtml.includes("知乎原帖正在讨论什么"));
+    assert.ok(studioHtml.includes("参考与原帖"));
     assert.ok(studioHtml.includes("延伸短文"));
 
     // Deleting sid2 rolls learner level cleanly back from Lv.2 to Lv.1
@@ -1691,11 +1692,11 @@ test("DR-01..DR-04: formula rigor, interactive Wikipedia glossary popovers, real
     );
     assert.ok(completeHtml.includes("本次前后对照 · 起点直觉 vs 本次实际作答"));
     assert.equal(completeHtml.includes("5 分钟前 vs 现在"), false);
+    assert.ok(completeHtml.includes("起点的直觉选择"));
+    assert.equal(completeHtml.includes("起点的初始直觉（你的原话）"), false);
     assert.ok(completeHtml.includes("直觉选择 A：还是按 100 元原价买"));
     assert.ok(completeHtml.includes("利率上行压低存量老债市价"));
-    assert.ok(completeHtml.includes("硅谷银行"));
-    assert.ok(completeHtml.includes("本课涉及的术语词条"));
-    assert.ok(completeHtml.includes("kw-term-trigger"));
+    assert.ok(completeHtml.includes("整理为回复草稿"));
   } finally {
     db.close();
   }
@@ -1721,16 +1722,19 @@ test("V3S1-01..V3S1-05: focused Explore subtraction, Zhihu hidden-premise debate
   assert.equal(Object.keys(NODE_DEBATE_HOOKS).length, 12);
 
   const enrichedDraft = buildZhihuDraft({
-    hiddenPremise: NODE_DEBATE_HOOKS["FIN-APR-IRR"].hiddenPremise,
+    questionTitle: "信用卡分期月费率 0.5% 真实年化是多少？",
+    personalSummary: "本金 12,000 元分 12 期、月费率 0.5% → 真实年化 APR 10.9%",
     stance: "真实年化远高于 6%",
     checkpoints: ["按平均占用本金测算 IRR"],
     reasoning: "每月归还本金导致实际占用资金逐月减少。",
   });
-  assert.ok(enrichedDraft.includes("先补一个原帖讨论里容易省略的前提"));
-  assert.ok(enrichedDraft.includes("核验这个问题的关键维度"));
+  assert.ok(enrichedDraft.includes("关于「信用卡分期月费率 0.5% 真实年化是多少？」"));
+  assert.ok(enrichedDraft.includes("按我自己的数字算了一遍"));
+  assert.equal(enrichedDraft.includes("先补一个原帖讨论里容易省略的前提"), false);
+  assert.equal(enrichedDraft.includes("核验这个问题的关键维度"), false);
   assert.equal(enrichedDraft.includes("抓手"), false);
 
-  // V3S1-02: focused Explore renders top command bar, compact level bar, featured debate spotlight, and expandable remaining topics
+  // V3S1-02: minimalist Explore renders top command bar, clean 4-card scenario grid, expandable drawer, and zero taxonomy/judge clutter
   const progress = deriveLearnerProgress(allNodes, [], Date.now());
   const exploreHtml = renderToStaticMarkup(
     createElement(Explore, {
@@ -1743,10 +1747,10 @@ test("V3S1-01..V3S1-05: focused Explore subtraction, Zhihu hidden-premise debate
     }),
   );
   assert.ok(exploreHtml.includes("explore-command-bar"));
-  assert.ok(exploreHtml.includes("level-strip-compact"));
-  assert.ok(exploreHtml.includes("featured-debate-quote"));
-  assert.ok(exploreHtml.includes("常见流行说法 · 编辑归纳"));
-  assert.ok(exploreHtml.includes("拆解这条流行说法的隐含前提"));
+  assert.equal(exploreHtml.includes("level-strip-compact"), false);
+  assert.equal(exploreHtml.includes("featured-debate-quote"), false);
+  assert.equal(exploreHtml.includes("常见流行说法 · 编辑归纳"), false);
+  assert.equal(exploreHtml.includes("3 分钟评委导览"), false);
   assert.ok(exploreHtml.includes("more-topics-drawer"));
   assert.ok(exploreHtml.indexOf("explore-command-bar") < exploreHtml.indexOf("curiosity-grid"));
 
@@ -1794,7 +1798,7 @@ test("V3S1-01..V3S1-05: focused Explore subtraction, Zhihu hidden-premise debate
       instantStart: true,
     }).id;
 
-    // Card 0 renders Zhihu popular-claim banner before user picks A/B
+    // Card 0 leads straight with the lived-in scenario without editorial banner clutter
     const card0Html = renderToStaticMarkup(
       createElement(Studio, {
         session: publicSession(db.get("local", sid)),
@@ -1802,7 +1806,7 @@ test("V3S1-01..V3S1-05: focused Explore subtraction, Zhihu hidden-premise debate
         busy: false,
       }),
     );
-    assert.ok(card0Html.includes("card0-debate-banner"));
+    assert.equal(card0Html.includes("card0-debate-banner"), false);
     assert.ok(card0Html.includes("0.5%"));
 
     db.command("local", "v3-d1", "diagnose", sid, {
@@ -1810,7 +1814,7 @@ test("V3S1-01..V3S1-05: focused Explore subtraction, Zhihu hidden-premise debate
       instantGuide: true,
     });
 
-    // Story deck renders Socratic side-inquiry UI + tailored counter-question chips
+    // Story deck renders collapsed Socratic side-inquiry toggle + tailored counter-question chips
     const practiceHtml = renderToStaticMarkup(
       createElement(Studio, {
         session: publicSession(db.get("local", sid)),
@@ -1820,7 +1824,7 @@ test("V3S1-01..V3S1-05: focused Explore subtraction, Zhihu hidden-premise debate
         onSideQuestion: async () => ({}),
       }),
     );
-    assert.ok(practiceHtml.includes("等等，我有个反问"));
+    assert.ok(practiceHtml.includes("对这一步有疑问？提个反问"));
     assert.ok(practiceHtml.includes("12 期真免息"));
 
     let seenInstruction = "";
@@ -2235,9 +2239,9 @@ test("IA-01..IA-07: external judge integrity audit fixes & honest session finish
   assert.equal(JSON.stringify(structuredEval).includes("已主动排除该误区"), false);
   assert.ok(structuredEval.expression.includes("结构化选项辨识"));
 
-  // IA-06: FIN-APR-IRR hook question is credit-card aligned (not savings insurance)
+  // IA-06: FIN-APR-IRR omits mismatched Zhihu threads instead of forcing an unrelated question
   const aprNode = allNodes.find((n) => n.id === "FIN-APR-IRR")!;
-  assert.ok(aprNode.zhihuHook?.title.includes("信用卡"));
+  assert.equal(aprNode.zhihuHook, undefined);
 
   // IA-07: 0% installment fee calculates exact 0 fee & 0% IRR (never clamped up to 0.05%)
   const zeroIrr = simulateInstallmentIrr(0, 12, 12000);
@@ -2570,7 +2574,7 @@ test("UG-01..UG-04: D-032 Option A recognized vs independent split, universal tr
         onOpenGrowth: () => {},
       }),
     );
-    for (const term of ["直觉起步", "机制推演", "新题检验", "收官复盘", "已辨识", "本课结论卡", "延伸短文"]) {
+    for (const term of ["直觉起步", "机制推演", "新题检验", "收官复盘", "已辨识", "延伸短文"]) {
       assert.ok(studioDoneHtml.includes(term), `Studio missing unified term: ${term}`);
     }
 
@@ -2584,7 +2588,7 @@ test("UG-01..UG-04: D-032 Option A recognized vs independent split, universal tr
       }),
     );
     assert.ok(exploreHtml.includes("已辨识"));
-    assert.ok(exploreHtml.includes("Lv.1 直觉反差"));
+    assert.ok(exploreHtml.includes("先弄清眼前这件事"));
 
     const growthHtml = renderToStaticMarkup(
       createElement(Growth, {
@@ -2613,4 +2617,114 @@ test("UG-01..UG-04: D-032 Option A recognized vs independent split, universal tr
     db.close();
     usage.close();
   }
+});
+
+test("MS-01..MS-03: D-033 radical minimalist subtraction, zero spoilers, PBOC APR/EAR alignment, shuffled non-formulaic stances, and lived-in phenomena", () => {
+  const allNodes = getAllFinanceNodes();
+
+  // MS-01a: No mismatched Zhihu hooks on FIN-LEVERAGE / FIN-APR-IRR / FIN-EPS / FIN-FX-CARRY; 8 exact-match hooks preserved
+  for (const noMismatch of ["FIN-LEVERAGE", "FIN-APR-IRR", "FIN-EPS", "FIN-FX-CARRY"]) {
+    const node = allNodes.find((n) => n.id === noMismatch)!;
+    assert.equal(node.zhihuHook, undefined, `Expected mismatched hook removed on ${noMismatch}`);
+  }
+  for (const matched of [
+    "FIN-OWNERSHIP",
+    "FIN-PROFIT",
+    "FIN-PE",
+    "FIN-INFLATION",
+    "FIN-BOND-RATE",
+    "FIN-DIVIDEND-TRAP",
+    "FIN-INDEX-FEE",
+    "FIN-DIVERSIFY",
+  ]) {
+    const node = allNodes.find((n) => n.id === matched)!;
+    assert.ok(
+      node.zhihuHook?.url.startsWith("https://www.zhihu.com/question/"),
+      `Expected exact-match Zhihu hook preserved on ${matched}`,
+    );
+  }
+
+  // MS-01b: FIN-LEVERAGE headline does not spoil "96" before user picks A/B
+  const levNode = allNodes.find((n) => n.id === "FIN-LEVERAGE")!;
+  assert.equal(levNode.hookHeadline?.includes("96"), false);
+
+  // MS-01c: FIN-APR-IRR simulator and instant guide agree identically on 10.9% PBOC APR & 11.5% monthly-compound EAR
+  const irr = simulateInstallmentIrr(0.5, 12, 12000);
+  assert.equal(irr.effectiveAprPct, 10.9);
+  assert.equal(irr.compoundEarPct, 11.5);
+  const aprGuide = instantGuideForNode("FIN-APR-IRR", "直觉选择 A")!;
+  assert.ok(JSON.stringify(aprGuide.guide).includes("10.9%"));
+  assert.ok(JSON.stringify(aprGuide.guide).includes("11.5%"));
+
+  // MS-01d: All 12 backup transfers drop mechanical "站不住：" opening and runtime interleaving distributes correct stance across positions
+  const recommendedPositions = new Set<number>();
+  for (const node of allNodes) {
+    const bk = backupTransferForNode(
+      node.id,
+      [{ id: "c1", description: "d1", critical: true }],
+      ["P-1"],
+    )!;
+    assert.equal(
+      bk.transfer.task.recommendedStance?.startsWith("站不住："),
+      false,
+      `Backup ${node.id} still uses mechanical "站不住：" stance prefix`,
+    );
+    const shuffled = interleaveStanceOptions(bk.transfer.task.stanceOptions!);
+    recommendedPositions.add(shuffled.indexOf(bk.transfer.task.recommendedStance!));
+  }
+  assert.ok(
+    recommendedPositions.size >= 2,
+    `Expected interleaved correct stances across multiple indices, got ${[...recommendedPositions].join(",")}`,
+  );
+
+  // MS-02: Zero textbook stems in instant-guides & backup-transfers; natural buildZhihuDraft uses questionTitle & personalSummary
+  const textbookStems = [
+    "某上市公司",
+    "在这组数据下，哪条结论成立",
+    "一位准备十年后退休的职场人",
+    "某投资讨论帖里，一位发帖人",
+  ];
+  for (const node of allNodes) {
+    const g = JSON.stringify(instantGuideForNode(node.id, "直觉选择 A")!.guide);
+    const b = JSON.stringify(
+      backupTransferForNode(node.id, [{ id: "c1", description: "d1", critical: true }], ["P-1"])!.transfer.task,
+    );
+    for (const stem of textbookStems) {
+      assert.equal(g.includes(stem), false, `Found textbook stem "${stem}" in instant guide ${node.id}`);
+      assert.equal(b.includes(stem), false, `Found textbook stem "${stem}" in backup transfer ${node.id}`);
+    }
+  }
+  const humanDraft = buildZhihuDraft({
+    questionTitle: "净利润较高，为何现金流却表现不佳？",
+    stance: "账面利润和银行现金不是一回事",
+    reasoning: "赊销先把收入和利润记在报表上，但现金要等客户回款。",
+    personalSummary: "90 天账期下利润 +400 万但现金 -600 万",
+  });
+  assert.ok(humanDraft.includes("关于「净利润较高，为何现金流却表现不佳？」"));
+  assert.ok(humanDraft.includes("90 天账期下利润 +400 万但现金 -600 万"));
+  assert.equal(humanDraft.includes("先补一个原帖讨论里容易省略的前提"), false);
+  assert.equal(humanDraft.includes("核心判断："), false);
+
+  // MS-03: Minimalist AssessmentResult omits artificial percentage dial and surfaces honest ratio
+  const ratioHtml = renderToStaticMarkup(
+    createElement(AssessmentResult, {
+      quantized: scoreAssessment(
+        {
+          verdict: "pass",
+          eligible: false,
+          criteria: [
+            { id: "c1", description: "d1", critical: true, status: "met", quote: "q1", feedback: "f1" },
+            { id: "c2", description: "d2", critical: true, status: "met", quote: "q2", feedback: "f2" },
+          ],
+        },
+        { assisted: false },
+      ),
+      eligible: false,
+      recognized: true,
+    }),
+  );
+  assert.ok(ratioHtml.includes("2/2"));
+  assert.ok(ratioHtml.includes("已辨识"));
+  assert.equal(ratioHtml.includes("85%"), false);
+  assert.equal(ratioHtml.includes("score-bar"), false);
 });

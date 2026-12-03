@@ -28,6 +28,7 @@ import {
   evaluateEvidence,
   evaluateStructuredChoices,
   interleaveDiagnosticOptions,
+  interleaveStanceOptions,
   canStartTransfer,
   extractZhihuQuestionUrl,
   zhihuLinkSchema,
@@ -430,6 +431,9 @@ export class LearningStore {
           }
           built.transfer.task.resourceNote = financeResourceNote;
           const task = validateTransfer(prior, built.transfer, built.review);
+          if (task.stanceOptions?.length) {
+            task.stanceOptions = interleaveStanceOptions(task.stanceOptions);
+          }
           if (task.diagnosticOptions?.length) {
             task.diagnosticOptions = interleaveDiagnosticOptions(
               task.diagnosticOptions,
@@ -735,6 +739,9 @@ export class LearningStore {
           candidate.task.resourceNote = financeResourceNote;
         }
         const task = validateTransfer(prior, candidate, review);
+        if (task.stanceOptions?.length) {
+          task.stanceOptions = interleaveStanceOptions(task.stanceOptions);
+        }
         if (task.diagnosticOptions?.length) {
           task.diagnosticOptions = interleaveDiagnosticOptions(
             task.diagnosticOptions,

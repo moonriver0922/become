@@ -1,5 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+type PersonalCalcProps = {
+  onPersonalSummary?: (summary: string) => void;
+};
 
 export type LeveragePoint = {
   day: number;
@@ -84,7 +88,7 @@ function clampNum(value: number, min: number, max: number, fallback: number): nu
   return Math.min(max, Math.max(min, value));
 }
 
-export function LeveragePathExplorer() {
+export function LeveragePathExplorer({ onPersonalSummary }: PersonalCalcProps = {}) {
   const [shock, setShock] = useState<number>(10);
   const [rounds, setRounds] = useState<number>(1);
   const [exactPar, setExactPar] = useState(false);
@@ -95,6 +99,12 @@ export function LeveragePathExplorer() {
   const safeRounds = Math.round(clampNum(rounds, 1, 10, 1));
   const pts = simulateLeveragePath(safeShock, safeRounds, exactPar, leverage);
   const last = pts[pts.length - 1];
+  useEffect(() => {
+    if (!showCustom || !onPersonalSummary) return;
+    onPersonalSummary(
+      `${leverage} 倍杠杆，单日波幅 ±${safeShock}% × ${safeRounds} 轮 → 标的 ${last.underlying.toFixed(1)}，杠杆净值 ${last.leveraged.toFixed(1)}`,
+    );
+  }, [showCustom, onPersonalSummary, leverage, safeShock, safeRounds, last.underlying, last.leveraged]);
   const minVal = Math.min(
     40,
     Math.floor(Math.min(...pts.map((p) => Math.min(p.underlying, p.leveraged))) / 10) * 10 - 5,
@@ -472,6 +482,7 @@ export function simulateInstallmentIrr(
 ): {
   nominalAnnualPct: number;
   effectiveAprPct: number;
+  compoundEarPct: number;
   totalFeeOn12k: number;
   totalFee: number;
   monthlyPayment: number;
@@ -484,6 +495,7 @@ export function simulateInstallmentIrr(
     return {
       nominalAnnualPct: 0,
       effectiveAprPct: 0,
+      compoundEarPct: 0,
       totalFeeOn12k: 0,
       totalFee: 0,
       monthlyPayment: Math.round(safePrincipal / safeMonths),
@@ -503,11 +515,15 @@ export function simulateInstallmentIrr(
     else hi = mid;
   }
   const monthlyR = (lo + hi) / 2;
-  const effectiveApr = (Math.pow(1 + monthlyR, 12) - 1) * 100;
+  // Standard PBOC/CFPB disclosure APR = monthly IRR * 12 (matches 10.9% for 0.5%/mo x 12)
+  const aprPct = Math.round(monthlyR * 12 * 1000) / 10;
+  // Monthly compounded EAR = (1 + monthly IRR)^12 - 1 (11.5% for 0.5%/mo x 12)
+  const compoundEarPct = Math.round((Math.pow(1 + monthlyR, 12) - 1) * 1000) / 10;
   const totalFee = Math.round(safePrincipal * feeRate * safeMonths);
   return {
     nominalAnnualPct: Math.round(safeFeePct * 12 * 10) / 10,
-    effectiveAprPct: Math.round(effectiveApr * 10) / 10,
+    effectiveAprPct: aprPct,
+    compoundEarPct,
     totalFeeOn12k: totalFee,
     totalFee,
     monthlyPayment: Math.round(monthlyPayment),
@@ -563,7 +579,7 @@ export function simulateEpsDilution(
   };
 }
 
-export function RealPurchasingPowerExplorer() {
+export function RealPurchasingPowerExplorer({ onPersonalSummary }: PersonalCalcProps = {}) {
   const [principalWan, setPrincipalWan] = useState<number>(10);
   const [nominalRate, setNominalRate] = useState<number>(2);
   const [inflation, setInflation] = useState<number>(3);
@@ -577,6 +593,12 @@ export function RealPurchasingPowerExplorer() {
 
   const pts = simulatePurchasingPower(safeNom, safeInf, safeYears, safePrincipal);
   const last = pts[pts.length - 1];
+  useEffect(() => {
+    if (!showCustom || !onPersonalSummary) return;
+    onPersonalSummary(
+      `${safePrincipal} 万元存 ${safeNom}%、通胀 ${safeInf}% × ${safeYears} 年 → 账面 ${last.nominal.toFixed(2)} 万，真实购买力 ${last.real.toFixed(2)} 万`,
+    );
+  }, [showCustom, onPersonalSummary, safePrincipal, safeNom, safeInf, safeYears, last.nominal, last.real]);
   const W = 520;
   const H = 176;
   const padL = 48;
@@ -711,7 +733,7 @@ export function RealPurchasingPowerExplorer() {
   );
 }
 
-export function BondPriceRateExplorer() {
+export function BondPriceRateExplorer({ onPersonalSummary }: PersonalCalcProps = {}) {
   const [couponRate, setCouponRate] = useState<number>(3);
   const [marketRate, setMarketRate] = useState<number>(4);
   const [longYears, setLongYears] = useState<number>(10);
@@ -723,6 +745,12 @@ export function BondPriceRateExplorer() {
 
   const shortPrice = simulateBondPrice(safeCoupon, safeMarket, 2);
   const longPrice = simulateBondPrice(safeCoupon, safeMarket, safeLongY);
+  useEffect(() => {
+    if (!showCustom || !onPersonalSummary) return;
+    onPersonalSummary(
+      `票息 ${safeCoupon}%、市场利率 ${safeMarket}% → 2 年旧债市价 ${shortPrice.toFixed(1)} 元，${safeLongY} 年旧债市价 ${longPrice.toFixed(1)} 元`,
+    );
+  }, [showCustom, onPersonalSummary, safeCoupon, safeMarket, safeLongY, shortPrice, longPrice]);
   const W = 520;
   const H = 112;
   const labelW = 142;
@@ -830,7 +858,7 @@ export function BondPriceRateExplorer() {
   );
 }
 
-export function AprVsIrrExplorer() {
+export function AprVsIrrExplorer({ onPersonalSummary }: PersonalCalcProps = {}) {
   const [monthlyFee, setMonthlyFee] = useState<number>(0.5);
   const [months, setMonths] = useState<number>(12);
   const [principal, setPrincipal] = useState<number>(12000);
@@ -840,6 +868,12 @@ export function AprVsIrrExplorer() {
   const safeMonths = Math.round(clampNum(months, 2, 60, 12));
   const safePrincipal = Math.round(clampNum(principal, 500, 1_000_000, 12000));
   const res = simulateInstallmentIrr(safeFee, safeMonths, safePrincipal);
+  useEffect(() => {
+    if (!showCustom || !onPersonalSummary) return;
+    onPersonalSummary(
+      `本金 ${safePrincipal.toLocaleString("zh-CN")} 元分 ${safeMonths} 期、月费率 ${safeFee}% → 真实年化 APR ${res.effectiveAprPct}%（总手续费 ${res.totalFee.toLocaleString("zh-CN")} 元，每期还 ${res.monthlyPayment.toLocaleString("zh-CN")} 元）`,
+    );
+  }, [showCustom, onPersonalSummary, safePrincipal, safeMonths, safeFee, res.effectiveAprPct, res.totalFee, res.monthlyPayment]);
   const W = 520;
   const H = 104;
   const labelW = 136;
@@ -915,7 +949,7 @@ export function AprVsIrrExplorer() {
           <text x={0} y={33} fontSize="12" fill="#3a4c42">宣传名义年费率</text>
           <rect x={labelW} y={18} width={res.nominalAnnualPct === 0 ? 4 : Math.max(8, res.nominalAnnualPct * scale)} height={20} rx={4} fill="#6a7f73" />
           <text x={labelW + (res.nominalAnnualPct === 0 ? 4 : Math.max(8, res.nominalAnnualPct * scale)) + 8} y={33} fontSize="12" fontWeight="600" fill="#4d6156">{res.nominalAnnualPct}%</text>
-          <text x={0} y={73} fontSize="12" fill="#3a4c42">真实有效年化 IRR</text>
+          <text x={0} y={73} fontSize="12" fill="#3a4c42">真实年化 APR</text>
           <rect x={labelW} y={58} width={res.effectiveAprPct === 0 ? 4 : Math.max(8, res.effectiveAprPct * scale)} height={20} rx={4} fill={res.effectiveAprPct === 0 ? "#2e5c44" : "#9d4230"} />
           <text x={labelW + (res.effectiveAprPct === 0 ? 4 : Math.max(8, res.effectiveAprPct * scale)) + 8} y={73} fontSize="12" fontWeight="700" fill={res.effectiveAprPct === 0 ? "#2e5c44" : "#9d4230"}>{res.effectiveAprPct}%</text>
         </svg>
@@ -923,13 +957,14 @@ export function AprVsIrrExplorer() {
       <p className="explorer-readout">
         {safeFee === 0 ? (
           <>
-            月费率 <strong>0%</strong> 对应真实年化 <strong>IRR = 0%</strong>（借{" "}
+            月费率 <strong>0%</strong> 对应真实年化 <strong>APR = 0%</strong>（借{" "}
             {safePrincipal.toLocaleString("zh-CN")} 元分 {safeMonths} 期，每月还 {res.monthlyPayment.toLocaleString("zh-CN")} 元，总手续费 0 元）；若遇「真免息」，只需反查商品标价是否提前加价或捆绑服务费。
           </>
         ) : (
           <>
-            月费率 {safeFee}% 看似年化 <strong>{res.nominalAnnualPct}%</strong>，但因每月归还本金，实际资金成本{" "}
-            <strong className="readout-neg">IRR 达 {res.effectiveAprPct}%</strong>（借{" "}
+            月费率 {safeFee}% 看似年化 <strong>{res.nominalAnnualPct}%</strong>，按央行披露口径（月 IRR × 12）折算，真实年化{" "}
+            <strong className="readout-neg">APR 达 {res.effectiveAprPct}%</strong>
+            （计入月复利 EAR 约 {res.compoundEarPct}%；借{" "}
             {safePrincipal.toLocaleString("zh-CN")} 元分 {safeMonths} 期，每月还 {res.monthlyPayment.toLocaleString("zh-CN")} 元，总手续费{" "}
             {res.totalFee.toLocaleString("zh-CN")} 元）。
           </>
@@ -937,14 +972,14 @@ export function AprVsIrrExplorer() {
       </p>
       <p className={"explorer-mission" + (safeFee >= 0.8 ? " done" : "")}>
         {safeFee >= 0.8
-          ? `✓ 已亲手验证：标称月费率 ${safeFee}%（看似 ${res.nominalAnnualPct}%），实际有效年化 IRR 已逼近 ${res.effectiveAprPct}%。`
+          ? `✓ 已亲手验证：标称月费率 ${safeFee}%（看似 ${res.nominalAnnualPct}%），真实年化 APR 已达 ${res.effectiveAprPct}%（月复利 EAR ${res.compoundEarPct}%）。`
           : "动手试一下：把月费率切到 0.8%，或输入 0% 验证免息、代入自己的账单报价。"}
       </p>
     </div>
   );
 }
 
-export function FxCarryExplorer() {
+export function FxCarryExplorer({ onPersonalSummary }: PersonalCalcProps = {}) {
   const [fxMove, setFxMove] = useState<number>(-5);
   const [usdRate, setUsdRate] = useState<number>(4.5);
   const [spread, setSpread] = useState<number>(0.4);
@@ -956,6 +991,12 @@ export function FxCarryExplorer() {
   const safeSpread = clampNum(spread, 0, 3, 0.4);
   const safePrincipal = clampNum(principalWan, 1, 500, 10);
   const res = simulateFxCarry(safeUsd, safeFx, safeSpread, safePrincipal * 10000);
+  useEffect(() => {
+    if (!showCustom || !onPersonalSummary) return;
+    onPersonalSummary(
+      `${safePrincipal} 万元换汇存 ${safeUsd}%、汇率变动 ${safeFx >= 0 ? "+" : ""}${safeFx}%（点差 ${safeSpread}%）→ 折回人民币净回报 ${res.homeNetPct >= 0 ? "+" : ""}${res.homeNetPct}%`,
+    );
+  }, [showCustom, onPersonalSummary, safePrincipal, safeUsd, safeFx, safeSpread, res.homeNetPct]);
   const W = 520;
   const H = 104;
   const labelW = 136;
@@ -1080,7 +1121,7 @@ export function FxCarryExplorer() {
   );
 }
 
-export function FeeDragExplorer() {
+export function FeeDragExplorer({ onPersonalSummary }: PersonalCalcProps = {}) {
   const [years, setYears] = useState<number>(20);
   const [principalWan, setPrincipalWan] = useState<number>(10);
   const [grossReturn, setGrossReturn] = useState<number>(8);
@@ -1092,6 +1133,12 @@ export function FeeDragExplorer() {
   const safeGross = clampNum(grossReturn, 0, 20, 8);
   const safeHighFee = clampNum(highFee, 0, 4, 1.5);
   const res = simulateFeeDrag(safeGross, safeYears, safePrincipal, safeHighFee, 0.15);
+  useEffect(() => {
+    if (!showCustom || !onPersonalSummary) return;
+    onPersonalSummary(
+      `${safePrincipal} 万元持有 ${safeYears} 年（毛回报 ${safeGross}%），0.15% 指数 vs ${safeHighFee}% 主动终值相差 ${res.dragGap.toFixed(1)} 万元`,
+    );
+  }, [showCustom, onPersonalSummary, safePrincipal, safeYears, safeGross, safeHighFee, res.dragGap]);
   const W = 520;
   const H = 104;
   const labelW = 148;
@@ -1351,14 +1398,26 @@ export const HAS_CONCEPT_EXPLORER = new Set([
   "FIN-PE",
 ]);
 
-export default function ConceptExplorer({ nodeId }: { nodeId?: string | null }) {
-  if (nodeId === "FIN-LEVERAGE") return <LeveragePathExplorer />;
+export default function ConceptExplorer({
+  nodeId,
+  onPersonalSummary,
+}: {
+  nodeId?: string | null;
+  onPersonalSummary?: (summary: string) => void;
+}) {
+  if (nodeId === "FIN-LEVERAGE")
+    return <LeveragePathExplorer onPersonalSummary={onPersonalSummary} />;
   if (nodeId === "FIN-PROFIT") return <CashTimingExplorer />;
-  if (nodeId === "FIN-INFLATION") return <RealPurchasingPowerExplorer />;
-  if (nodeId === "FIN-BOND-RATE") return <BondPriceRateExplorer />;
-  if (nodeId === "FIN-APR-IRR") return <AprVsIrrExplorer />;
-  if (nodeId === "FIN-FX-CARRY") return <FxCarryExplorer />;
-  if (nodeId === "FIN-INDEX-FEE") return <FeeDragExplorer />;
+  if (nodeId === "FIN-INFLATION")
+    return <RealPurchasingPowerExplorer onPersonalSummary={onPersonalSummary} />;
+  if (nodeId === "FIN-BOND-RATE")
+    return <BondPriceRateExplorer onPersonalSummary={onPersonalSummary} />;
+  if (nodeId === "FIN-APR-IRR")
+    return <AprVsIrrExplorer onPersonalSummary={onPersonalSummary} />;
+  if (nodeId === "FIN-FX-CARRY")
+    return <FxCarryExplorer onPersonalSummary={onPersonalSummary} />;
+  if (nodeId === "FIN-INDEX-FEE")
+    return <FeeDragExplorer onPersonalSummary={onPersonalSummary} />;
   if (nodeId === "FIN-OWNERSHIP") return <MarketCapExplorer />;
   if (nodeId === "FIN-EPS") return <EpsDilutionExplorer />;
   if (nodeId === "FIN-PE") return <CyclicalPeExplorer />;

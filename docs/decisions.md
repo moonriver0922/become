@@ -270,3 +270,22 @@ On2026-11-30 the approved first Finance slice reuses existing general stages/SQL
      - Always offer a clean **`收下结论卡，先结束本轮`** exit on Step 5 and on any transfer failure so no learner is ever trapped.
      - Add an explicit 0ms **`换用内置新题检验`** fallback bank (`src/domains/finance/backup-transfers.ts`) for all 12 curated Finance nodes when live generation fails or times out (strictly secondary to live generation).
 - Impact: tracked in `2026-12-03-005-unified-glossary-coherence-and-transfer-reliability` on `v2/self-complete-ux`; auto-synced to `origin/v2/self-complete-ux` after verification per `D-031`. Preserves all 106 original baseline tests, `0` automatic retries, `500/day` quota, canonical passage hashes, and `.data/become.sqlite` records.
+
+## D-033: Radical Minimalist Subtraction ("Skeleton First") & Real-World Phenomenon Authenticity (`b68a3ec` Audit Closure)
+
+- Date: 2026-12-03 23:18 (UTC+8).
+- Source: owner's explicit mandate for minimalist structural subtraction (`"对的，一定是做减法，只保留能够保障这个网页或者产品运行的内容就可以，然后我们再慢慢加。这就跟你盖房子一样，地基、房梁、柱子搭好，才考虑怎么做家具、怎么做门框。"`) and lived-in real-world phenomenon texture (`"我说的这个案例不够真实，具体是指现象… 还是跟课本上的一样，没有真实的感觉，缺乏临场感和生活气息"`), plus the line-by-line reviewer audit of `b68a3ec` (11 concrete credibility/UX findings).
+- User-confirmed direction:
+  1. **Radical Subtraction (Eliminate AI-ese, Chrome Stacking & Report Feel)**:
+     - **Explore**: Remove homepage `level-strip-compact`, `stage-filter-bar`, `今日焦点与分阶探索` taxonomy eyebrow, duplicate `3 分钟评委导览` CTA, and card badge soup (`Lv.X` / `编辑归纳` / `拆解这条流行说法的隐含前提`). Keep only the structural skeleton: crisp headline + unified input box, compact returning-user banner (only when applicable), 4 clean lived-in scenario cards + quiet `查看全部 12 个主题` toggle, and a minimal `搜一条知乎讨论` box. Move `评委导览` to a quiet non-competing corner/footer link in `workspace.tsx`.
+     - **Studio**: Strip the 7–9 stacked headers above the question into 1 minimal top row (title + 4-step strip + single quiet `参考资料` drawer holding sources, verified Zhihu thread/answers, and `延伸短文`). Remove ALL defensive rule-preaching / tutorial footnotes (`提示：点击下方带虚线下划线…`, `编辑归纳`, `不计入新题检验`, `教材对照，不代表自动掌握`, `换一套 AI…`, and the 3x-repeated Stage-3 rule lecture on `ScaffoldedIndependent` -> clean `提交` button). Collapse Stage 4 into a calm minimalist finish view (honest criteria ratio `met / total` + clear status badge instead of artificial `85%` vs `92%` precision theater; honest `起点的直觉选择` vs `起点原话`; collapsible draft & details).
+  2. **100% Question-to-Lesson Alignment, Zero Spoilers & Mathematical Consistency**:
+     - Remove mismatched Zhihu `hook` anchors (`FIN-LEVERAGE`, `FIN-APR-IRR`, `FIN-EPS`, `FIN-FX-CARRY` — never claim a lesson answers a different Zhihu thread; keep the 8 exact-match verified Zhihu hooks intact).
+     - Remove title spoilers (`FIN-LEVERAGE` headline no longer leaks `"净值只剩 96"` before the diagnostic question).
+     - Deterministically shuffle `stanceOptions` (`interleaveStanceOptions`) and diversify all 12 `backup-transfers.ts` stances so the correct answer NEVER systematically sits at index 0 or starts with `"站不住："`.
+     - Align `FIN-APR-IRR` installment math identically across `ConceptExplorer.tsx` and `instant-guides.ts` (`PBOC/CFPB` legal annual rate `APR = monthlyIRR × 12 = 10.9%` on `0.5%/mo × 12期`, noting monthly-compounded `EAR 11.5%` transparently as secondary).
+  3. **Lived-In Phenomenon Texture, Personal-Number Carry-Through & Honest Draft Copy**:
+     - Rewrite `starterHook` / `instant-guides.ts` / `backup-transfers.ts` phenomena and checks to replace textbook stems (`某上市公司`, `在这组数据下哪条成立`, `一位职场人`) with lived-in everyday/trading/billing scenes and judgment under uncertainty (fixing `FIN-PE` spoiler-before-check).
+     - Carry user-entered personal calculator numbers from `ConceptExplorer` into `Studio` and `buildZhihuDraft`.
+     - Rewrite `buildZhihuDraft` into natural human reply prose using `questionTitle` and personal numbers (no robotic `"先补一个原帖讨论里容易省略的前提"` headers), and fix `SavedText` so clicking `复制` ALWAYS copies the live edited textarea text.
+- Impact: tracked in `2026-12-03-006-minimalist-subtraction-and-real-world-authenticity` on `v2/self-complete-ux`; auto-synced to `origin/v2/self-complete-ux` after full verification per `D-031`. Preserves all 106 original baseline tests, `0` automatic retries, `500/day` quota, canonical passage SHA-256 hashes, and `.data/become.sqlite` records.

@@ -3260,3 +3260,151 @@ main.wide-main {
   flex-wrap: wrap;
   gap: 10px;
 }
+
+/* 2026-12-03-006 Radical Minimalist Subtraction & Lived-In Editorial Focus */
+.minimal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.footer-judge-link {
+  font-size: 12.5px;
+  color: var(--muted);
+  opacity: 0.78;
+}
+.footer-judge-link:hover {
+  opacity: 1;
+}
+.minimal-explore {
+  gap: 24px;
+}
+.minimal-hero-intro h1 {
+  font-size: clamp(28px, 3.6vw, 38px);
+  letter-spacing: -0.02em;
+  margin-bottom: 0;
+}
+.minimal-scenario-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.minimal-scenario-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 112px;
+  padding: 18px 20px;
+}
+.scenario-meta {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  font-weight: 400;
+}
+.minimal-card-status {
+  margin-top: 2px;
+  font-size: 11.5px;
+}
+.minimal-zhihu-search {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 4px;
+}
+.minimal-studio-head {
+  align-items: flex-start;
+  gap: 12px;
+}
+.reference-drawer {
+  position: relative;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.reference-drawer > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 5px 12px;
+  border: 1px solid #d5dfd0;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.reference-drawer > summary::-webkit-details-marker {
+  display: none;
+}
+.reference-drawer-body {
+  margin-top: 10px;
+  padding: 16px 18px;
+  background: #fbfcf8;
+  border: 1px solid #dce5d7;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 680px;
+}
+.reference-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.side-inquiry-toggle {
+  margin-top: 16px;
+  border-top: 1px solid #e6ece1;
+  padding-top: 12px;
+}
+.side-inquiry-toggle > summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.side-inquiry-toggle .side-inquiry-box {
+  margin-top: 12px;
+}
+.personal-calc-carry {
+  margin: 0 0 12px;
+  padding: 9px 13px;
+  background: #f4f8f1;
+  border-left: 3px solid var(--green);
+  border-radius: 6px;
+  font-size: 13.5px;
+  color: #2f463a;
+}
+.subtle-inline {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.finish-extra-drawer {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid #e2e9dd;
+  border-radius: 12px;
+  background: #fbfcf9;
+}
+.finish-extra-drawer > summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.finish-extra-drawer[open] > summary {
+  margin-bottom: 12px;
+}
+.score-ratio-dial .score-number {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+@media (max-width: 720px) {
+  .minimal-scenario-grid {
+    grid-template-columns: 1fr;
+  }
+}
