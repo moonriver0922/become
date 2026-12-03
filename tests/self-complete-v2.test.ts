@@ -29,6 +29,7 @@ import {
   publicSession,
   publicTask,
   RECALL_INTERVAL,
+  transferForm,
   type StoryGuide,
   type Task,
 } from "../src/domain/general";
@@ -1671,10 +1672,12 @@ test("DR-01..DR-04: formula rigor, interactive Wikipedia glossary popovers, real
         busy: false,
       }),
     );
-    assert.ok(completeHtml.includes("本次认知对照 · 5 分钟前 vs 现在"));
+    assert.ok(completeHtml.includes("本次前后对照 · 起点直觉 vs 本次实际作答"));
+    assert.equal(completeHtml.includes("5 分钟前 vs 现在"), false);
     assert.ok(completeHtml.includes("直觉选择 A：还是按 100 元原价买"));
+    assert.ok(completeHtml.includes("利率上行压低存量老债市价"));
     assert.ok(completeHtml.includes("硅谷银行"));
-    assert.ok(completeHtml.includes("本次带走的术语词条"));
+    assert.ok(completeHtml.includes("本课涉及的术语词条"));
     assert.ok(completeHtml.includes("kw-term-trigger"));
   } finally {
     db.close();
@@ -1725,7 +1728,8 @@ test("V3S1-01..V3S1-05: focused Explore subtraction, Zhihu hidden-premise debate
   assert.ok(exploreHtml.includes("explore-command-bar"));
   assert.ok(exploreHtml.includes("level-strip-compact"));
   assert.ok(exploreHtml.includes("featured-debate-quote"));
-  assert.ok(exploreHtml.includes("拆解这条高赞观点的隐含前提"));
+  assert.ok(exploreHtml.includes("常见流行说法 · 编辑归纳"));
+  assert.ok(exploreHtml.includes("拆解这条流行说法的隐含前提"));
   assert.ok(exploreHtml.includes("more-topics-drawer"));
   assert.ok(exploreHtml.indexOf("explore-command-bar") < exploreHtml.indexOf("curiosity-grid"));
 
@@ -1910,7 +1914,319 @@ test("V3S1-01..V3S1-05: focused Explore subtraction, Zhihu hidden-premise debate
       onExitToExplore: () => {},
     }),
   );
-  assert.ok(judgeHtml.includes("Become × 知乎核心张力 · 拆解高赞隐含前提"));
-  assert.ok(judgeHtml.includes("原帖流行说法"));
+  assert.ok(judgeHtml.includes("Become × 知乎核心张力 · 常见说法拆解（编辑归纳）"));
+  assert.ok(judgeHtml.includes("常见流行说法"));
   assert.ok(judgeHtml.includes("它悄悄省略的前提"));
+});
+
+test("IA-01..IA-07: external judge integrity audit fixes & honest session finish roadmap", () => {
+  // IA-01: Adversarial inverted prose MUST score 0 (needs_work, eligible: false) in both Judge sandboxes
+  const judgeInverted =
+    "每日复位就能保证长期收益一定是2倍。震荡不会产生任何亏损。说明书完全不用看。";
+  const invRes = runJudgeLeverageCheck(judgeInverted);
+  assert.equal(invRes.verdict, "needs_work");
+  assert.equal(invRes.eligible, false);
+  assert.equal(invRes.quantized.score, 0);
+  assert.equal(invRes.quantized.tier, "starting");
+  assert.ok(invRes.criteria.every((c) => c.status === "needs_work"));
+
+  const profitInverted = runJudgeQuoteCheck(
+    "营收等于利润。净利润就是现金流。现金流量表不用看。",
+  );
+  assert.equal(profitInverted.verdict, "needs_work");
+  assert.equal(profitInverted.eligible, false);
+  assert.equal(profitInverted.quantized.score, 0);
+  assert.ok(profitInverted.criteria.every((c) => c.status === "needs_work"));
+
+  // Legitimate strong, negated-phrasing & partial presets still evaluate accurately
+  assert.equal(runJudgeLeverageCheck(JUDGE_LEV_GRADING_PRESETS.strong.prose).quantized.score, 100);
+  assert.equal(
+    runJudgeLeverageCheck(
+      "每日复位不能保证长期 2 倍收益。震荡会产生波动率损耗导致亏损。不适合长期持有，需核验说明书规则。",
+    ).quantized.score,
+    100,
+  );
+  assert.equal(runJudgeLeverageCheck(JUDGE_LEV_GRADING_PRESETS.partial.prose).quantized.tier, "partial");
+  assert.equal(runJudgeQuoteCheck(JUDGE_GRADING_PRESETS.strong.prose).quantized.score, 100);
+
+  // IA-04: Single Lv.1 node + 1 retained recall MUST NOT catapult learner straight to global Lv.4
+  const allNodes = getAllFinanceNodes();
+  let clock = 1_710_000_000_000;
+  const db = new LearningStore(":memory:", () => clock);
+  try {
+    const sid = db.command("local", "ia-c1", "create", null, {
+      nodeId: "FIN-INFLATION",
+      instantStart: true,
+    }).id;
+    db.command("local", "ia-d1", "diagnose", sid, {
+      text: "直觉选择 A：本金安全",
+      instantGuide: true,
+    });
+    const s = db.get("local", sid);
+    const checks = s.guide!.story!.checks;
+    db.command("local", "ia-s1", "story", sid, {
+      practiceId: s.practiceId,
+      step: 3,
+      checkId: checks[0].id,
+      choice: checks[0].recommended,
+    });
+    db.command("local", "ia-s2", "story", sid, {
+      practiceId: s.practiceId,
+      step: 4,
+      checkId: checks[1].id,
+      choice: checks[1].recommended,
+      collectLens: true,
+    });
+    const crit = s.grounding!.node.rubric.criteria;
+    const tLease = db.begin("local", sid, "transfer", "ia-tr1", {});
+    db.commit(
+      "local",
+      sid,
+      tLease.token!,
+      {
+        transfer: {
+          ...transfer,
+          task: {
+            ...transfer.task,
+            title: "定期存款真实购买力辨析",
+            context: "储户计划把五十万拆迁款全部存入五年期固定定期存款。",
+            material: "银行宣传五年定存年化利率两厘且绝对保本，而同期当地消费物价年均上涨三点五。",
+            question: "只看本金安全与名义利息，这笔五年存款计划忽略了哪一层购买力折损？",
+            operation: "analyze real purchasing power",
+            representation: "deposit schedule",
+            criteria: crit,
+          },
+        },
+        review,
+        sourceIds: s.guideSourceIds!,
+      },
+      stamp,
+    );
+    // First test IA-02: FAILED attempt MUST NOT claim "现在掌握" and MUST surface unmet gaps + session finish card
+    const failAtt = db.command("local", "ia-sub-fail", "submit", sid, {
+      taskId: db.get("local", sid).task!.id,
+      text: "我觉得定存绝对不会缩水。",
+      learnerProse: "我觉得定存绝对不会缩水。",
+    }).attemptId!;
+    const evFail = db.begin("local", sid, "evaluate", "ia-ev-fail", {
+      attemptId: failAtt,
+    });
+    db.commit(
+      "local",
+      sid,
+      evFail.token!,
+      {
+        judgment: {
+          criteria: crit.map((c) => ({
+            id: c.id,
+            status: "needs_work",
+            quote: "",
+            feedback: "忽略了通胀侵蚀。",
+          })),
+          expression: "简略",
+          nextAction: "重算真实购买力",
+        },
+      },
+      stamp,
+    );
+    const progBeforePass = deriveLearnerProgress(allNodes, db.list("local"), clock);
+    const failedHtml = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(db.get("local", sid)),
+        progress: progBeforePass,
+        run: async () => {},
+        busy: false,
+        onFinishToExplore: () => {},
+        onOpenGrowth: () => {},
+      }),
+    );
+    assert.equal(failedHtml.includes("现在掌握的核心框架"), false);
+    assert.equal(failedHtml.includes("5 分钟前"), false);
+    assert.ok(failedHtml.includes("尚未完全过关"));
+    assert.ok(failedHtml.includes("以下要点本次尚未证成"));
+    assert.ok(failedHtml.includes("我觉得定存绝对不会缩水。"));
+    assert.ok(failedHtml.includes("本轮收官 · 学习路线图位置"));
+    assert.ok(failedHtml.includes("完成本次学习，返回首页"));
+    assert.ok(failedHtml.includes("查看我的成长档案"));
+
+    // Now pass 1 node + pass 24h recall on that SAME single Lv.1 node -> MUST stay Lv.1 (not leapfrog to Lv.4!)
+    const sid2 = db.command("local", "ia-c2", "create", null, {
+      nodeId: "FIN-INFLATION",
+      instantStart: true,
+    }).id;
+    db.command("local", "ia-d2", "diagnose", sid2, {
+      text: "直觉选择 B",
+      instantGuide: true,
+    });
+    const s2 = db.get("local", sid2);
+    const c2 = s2.guide!.story!.checks;
+    db.command("local", "ia-s2a", "story", sid2, {
+      practiceId: s2.practiceId,
+      step: 3,
+      checkId: c2[0].id,
+      choice: c2[0].recommended,
+    });
+    db.command("local", "ia-s2b", "story", sid2, {
+      practiceId: s2.practiceId,
+      step: 4,
+      checkId: c2[1].id,
+      choice: c2[1].recommended,
+      collectLens: true,
+    });
+    const t2 = db.begin("local", sid2, "transfer", "ia-tr2", {});
+    db.commit(
+      "local",
+      sid2,
+      t2.token!,
+      {
+        transfer: {
+          ...transfer,
+          task: {
+            ...transfer.task,
+            title: "长期教育金通胀折算",
+            context: "家长为新生儿预留了一笔十年后使用的海外本科留学预算。",
+            material: "理财经理建议买入固定年息两厘的大额存单，但过去十年海外学费年均涨幅超过四厘。",
+            question: "面对学费涨幅快于存款利率的情况，十年后这笔预算的真实支付能力会怎样变化？",
+            operation: "compute real yield",
+            representation: "education savings",
+            criteria: crit,
+          },
+        },
+        review,
+        sourceIds: s2.guideSourceIds!,
+      },
+      stamp,
+    );
+    const passAtt = db.command("local", "ia-sub-pass", "submit", sid2, {
+      taskId: db.get("local", sid2).task!.id,
+      text: "名义利率低于通胀率时真实购买力缩水。",
+      learnerProse: "名义利率低于通胀率时真实购买力缩水。",
+    }).attemptId!;
+    const evPass = db.begin("local", sid2, "evaluate", "ia-ev-pass", {
+      attemptId: passAtt,
+    });
+    db.commit(
+      "local",
+      sid2,
+      evPass.token!,
+      {
+        judgment: {
+          criteria: crit.map((c) => ({
+            id: c.id,
+            status: "met",
+            quote: "名义利率低于通胀率时真实购买力缩水。",
+            feedback: "到位",
+          })),
+          expression: "清晰",
+          nextAction: "继续",
+        },
+      },
+      stamp,
+    );
+    const recallId = db.get("local", sid2).recalls[0].id;
+    clock += RECALL_INTERVAL + 1000;
+    const rSid = db.command("local", "ia-rc", "recall", sid2, { recallId }).id;
+    const rt = db.begin("local", rSid, "transfer", "ia-rtr", {});
+    db.commit(
+      "local",
+      rSid,
+      rt.token!,
+      {
+        transfer: {
+          ...transfer,
+          task: {
+            ...transfer.task,
+            title: "养老金购买力隔日复验",
+            outputForm: transferForm(
+              db.get("local", rSid).guide?.practice.outputForm || "critique",
+            ),
+            context: "退休家庭持有大量零息活期现金以备未来十五年医疗与日常开支。",
+            material: "即便账户账面数字一分未少，若医疗服务和护理价格年均走高四个百分点，十五年后实际可购买的服务量将大幅缩水。",
+            question: "如何用名义利率与通胀率的关系，向家人解释现金账面不亏不等于生活水平不降？",
+            operation: "evaluate inflation impact on pension",
+            representation: "retirement budget",
+            criteria: crit,
+          },
+        },
+        review,
+        sourceIds: s2.guideSourceIds!,
+      },
+      stamp,
+    );
+    const rAtt = db.command("local", "ia-rsub", "submit", rSid, {
+      taskId: db.get("local", rSid).task!.id,
+      text: "剔除通胀后实际利率为负，十年购买力下降。",
+      learnerProse: "剔除通胀后实际利率为负，十年购买力下降。",
+    }).attemptId!;
+    const rEv = db.begin("local", rSid, "evaluate", "ia-rev", {
+      attemptId: rAtt,
+    });
+    db.commit(
+      "local",
+      rSid,
+      rEv.token!,
+      {
+        judgment: {
+          criteria: crit.map((c) => ({
+            id: c.id,
+            status: "met",
+            quote: "剔除通胀后实际利率为负，十年购买力下降。",
+            feedback: "稳定复现",
+          })),
+          expression: "清晰",
+          nextAction: "完成",
+        },
+      },
+      stamp,
+    );
+    const progAfterOneRetained = deriveLearnerProgress(allNodes, db.list("local"), clock);
+    assert.equal(progAfterOneRetained.levelProfile.retainedTotal, 1);
+    assert.equal(progAfterOneRetained.levelProfile.verifiedTotal, 1);
+    assert.equal(progAfterOneRetained.levelProfile.current, 1);
+  } finally {
+    db.close();
+  }
+
+  // IA-05: evaluateStructuredChoices NEVER fabricates "已主动排除该误区" for unchecked traps and labels recognition mode honestly
+  const structuredEval = evaluateStructuredChoices(
+    {
+      title: "test",
+      context: "ctx",
+      material: "mat",
+      question: "q",
+      outputForm: "critique",
+      representation: "rep",
+      operation: "op",
+      criteria: [
+        { id: "c1", description: "d1", critical: true },
+        { id: "c2", description: "d2", critical: true },
+      ],
+      reference: "ref",
+      resourceNote: "note",
+      stanceOptions: ["A", "B"],
+      recommendedStance: "A",
+      diagnosticOptions: [
+        { id: "o1", text: "正确依据一", isTrap: false, why: "理由一" },
+        { id: "o2", text: "混淆陷阱一", isTrap: true, why: "陷阱一" },
+      ],
+    },
+    "A",
+    ["o1"],
+    false,
+  );
+  assert.equal(structuredEval.verdict, "pass");
+  assert.equal(JSON.stringify(structuredEval).includes("已主动排除该误区"), false);
+  assert.ok(structuredEval.expression.includes("结构化选项辨识"));
+
+  // IA-06: FIN-APR-IRR hook question is credit-card aligned (not savings insurance)
+  const aprNode = allNodes.find((n) => n.id === "FIN-APR-IRR")!;
+  assert.ok(aprNode.zhihuHook?.title.includes("信用卡"));
+
+  // IA-07: 0% installment fee calculates exact 0 fee & 0% IRR (never clamped up to 0.05%)
+  const zeroIrr = simulateInstallmentIrr(0, 12, 12000);
+  assert.equal(zeroIrr.nominalAnnualPct, 0);
+  assert.equal(zeroIrr.effectiveAprPct, 0);
+  assert.equal(zeroIrr.totalFee, 0);
+  assert.equal(zeroIrr.totalFeeOn12k, 0);
+  assert.equal(zeroIrr.monthlyPayment, 1000);
 });

@@ -249,13 +249,13 @@ export default function Explore({
         </strong>
         {debateHook && (
           <span className="featured-debate-quote">
-            <em>知乎高赞争议</em>
+            <em>常见流行说法 · 编辑归纳</em>
             {debateHook.popularClaim}
           </span>
         )}
         {n.zhihuHook && (
           <span className="zhihu-chip">
-            {isFeatured ? "拆解这条高赞观点的隐含前提 →" : `知乎 · ${n.zhihuHook.title}`}
+            {isFeatured ? "拆解这条流行说法的隐含前提 →" : `知乎 · ${n.zhihuHook.title}`}
           </span>
         )}
         {!isFeatured && n.prerequisites.length > 0 && (
@@ -556,7 +556,9 @@ export default function Explore({
                     disabled={busy || voiceBusy || !configured}
                     onClick={() =>
                       void run("create", null, {
-                        topic: `${q.title} ${q.questionUrl || q.url}`,
+                        topic: q.excerpt
+                          ? `${q.title}\n社区公开摘要：${q.excerpt}\n${q.questionUrl || q.url}`
+                          : `${q.title} ${q.questionUrl || q.url}`,
                         preferences: { minutes, depth },
                       })
                     }

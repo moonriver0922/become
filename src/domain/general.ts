@@ -647,15 +647,6 @@ export function evaluateStructuredChoices(
         quote: opt.text,
         feedback: "这条是混淆项：" + opt.why,
       });
-    } else {
-      criteria.push({
-        id: "trap-" + opt.id,
-        description: "避开混淆项：" + opt.text,
-        critical: false,
-        status: "met",
-        quote: "已主动排除该误区",
-        feedback: "没被误区带偏：" + opt.why,
-      });
     }
   }
 
@@ -674,18 +665,19 @@ export function evaluateStructuredChoices(
     summary:
       verdict === "pass"
         ? assisted
-          ? "核心判断与依据全部挑准，换道新题独立完成即可点亮该节点。"
-          : "判断准确且避开了全部混淆项，独立应用通过。"
+          ? "结构化辨识已选准立场与核心依据（未误选干扰项），换道新题无辅助完成即可计入节点记录。"
+          : "结构化辨识通过：从备选项中选准了核心立场与依据，且未误选干扰项（若想验证独立自主表述，可展开补充 1–2 句自己的话）。"
         : pickedAllOptions
           ? "勾选了全部选项（包含混淆项），请重新甄别哪几条真正站得住。"
           : verdict === "needs_work"
             ? "踩进了混淆项或核心判断有偏差，先看下方标红项再试一道新题。"
             : "方向不错，但还漏掉了一两条核心依据。",
     criteria,
-    expression: "",
+    expression:
+      "评估模式：结构化选项辨识（0 打字快检，验证的是备选项辨认能力；如需验证独立原话表述，可在提交前补充 1–2 句自己的理由）。",
     nextAction:
       verdict === "pass"
-        ? "这套判断已经可以直接整理成知乎回复，或顺着路径进入下一阶。"
+        ? "你已完成本轮辨识检验，可在下方收官卡片结束本次学习，或补充自己的话整理成知乎回复。"
         : pickedAllOptions
           ? "不要全选：只勾真正拆穿漏洞的依据，把似是而非的混淆项剔除。"
           : "对照下方红色差异项理清误区，点「换一道题」重新独立验证。",

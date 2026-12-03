@@ -13,6 +13,7 @@ import {
   DEFAULT_COUNTER_QUESTIONS,
   getNodeDebateHook,
 } from "../../src/domain/debate-hooks";
+import type { LearnerProgressSummary } from "../../src/domain/learner-model";
 import type { Run } from "./types";
 import Answer from "./Answer";
 import AssessmentResult from "./AssessmentResult";
@@ -368,9 +369,9 @@ function StoryCardDeck({
           </div>
           {debateHook && (
             <div className="debate-premise-card">
-              <span className="eyebrow">拆开原帖高赞观点里的隐含前提</span>
+              <span className="eyebrow">拆开常见说法里的隐含前提（编辑归纳）</span>
               <p className="debate-claim-line">
-                <strong>流行说法：</strong>
+                <strong>常见流行说法：</strong>
                 {debateHook.popularClaim}
               </p>
               <p className="debate-premise-line">
@@ -867,13 +868,17 @@ function ScaffoldedIndependent({
 
 export default function Studio({
   session: s,
+  progress,
   run,
   busy,
   configured = true,
   onFetchZhihuAnswers,
   onSideQuestion,
+  onFinishToExplore,
+  onOpenGrowth,
 }: {
   session: PublicSession;
+  progress?: LearnerProgressSummary;
   run: Run;
   busy: boolean;
   configured?: boolean;
@@ -882,6 +887,8 @@ export default function Studio({
     limit?: number,
   ) => Promise<ZhihuAnswerSummaryResult | undefined>;
   onSideQuestion?: SideQuestionHandler;
+  onFinishToExplore?: () => void;
+  onOpenGrowth?: () => void;
 }) {
   const [extraPractice, setExtraPractice] = useState(false);
   const [debate, setDebate] = useState<ZhihuAnswerSummaryResult | null>(null);
@@ -1091,7 +1098,7 @@ export default function Studio({
         <div className="panel diagnostic-panel">
           {debateHook && (
             <div className="card0-debate-banner">
-              <span className="eyebrow">知乎高赞常见观点 · 先听再判</span>
+              <span className="eyebrow">常见流行说法 · 编辑归纳 · 先听再判</span>
               <p>{debateHook.popularClaim}</p>
             </div>
           )}
@@ -1355,7 +1362,7 @@ export default function Studio({
                 expression={a.assessment.expression}
               />
 
-              {(s.diagnosis.trim() || s.mentalLens) && (() => {
+              {(() => {
                 const unlockedTerms = extractGlossaryTerms(
                   [
                     s.mentalLens?.corePrinciple || "",
@@ -1366,35 +1373,89 @@ export default function Studio({
                   ],
                   4,
                 );
+                const passed = a.assessment.verdict === "pass";
+                const usedProse = Boolean(a.learnerProse?.trim());
+                const elapsedMin = Math.round(
+                  Math.max(0, a.createdAt - s.createdAt) / 60000,
+                );
+                const elapsedLabel =
+                  elapsedMin >= 1 ? ` · 本次用时约 ${elapsedMin} 分钟` : "";
+                const userAnswerText =
+                  a.learnerProse?.trim() ||
+                  (a.selectedCheckpoints && a.selectedCheckpoints.length > 0
+                    ? `选出的依据：${a.selectedCheckpoints.join("；")}`
+                    : a.text.trim());
                 return (
-                  <div className="mastery-recap-card" role="region" aria-label="本次认知升级对照">
-                    <span className="eyebrow">本次认知对照 · 5 分钟前 vs 现在</span>
+                  <div
+                    className="mastery-recap-card"
+                    role="region"
+                    aria-label="本次前后作答对照"
+                  >
+                    <span className="eyebrow">
+                      本次前后对照 · 起点直觉 vs 本次实际作答{elapsedLabel}
+                    </span>
                     <div className="recap-grid">
                       <div className="recap-col recap-before">
-                        <span className="recap-label">起点的初始直觉</span>
+                        <span className="recap-label">起点的初始直觉（你的原话）</span>
                         <p>{s.diagnosis.trim() || "直接进入机制拆解"}</p>
                       </div>
-                      <div className="recap-col recap-after">
-                        <span className="recap-label">现在掌握的核心框架</span>
-                        {s.mentalLens ? (
-                          <p>
-                            <strong>{s.mentalLens.title}：</strong>
-                            <HighlightedText text={s.mentalLens.corePrinciple} />
+                      <div
+                        className={
+                          "recap-col " + (passed ? "recap-after" : "recap-pending")
+                        }
+                      >
+                        <span className="recap-label">
+                          {passed
+                            ? a.assessment.eligible
+                              ? usedProse
+                                ? "本次检验 · 你的实际作答（自主表述通过）"
+                                : "本次检验 · 你的实际作答（结构化辨识通过）"
+                              : "本次检验 · 你的实际作答（辅助下答对·待独立复检）"
+                            : "本次检验 · 你的实际作答（尚未完全过关）"}
+                        </span>
+                        {a.stance && (
+                          <p className="recap-user-stance">
+                            <strong>你的判断：</strong>
+                            {a.stance}
                           </p>
-                        ) : (
-                          <p>{s.plan?.goal || s.topic}</p>
                         )}
-                        {s.guide?.story?.caseWalkthrough?.title && (
-                          <p className="recap-case-ref">
-                            现实案例锚点：{s.guide.story.caseWalkthrough.title}
-                          </p>
+                        <p>{userAnswerText}</p>
+                        {!passed && quantized.gaps.length > 0 && (
+                          <div className="recap-unmet-box">
+                            <span className="recap-unmet-title">
+                              以下要点本次尚未证成：
+                            </span>
+                            <ul>
+                              {quantized.gaps.slice(0, 3).map((g) => (
+                                <li key={g.id}>{g.description}</li>
+                              ))}
+                            </ul>
+                          </div>
                         )}
                       </div>
                     </div>
+                    {(s.mentalLens || s.guide?.story?.caseWalkthrough?.title) && (
+                      <div className="recap-ref-divider">
+                        <span className="recap-label">
+                          本课参考框架（教材对照，不代表自动掌握）
+                        </span>
+                        {s.mentalLens && (
+                          <p className="recap-case-ref">
+                            <strong>{s.mentalLens.title}：</strong>
+                            <HighlightedText text={s.mentalLens.corePrinciple} />
+                          </p>
+                        )}
+                        {s.guide?.story?.caseWalkthrough?.title && (
+                          <p className="recap-case-ref">
+                            现实案例参考：{s.guide.story.caseWalkthrough.title}
+                          </p>
+                        )}
+                      </div>
+                    )}
                     {unlockedTerms.length > 0 && (
                       <div className="recap-terms">
                         <span className="recap-label">
-                          本次带走的术语词条（点击查看释义与维基百科）
+                          本课涉及的术语词条（点击查看释义与维基百科）
                         </span>
                         <div className="recap-term-list">
                           {unlockedTerms.map((entry) => (
@@ -1489,10 +1550,104 @@ export default function Studio({
                 />
               </details>
 
-              <div className="actions">
-                <button disabled={busy} onClick={() => void run("retry", s.id)}>
-                  再换一个新场景
-                </button>
+              <div
+                className="session-finish-card"
+                role="region"
+                aria-label="本轮学习收官与当前路线图位置"
+              >
+                <div className="finish-head">
+                  <div>
+                    <span className="eyebrow">本轮收官 · 学习路线图位置</span>
+                    <h3>
+                      {a.assessment.verdict === "pass"
+                        ? "这一轮已经可以告一段落"
+                        : "本轮记录已保存，可先收尾或换题巩固"}
+                    </h3>
+                  </div>
+                  <span className="pill status-pill">
+                    {a.assessment.verdict === "pass" && a.assessment.eligible
+                      ? a.learnerProse?.trim()
+                        ? "独立表述已记录"
+                        : "结构化辨识已记录"
+                      : a.assessment.verdict === "pass"
+                        ? "辅助通过·待独立复检"
+                        : "本次未过关·未计入通过"}
+                  </span>
+                </div>
+                <p className="finish-summary">
+                  本轮完成主题：<strong>{s.plan?.title || s.topic}</strong>
+                  {s.recalls.some((r) => !r.completedAt) && (
+                    <>
+                      {" "}
+                      · 已预约 24 小时后隔天回访（
+                      {new Date(
+                        s.recalls.find((r) => !r.completedAt)!.dueAt,
+                      ).toLocaleString("zh-CN", {
+                        month: "numeric",
+                        day: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                      解锁）
+                    </>
+                  )}
+                </p>
+
+                {progress && (
+                  <div className="finish-roadmap-block">
+                    <div className="finish-roadmap-strip" aria-label="四阶学习路线图进度">
+                      {progress.levelProfile.levels.map((lv) => (
+                        <div
+                          key={lv.level}
+                          className={
+                            "finish-roadmap-step " +
+                            (lv.level === progress.levelProfile.current
+                              ? "current"
+                              : lv.level < progress.levelProfile.current
+                                ? "completed"
+                                : "")
+                          }
+                        >
+                          <span className="roadmap-lv">Lv.{lv.level}</span>
+                          <strong>{lv.subtitle}</strong>
+                          <span className="roadmap-count">
+                            {lv.verifiedCount} / {lv.totalNodes}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="subtle finish-roadmap-note">
+                      当前位于 <strong>{progress.levelProfile.title}</strong>（已验证{" "}
+                      {progress.levelProfile.verifiedTotal} / {progress.nodes.length}{" "}
+                      个主题）· {progress.levelProfile.nextMilestoneText}
+                    </p>
+                  </div>
+                )}
+
+                <div className="finish-actions">
+                  {onFinishToExplore && (
+                    <button type="button" onClick={onFinishToExplore}>
+                      完成本次学习，返回首页
+                    </button>
+                  )}
+                  {onOpenGrowth && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={onOpenGrowth}
+                    >
+                      查看我的成长档案 →
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={busy}
+                    onClick={() => void run("retry", s.id)}
+                  >
+                    再换一个新场景巩固
+                  </button>
+                </div>
               </div>
             </>
           )}

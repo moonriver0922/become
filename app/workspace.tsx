@@ -350,11 +350,17 @@ export default function Become() {
         ) : page === "studio" && session ? (
           <Studio
             session={session}
+            progress={state.progress}
             run={run}
             busy={busy || !!session.pending}
             configured={state.config.configured}
             onFetchZhihuAnswers={fetchZhihuAnswers}
             onSideQuestion={askSideQuestion}
+            onFinishToExplore={() => {
+              setId(null);
+              setPage("explore");
+            }}
+            onOpenGrowth={() => setPage("growth")}
           />
         ) : (
           <Explore

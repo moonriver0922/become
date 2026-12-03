@@ -235,6 +235,12 @@ export const JUDGE_LEV_ANTI_RESKIN = {
 };
 
 export const JUDGE_LEV_GRADING_PRESETS = {
+  inverted: {
+    label: "反例测试（完全答反 → 0 分）",
+    stance: "站得住：只要三年大方向看对，两倍杠杆必然拿到双倍收益",
+    prose:
+      "每日复位就能保证长期收益一定是2倍。震荡不会产生任何亏损。说明书完全不用看。",
+  },
   weak: {
     label: "空泛作答（~25%）",
     stance: "站不住：单日杠杆不能长期外推为固定两倍，震荡会持续侵蚀净值",
@@ -253,56 +259,131 @@ export const JUDGE_LEV_GRADING_PRESETS = {
   },
 };
 
+function splitSandboxClauses(prose: string): string[] {
+  return prose
+    .split(/[。！？；\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function isQuotedAttribution(clause: string): boolean {
+  return /^(?:快讯|原帖|高赞|评论|很多人|有人|原文)?(?:错误地|直接)?(?:把|误以为|误把|错把|声称)/.test(
+    clause,
+  );
+}
+
+function evaluateSandboxCriterion(
+  clauses: string[],
+  positivePatterns: RegExp[],
+  contradictionPatterns: RegExp[],
+): { status: "met" | "undetermined" | "needs_work"; quote: string } {
+  for (const clause of clauses) {
+    const subclauses = clause
+      .split(/[，,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const sub of subclauses) {
+      if (isQuotedAttribution(sub)) continue;
+      for (const re of contradictionPatterns) {
+        if (re.test(sub)) {
+          return { status: "needs_work", quote: sub };
+        }
+      }
+    }
+  }
+  for (const clause of clauses) {
+    for (const re of positivePatterns) {
+      const m = clause.match(re);
+      if (m?.[0]) {
+        return { status: "met", quote: m[0] };
+      }
+    }
+  }
+  return { status: "undetermined", quote: "" };
+}
+
 export function runJudgeLeverageCheck(prose: string): JudgeEvalPreview {
   const clean = prose.trim();
-  const findQuote = (patterns: RegExp[]): string => {
-    for (const re of patterns) {
-      const m = clean.match(re);
-      if (m?.[0]) return m[0];
-    }
-    return "";
-  };
-  const q1 = findQuote([
-    /[^，。；！？\n]*(?:每日复位|单日复位|单日|复位|多日)[^，。；！？\n]*(?:倍数|2\s*倍|杠杆|累计|长期)[^，。；！？\n]*/,
-    /[^，。；！？\n]*(?:单日|长期)[^，。；！？\n]*(?:每日复位|复位|不等于|不是)[^，。；！？\n]*/,
-  ]);
-  const q2 = findQuote([
-    /[^，。；！？\n]*(?:波动率损耗|波动损耗|复利衰减|震荡)[^，。；！？\n]*(?:亏|损|衰减|平盘|原点|本金)[^，。；！？\n]*/,
-    /[^，。；！？\n]*(?:平盘|原点|震荡)[^，。；！？\n]*(?:波动率损耗|复利衰减|亏损)[^，。；！？\n]*/,
-  ]);
-  const q3 = findQuote([
-    /[^，。；！？\n]*(?:不适合.*长期|长期.*持有|边界|核验|回撤|复位规则|说明书)[^，。；！？\n]*/,
-  ]);
+  const clauses = splitSandboxClauses(clean);
+
+  const c1 = evaluateSandboxCriterion(
+    clauses,
+    [
+      /(?:每日复位|单日复位|每天复位|每天重新|单日杠杆)[^。！？；\n]*(?:只跟踪|只保证|只锚定|不是|不等于|不能.*长期|偏离|非长期|而非|重新计算)/,
+      /(?:只跟踪|只锚定|不是|不等于|不能)[^。！？；\n]*(?:每日复位|单日复位|多日\s*2\s*倍|长期.*2\s*倍|长期.*两倍|固定两倍)/,
+    ],
+    [
+      /(?:每日|单日)?复位[^，。；！？\n不非未没]{0,18}(?<![不非未没])(?:保证|确保|一定|必然|就能|可以|锁定|稳拿)[^，。；！？\n]{0,14}(?:长期|多日|2\s*倍|两倍|双倍|收益)/,
+      /(?:长期|多日|三年|五年)[^，。；！？\n不非未没]{0,14}(?<![不非未没])(?:一定是|必然是|稳拿|保证|确保)[^，。；！？\n]{0,8}(?:2\s*倍|两倍|双倍)/,
+      /(?:单日|每日)[^，。；！？\n不非未没]{0,10}(?:2\s*倍|两倍|杠杆)[^，。；！？\n不非未没]{0,10}(?<![不非未没])(?:等于|就是|等同于)[^，。；！？\n]{0,8}(?:长期|多日)/,
+    ],
+  );
+
+  const c2 = evaluateSandboxCriterion(
+    clauses,
+    [
+      /(?:波动率损耗|波动损耗|复利衰减|震荡)[^。！？；\n]*(?:产生|带来|造成|导致|出现|就会|也会|仍可能|持续|侵蚀|缩水)[^。！？；\n]*(?:亏|损|衰减|侵蚀|缩水|本金)/,
+      /[^。！？；\n]*(?:波动率损耗|波动损耗|复利衰减)[^。！？；\n]*/,
+    ],
+    [
+      /(?:震荡|波动|损耗|复利)[^，。；！？\n]{0,14}(?:不会|没有|不可能|绝不|无任何|不影响|无关)[^，。；！？\n]{0,12}(?:亏|损|衰减|侵蚀|缩水|影响)/,
+      /(?:不会|没有|不可能|绝不)[^，。；！？\n]{0,8}(?:产生|带来|导致|出现)[^，。；！？\n]{0,10}(?:亏|损|波动率损耗|衰减)/,
+      /(?:平盘|回原点|回到起点)[^，。；！？\n不非未没]{0,10}(?<![不非未没])(?:一定|必然|肯定|不会亏|同步回本)/,
+    ],
+  );
+
+  const c3 = evaluateSandboxCriterion(
+    clauses,
+    [
+      /[^。！？；\n]*(?:不适合|不能|不宜|慎用|不要)[^。！？；\n]{0,12}(?:长期|长拿|底仓)[^。！？；\n]*/,
+      /[^。！？；\n]*(?:必须|先|需要|应该|应当|务必)[^。！？；\n]{0,10}(?:核验|核对|查看|看清|了解|明确)[^。！？；\n]{0,16}(?:规则|边界|回撤|说明书|复位)[^。！？；\n]*/,
+    ],
+    [
+      /(?:说明书|规则|条款|回撤|边界)[^，。；！？\n]{0,12}(?:不用看|不必看|不需要看|不用管|无所谓|没必要|无需看)/,
+      /(?:不用看|不必看|不需要看|无需看)[^，。；！？\n]{0,12}(?:说明书|规则|条款)/,
+      /(?<![不非未没莫别勿])(?:适合|可以放心|建议|完全可以)[^，。；！？\n]{0,8}(?:长期持有|长拿|当底仓|拿三年|拿五年|闭眼拿)/,
+    ],
+  );
+
   const criteria: JudgeEvalPreview["criteria"] = [
     {
       id: "jl-1",
       description: "解释【每日复位】机制，区分单日倍数与长期累计",
       critical: true,
-      status: q1 ? "met" : "undetermined",
-      quote: q1,
-      feedback: q1
-        ? "点破了单日复位机制，没有把单日 2x 外推成长期 2x。"
-        : "原话未解释单日杠杆每天重新调整基数（每日复位）的机制。",
+      status: c1.status,
+      quote: c1.quote,
+      feedback:
+        c1.status === "met"
+          ? "点破了单日复位机制，没有把单日 2x 外推成长期 2x。"
+          : c1.status === "needs_work"
+            ? "结论相反：每日复位只锚定单日涨跌幅，绝不保证长期多日固定 2 倍收益。"
+            : "原话未解释单日杠杆每天重新调整基数（每日复位）的机制。",
     },
     {
       id: "jl-2",
       description: "指出震荡行情下的【波动率损耗 / 复利衰减】",
       critical: true,
-      status: q2 ? "met" : "undetermined",
-      quote: q2,
-      feedback: q2
-        ? "清晰指出了高波动震荡会带来复利衰减与隐形亏损。"
-        : "缺少震荡导致基数缩水、标的回原点仍亏钱的机制说明。",
+      status: c2.status,
+      quote: c2.quote,
+      feedback:
+        c2.status === "met"
+          ? "清晰指出了高波动震荡会带来复利衰减与隐形亏损。"
+          : c2.status === "needs_work"
+            ? "结论相反：震荡行情下的基数缩水会产生复利衰减，标的平盘时账户仍可能亏损。"
+            : "缺少震荡导致基数缩水、标的回原点仍亏钱的机制说明。",
     },
     {
       id: "jl-3",
       description: "给出【不适合长期持有】的风险边界与核验项",
       critical: true,
-      status: q3 ? "met" : "undetermined",
-      quote: q3,
-      feedback: q3
-        ? "明确了不适合无脑长期持有及具体的核验方向。"
-        : "缺少清晰的持有边界或买入前需要核验的产品规则/波动边界。",
+      status: c3.status,
+      quote: c3.quote,
+      feedback:
+        c3.status === "met"
+          ? "明确了不适合长期持有及具体的规则核验方向。"
+          : c3.status === "needs_work"
+            ? "结论相反：杠杆产品不适合盲目长期持有，买入前必须核验说明书中的复位规则与回撤边界。"
+            : "缺少清晰的持有边界或买入前需要核验的产品规则/波动边界。",
     },
   ];
   const allMet = criteria.every((c) => c.status === "met");
@@ -501,7 +582,7 @@ export type JudgeEvalPreview = {
     id: string;
     description: string;
     critical: boolean;
-    status: "met" | "undetermined";
+    status: "met" | "undetermined" | "needs_work";
     quote: string;
     feedback: string;
   }[];
@@ -509,54 +590,80 @@ export type JudgeEvalPreview = {
 
 export function runJudgeQuoteCheck(prose: string): JudgeEvalPreview {
   const clean = prose.trim();
-  const findQuote = (patterns: RegExp[]): string => {
-    for (const re of patterns) {
-      const m = clean.match(re);
-      if (m?.[0]) return m[0];
-    }
-    return "";
-  };
-  const q1 = findQuote([
-    /[^，。；！？\n]*(?:营收|收入)[^，。；！？\n]*(?:利润|成本|费用)[^，。；！？\n]*/,
-    /[^，。；！？\n]*(?:利润)[^，。；！？\n]*(?:营收|收入)[^，。；！？\n]*/,
-  ]);
-  const q2 = findQuote([
-    /[^，。；！？\n]*(?:净利润|盈利|利润)[^，。；！？\n]*(?:现金流|现金)[^，。；！？\n]*/,
-    /[^，。；！？\n]*(?:现金流|现金)[^，。；！？\n]*(?:净利润|盈利|利润)[^，。；！？\n]*/,
-  ]);
-  const q3 = findQuote([
-    /[^，。；！？\n]*(?:核查|核对|查看|缺少|无法判断|现金流量表|应收账款|存货)[^，。；！？\n]*/,
-  ]);
+  const clauses = splitSandboxClauses(clean);
+
+  const c1 = evaluateSandboxCriterion(
+    clauses,
+    [
+      /[^，。；！？\n]*(?:营收|收入)[^，。；！？\n]*(?:不等于|不是|不等同于|不同于|扣除成本|减去费用)[^，。；！？\n]*(?:利润|净利润)[^，。；！？\n]*/,
+      /[^，。；！？\n]*(?:利润)[^，。；！？\n]*(?:不等于|不是|不同于)[^，。；！？\n]*(?:营收|收入)[^，。；！？\n]*/,
+    ],
+    [
+      /(?:营收|收入)[^，。；！？\n不非未没]{0,10}(?<![不非未没])(?:就是|等于|等同于|直接代表)[^，。；！？\n]{0,8}(?:利润|净利润|赚到)/,
+    ],
+  );
+
+  const c2 = evaluateSandboxCriterion(
+    clauses,
+    [
+      /[^，。；！？\n]*(?:净利润|盈利|利润)[^，。；！？\n]*(?:不等于|不是|不等同于|不能推出|不代表|还没.*收回)[^，。；！？\n]*(?:现金流|现金|到账|宽裕)[^，。；！？\n]*/,
+      /[^，。；！？\n]*(?:账面赚|利润增长)[^，。；！？\n]*(?:还没|未必|不代表)[^，。；！？\n]*(?:收回现金|现金)[^，。；！？\n]*/,
+    ],
+    [
+      /(?:净利润|盈利|利润)[^，。；！？\n不非未没]{0,10}(?<![不非未没])(?:就是|等于|等同于|必然意味着|肯定有)[^，。；！？\n]{0,8}(?:现金流|现金|到账|宽裕)/,
+    ],
+  );
+
+  const c3 = evaluateSandboxCriterion(
+    clauses,
+    [
+      /[^，。；！？\n]*(?:核查|核对|查看|缺少|无法判断)[^，。；！？\n]*(?:现金流量表|经营活动现金|应收账款|存货|资金)[^，。；！？\n]*/,
+    ],
+    [
+      /(?:现金流量表|应收账款|存货|报表)[^，。；！？\n]{0,10}(?:不用看|不必看|无需看|不用查|没必要)/,
+      /(?:不用看|不必看|无需查|不用管)[^，。；！？\n]{0,10}(?:现金流量表|应收账款|存货|报表)/,
+    ],
+  );
+
   const criteria: JudgeEvalPreview["criteria"] = [
     {
       id: "j-1",
       description: "区分【营收】与【净利润】口径",
       critical: true,
-      status: q1 ? "met" : "undetermined",
-      quote: q1,
-      feedback: q1
-        ? "拆清了收入增长与账面利润的区别。"
-        : "原话未区分营收与净利润，容易把收入高直接当成赚大钱。",
+      status: c1.status,
+      quote: c1.quote,
+      feedback:
+        c1.status === "met"
+          ? "拆清了收入增长与账面利润的区别。"
+          : c1.status === "needs_work"
+            ? "结论相反：营业收入扣除成本与费用后才是净利润，营收高不等于赚到钱。"
+            : "原话未区分营收与净利润，容易把收入高直接当成赚大钱。",
     },
     {
       id: "j-2",
       description: "区分【账面利润】与【经营现金流】",
       critical: true,
-      status: q2 ? "met" : "undetermined",
-      quote: q2,
-      feedback: q2
-        ? "点破了净利润不能独自推出现金充裕。"
-        : "缺少净利润与真实经营现金流的对比说明。",
+      status: c2.status,
+      quote: c2.quote,
+      feedback:
+        c2.status === "met"
+          ? "点破了净利润不能独自推出现金充裕。"
+          : c2.status === "needs_work"
+            ? "结论相反：权责发生制下的账面净利润并不等同于经营现金已实际到账。"
+            : "缺少净利润与真实经营现金流的对比说明。",
     },
     {
       id: "j-3",
       description: "指出【缺失边界】与下一步核验项",
       critical: true,
-      status: q3 ? "met" : "undetermined",
-      quote: q3,
-      feedback: q3
-        ? "给出了明确的报表核验方向与资料边界。"
-        : "缺少可执行的下一步核验指标（如现金流量表、应收账款）。",
+      status: c3.status,
+      quote: c3.quote,
+      feedback:
+        c3.status === "met"
+          ? "给出了明确的报表核验方向与资料边界。"
+          : c3.status === "needs_work"
+            ? "结论相反：判断资金是否宽裕必须核查现金流量表与应收账款，不能忽略。"
+            : "缺少可执行的下一步核验指标（如现金流量表、应收账款）。",
     },
   ];
   const allMet = criteria.every((c) => c.status === "met");

@@ -76,7 +76,7 @@ export default function JudgeTour({
     [nodes, profile],
   );
 
-  // Act 5 draft state
+  // Act 5 draft state: NEVER silently swap failing user prose with a pre-written winning sample
   const levDebateHook = getNodeDebateHook("FIN-LEVERAGE");
   const [copied, setCopied] = useState(false);
   const echoDraft = useMemo(
@@ -84,14 +84,26 @@ export default function JudgeTour({
       buildZhihuDraft({
         questionTitle: JUDGE_LEV_ORIGIN.title,
         popularClaim: levDebateHook?.popularClaim,
-        hiddenPremise: levDebateHook?.hiddenPremise,
+        hiddenPremise: graded.eligible ? levDebateHook?.hiddenPremise : null,
         stance: selectedStance,
-        checkpoints: JUDGE_LEV_STORY.lens.checkpoints.slice(0, 2),
-        reasoning: graded.eligible
-          ? prose
-          : JUDGE_LEV_GRADING_PRESETS.strong.prose,
+        checkpoints: graded.eligible
+          ? JUDGE_LEV_STORY.lens.checkpoints.slice(0, 2)
+          : [],
+        reasoning: prose.trim() || "（尚未填写个人论证）",
       }),
     [selectedStance, prose, graded.eligible, levDebateHook],
+  );
+  const sampleFormatDraft = useMemo(
+    () =>
+      buildZhihuDraft({
+        questionTitle: JUDGE_LEV_ORIGIN.title,
+        popularClaim: levDebateHook?.popularClaim,
+        hiddenPremise: levDebateHook?.hiddenPremise,
+        stance: JUDGE_LEV_GRADING_PRESETS.strong.stance,
+        checkpoints: JUDGE_LEV_STORY.lens.checkpoints.slice(0, 2),
+        reasoning: JUDGE_LEV_GRADING_PRESETS.strong.prose,
+      }),
+    [levDebateHook],
   );
 
   async function runProbe() {
@@ -104,7 +116,7 @@ export default function JudgeTour({
     }
   }
 
-  function applyPreset(kind: "weak" | "partial" | "strong") {
+  function applyPreset(kind: "inverted" | "weak" | "partial" | "strong") {
     const p = JUDGE_LEV_GRADING_PRESETS[kind];
     setSelectedStance(p.stance);
     setProse(p.prose);
@@ -180,9 +192,9 @@ export default function JudgeTour({
               </p>
               {levDebateHook && (
                 <div className="debate-premise-card">
-                  <span className="eyebrow">Become × 知乎核心张力 · 拆解高赞隐含前提</span>
+                  <span className="eyebrow">Become × 知乎核心张力 · 常见说法拆解（编辑归纳）</span>
                   <p className="debate-claim-line">
-                    <strong>原帖流行说法：</strong>
+                    <strong>常见流行说法：</strong>
                     {levDebateHook.popularClaim}
                   </p>
                   <p className="debate-premise-line">
@@ -564,9 +576,19 @@ export default function JudgeTour({
               )}
 
               <h2 className="subhead-gap">
-                2) 亲手试：3 档量化评分与对错差异对照
+                2) 亲手试：反极性拦截 + 4 档量化评分与对错差异对照
               </h2>
+              <p className="subtle">
+                注：导览沙盒采用本地规则核验（含反极性拦截）以便零密钥演示；正式学习页由后端模型结合原句精确引用与确定性规则共同核查。
+              </p>
               <div className="judge-probe-row">
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => applyPreset("inverted")}
+                >
+                  {JUDGE_LEV_GRADING_PRESETS.inverted.label}
+                </button>
                 <button
                   type="button"
                   className="secondary"
@@ -731,14 +753,38 @@ export default function JudgeTour({
                   去新匹配原帖 ↗
                 </a>
               </div>
+              {!graded.eligible && (
+                <div className="sandbox-unverified-gate" role="status">
+                  <strong>你在幕三提交的作答尚未通过核验（当前 {graded.quantized.score}%）</strong>
+                  <p>
+                    系统不会用范文替换你的原话。请返回幕三修正论证后再生成可发布的个人回答草稿。
+                  </p>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setAct(2)}
+                  >
+                    ← 返回幕三修正我的论证
+                  </button>
+                </div>
+              )}
               <label>
-                个人知乎回答草稿
-                <textarea rows={6} readOnly value={echoDraft} />
+                {graded.eligible
+                  ? "个人知乎回答草稿（基于你已通过核验的原话生成）"
+                  : "你当前的未通过原话草稿（未替换范文）"}
+                <textarea rows={5} readOnly value={echoDraft} />
               </label>
+              {!graded.eligible && (
+                <details className="sandbox-sample-disclosure">
+                  <summary>仅预览通过核验后的范例草稿格式（非你的作答）</summary>
+                  <textarea rows={5} readOnly value={sampleFormatDraft} />
+                </details>
+              )}
               <div className="echo-actions">
                 <button
                   type="button"
                   className="secondary"
+                  disabled={!graded.eligible}
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(echoDraft);
@@ -748,7 +794,11 @@ export default function JudgeTour({
                     }
                   }}
                 >
-                  {copied ? "✓ 已复制草稿" : "复制草稿"}
+                  {!graded.eligible
+                    ? "通过幕三核验后可复制"
+                    : copied
+                      ? "✓ 已复制草稿"
+                      : "复制草稿"}
                 </button>
                 <button type="button" onClick={onExitToExplore}>
                   退出沙盒，开始真实体验 →

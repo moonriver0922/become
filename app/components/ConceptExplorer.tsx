@@ -91,7 +91,7 @@ export function LeveragePathExplorer() {
   const [leverage, setLeverage] = useState<2 | 3>(2);
   const [showCustom, setShowCustom] = useState(false);
 
-  const safeShock = clampNum(shock, 1, 30, 10);
+  const safeShock = clampNum(shock, 0, 30, 10);
   const safeRounds = Math.round(clampNum(rounds, 1, 10, 1));
   const pts = simulateLeveragePath(safeShock, safeRounds, exactPar, leverage);
   const last = pts[pts.length - 1];
@@ -478,7 +478,17 @@ export function simulateInstallmentIrr(
 } {
   const safePrincipal = clampNum(principal, 500, 10_000_000, 12000);
   const safeMonths = Math.round(clampNum(months, 2, 120, 12));
-  const feeRate = clampNum(monthlyFeePct, 0, 5, 0.5) / 100;
+  const safeFeePct = clampNum(monthlyFeePct, 0, 5, 0.5);
+  const feeRate = safeFeePct / 100;
+  if (feeRate === 0) {
+    return {
+      nominalAnnualPct: 0,
+      effectiveAprPct: 0,
+      totalFeeOn12k: 0,
+      totalFee: 0,
+      monthlyPayment: Math.round(safePrincipal / safeMonths),
+    };
+  }
   const monthlyPayment = safePrincipal / safeMonths + safePrincipal * feeRate;
   // Solve monthly rate r via binary search: sum_{t=1..months} pmt/(1+r)^t = principal
   let lo = 0;
@@ -496,7 +506,7 @@ export function simulateInstallmentIrr(
   const effectiveApr = (Math.pow(1 + monthlyR, 12) - 1) * 100;
   const totalFee = Math.round(safePrincipal * feeRate * safeMonths);
   return {
-    nominalAnnualPct: Math.round(monthlyFeePct * 12 * 10) / 10,
+    nominalAnnualPct: Math.round(safeFeePct * 12 * 10) / 10,
     effectiveAprPct: Math.round(effectiveApr * 10) / 10,
     totalFeeOn12k: totalFee,
     totalFee,
@@ -707,8 +717,8 @@ export function BondPriceRateExplorer() {
   const [longYears, setLongYears] = useState<number>(10);
   const [showCustom, setShowCustom] = useState(false);
 
-  const safeCoupon = clampNum(couponRate, 0.5, 10, 3);
-  const safeMarket = clampNum(marketRate, 0.5, 12, 4);
+  const safeCoupon = clampNum(couponRate, 0, 10, 3);
+  const safeMarket = clampNum(marketRate, 0, 12, 4);
   const safeLongY = Math.round(clampNum(longYears, 3, 30, 10));
 
   const shortPrice = simulateBondPrice(safeCoupon, safeMarket, 2);
@@ -826,9 +836,9 @@ export function AprVsIrrExplorer() {
   const [principal, setPrincipal] = useState<number>(12000);
   const [showCustom, setShowCustom] = useState(false);
 
-  const safeFee = clampNum(monthlyFee, 0.05, 3, 0.5);
-  const safeMonths = Math.round(clampNum(months, 3, 60, 12));
-  const safePrincipal = Math.round(clampNum(principal, 1000, 1_000_000, 12000));
+  const safeFee = clampNum(monthlyFee, 0, 3, 0.5);
+  const safeMonths = Math.round(clampNum(months, 2, 60, 12));
+  const safePrincipal = Math.round(clampNum(principal, 500, 1_000_000, 12000));
   const res = simulateInstallmentIrr(safeFee, safeMonths, safePrincipal);
   const W = 520;
   const H = 104;
@@ -845,14 +855,14 @@ export function AprVsIrrExplorer() {
       </div>
       <div className="explorer-controls">
         <span className="control-label">标称月费率</span>
-        {([0.3, 0.5, 0.8] as const).map((f) => (
+        {([0, 0.3, 0.5, 0.8] as const).map((f) => (
           <button
             key={f}
             type="button"
             className={"explorer-btn " + (safeFee === f ? "active" : "")}
             onClick={() => setMonthlyFee(f)}
           >
-            {f}% / 月
+            {f === 0 ? "0%（免息）" : `${f}% / 月`}
           </button>
         ))}
         <button
@@ -869,7 +879,7 @@ export function AprVsIrrExplorer() {
             分期本金 (元)
             <input
               type="number"
-              min={1000}
+              min={500}
               max={1000000}
               step={1000}
               value={principal}
@@ -880,9 +890,9 @@ export function AprVsIrrExplorer() {
             分期期数 (月)
             <input
               type="number"
-              min={3}
+              min={2}
               max={60}
-              step={3}
+              step={1}
               value={months}
               onChange={(e) => setMonths(Number(e.target.value))}
             />
@@ -891,7 +901,7 @@ export function AprVsIrrExplorer() {
             月费率 (%)
             <input
               type="number"
-              min={0.05}
+              min={0}
               max={3}
               step={0.05}
               value={monthlyFee}
@@ -903,23 +913,32 @@ export function AprVsIrrExplorer() {
       <div className="explorer-svg-wrap">
         <svg viewBox={`0 0 ${W} ${H}`} className="explorer-svg" role="img" aria-label={`月费率${safeFee}%名义年化${res.nominalAnnualPct}%，真实年化${res.effectiveAprPct}%`}>
           <text x={0} y={33} fontSize="12" fill="#3a4c42">宣传名义年费率</text>
-          <rect x={labelW} y={18} width={Math.max(8, res.nominalAnnualPct * scale)} height={20} rx={4} fill="#6a7f73" />
-          <text x={labelW + Math.max(8, res.nominalAnnualPct * scale) + 8} y={33} fontSize="12" fontWeight="600" fill="#4d6156">{res.nominalAnnualPct}%</text>
+          <rect x={labelW} y={18} width={res.nominalAnnualPct === 0 ? 4 : Math.max(8, res.nominalAnnualPct * scale)} height={20} rx={4} fill="#6a7f73" />
+          <text x={labelW + (res.nominalAnnualPct === 0 ? 4 : Math.max(8, res.nominalAnnualPct * scale)) + 8} y={33} fontSize="12" fontWeight="600" fill="#4d6156">{res.nominalAnnualPct}%</text>
           <text x={0} y={73} fontSize="12" fill="#3a4c42">真实有效年化 IRR</text>
-          <rect x={labelW} y={58} width={Math.max(8, res.effectiveAprPct * scale)} height={20} rx={4} fill="#9d4230" />
-          <text x={labelW + Math.max(8, res.effectiveAprPct * scale) + 8} y={73} fontSize="12" fontWeight="700" fill="#9d4230">{res.effectiveAprPct}%</text>
+          <rect x={labelW} y={58} width={res.effectiveAprPct === 0 ? 4 : Math.max(8, res.effectiveAprPct * scale)} height={20} rx={4} fill={res.effectiveAprPct === 0 ? "#2e5c44" : "#9d4230"} />
+          <text x={labelW + (res.effectiveAprPct === 0 ? 4 : Math.max(8, res.effectiveAprPct * scale)) + 8} y={73} fontSize="12" fontWeight="700" fill={res.effectiveAprPct === 0 ? "#2e5c44" : "#9d4230"}>{res.effectiveAprPct}%</text>
         </svg>
       </div>
       <p className="explorer-readout">
-        月费率 {safeFee}% 看似年化 <strong>{res.nominalAnnualPct}%</strong>，但因每月归还本金，实际资金成本{" "}
-        <strong className="readout-neg">IRR 达 {res.effectiveAprPct}%</strong>（借{" "}
-        {safePrincipal.toLocaleString("zh-CN")} 元分 {safeMonths} 期，每月还 {res.monthlyPayment.toLocaleString("zh-CN")} 元，总手续费{" "}
-        {res.totalFee.toLocaleString("zh-CN")} 元）。
+        {safeFee === 0 ? (
+          <>
+            月费率 <strong>0%</strong> 对应真实年化 <strong>IRR = 0%</strong>（借{" "}
+            {safePrincipal.toLocaleString("zh-CN")} 元分 {safeMonths} 期，每月还 {res.monthlyPayment.toLocaleString("zh-CN")} 元，总手续费 0 元）；若遇「真免息」，只需反查商品标价是否提前加价或捆绑服务费。
+          </>
+        ) : (
+          <>
+            月费率 {safeFee}% 看似年化 <strong>{res.nominalAnnualPct}%</strong>，但因每月归还本金，实际资金成本{" "}
+            <strong className="readout-neg">IRR 达 {res.effectiveAprPct}%</strong>（借{" "}
+            {safePrincipal.toLocaleString("zh-CN")} 元分 {safeMonths} 期，每月还 {res.monthlyPayment.toLocaleString("zh-CN")} 元，总手续费{" "}
+            {res.totalFee.toLocaleString("zh-CN")} 元）。
+          </>
+        )}
       </p>
       <p className={"explorer-mission" + (safeFee >= 0.8 ? " done" : "")}>
         {safeFee >= 0.8
           ? `✓ 已亲手验证：标称月费率 ${safeFee}%（看似 ${res.nominalAnnualPct}%），实际有效年化 IRR 已逼近 ${res.effectiveAprPct}%。`
-          : "动手试一下：把月费率切到 0.8%，或点「换成我的真实数字算一下」代入自己的账单报价。"}
+          : "动手试一下：把月费率切到 0.8%，或输入 0% 验证免息、代入自己的账单报价。"}
       </p>
     </div>
   );
@@ -1070,8 +1089,8 @@ export function FeeDragExplorer() {
 
   const safeYears = Math.round(clampNum(years, 1, 40, 20));
   const safePrincipal = clampNum(principalWan, 1, 1000, 10);
-  const safeGross = clampNum(grossReturn, 1, 20, 8);
-  const safeHighFee = clampNum(highFee, 0.2, 4, 1.5);
+  const safeGross = clampNum(grossReturn, 0, 20, 8);
+  const safeHighFee = clampNum(highFee, 0, 4, 1.5);
   const res = simulateFeeDrag(safeGross, safeYears, safePrincipal, safeHighFee, 0.15);
   const W = 520;
   const H = 104;

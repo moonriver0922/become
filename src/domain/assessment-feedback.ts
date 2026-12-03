@@ -68,7 +68,11 @@ export function scoreAssessment(
   } else {
     // Not passed: never show >= 80% if any critical gap remains
     score = Math.min(78, score);
-    if (metCount === 0) score = Math.min(35, Math.max(15, score));
+    if (metCount === 0) {
+      const allWrong =
+        totalCount > 0 && criteria.every((c) => c.status === "needs_work");
+      score = allWrong ? 0 : Math.min(35, Math.max(15, score));
+    }
   }
 
   let tier: ScoreTier;

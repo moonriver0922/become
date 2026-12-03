@@ -451,7 +451,10 @@ export function deriveLearnerProgress(
     .reduce((acc, l) => acc + l.verifiedCount, 0);
 
   let current: LearnerLevel = 1;
-  if ((verifiedTotal >= 6 && lv3PlusVerified >= 1) || retainedTotal >= 1) {
+  if (
+    (verifiedTotal >= 6 && lv3PlusVerified >= 1) ||
+    (verifiedTotal >= 4 && lv3PlusVerified >= 1 && retainedTotal >= 2)
+  ) {
     current = 4;
   } else if (verifiedTotal >= 4 && lv2PlusVerified >= 1) {
     current = 3;
@@ -483,15 +486,15 @@ export function deriveLearnerProgress(
     const needTotal = Math.max(0, 6 - verifiedTotal);
     nextMilestoneText =
       lv3PlusVerified < 1
-        ? `累计通过 6 个主题（含至少 1 个 Lv.3+）或完成 1 次 24h 隔天复验，升至 Lv.4`
-        : `再通过 ${needTotal} 个主题（或完成 1 次 24h 复验），即可升至 Lv.4（估值与周期框架）`;
+        ? `累计通过 6 个主题（且含至少 1 个 Lv.3+ 主题），或完成 4 个主题含 Lv.3+ 并通过 2 次 24h 复验，升至 Lv.4`
+        : `再通过 ${needTotal} 个主题（或完成 2 次 24h 隔天复验），即可升至 Lv.4（估值与周期框架）`;
     progressPct = Math.min(
       100,
       Math.round(((verifiedTotal - 4) / 2) * 100),
     );
   } else {
     nextLevel = null;
-    nextMilestoneText = "已达到 Lv.4 同级分析阶段，所有主题与知乎深度议题均可按机构口径拆解。";
+    nextMilestoneText = "已达到 Lv.4 进阶阶段，后续课程将逐步采用更严谨的专业口径。";
     progressPct = 100;
   }
 

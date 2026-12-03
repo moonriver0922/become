@@ -1352,22 +1352,22 @@
       ],
       "zhihuQuestions": [
         {
-          "id": "ZQ-APR-1",
-          "title": "储蓄保险怎么样？",
-          "url": "https://www.zhihu.com/question/13367716973",
-          "role": "hook",
-          "verifiedAt": "2026-12-02",
-          "source": "live_api",
-          "teaser": "去掉单利与保额增速的话术，按现金流时间点算出的真实复利 IRR 是多少。"
-        },
-        {
           "id": "ZQ-APR-2",
           "title": "信用卡近一年减少 3400 万张，信用卡为何逐渐失去吸引力？",
           "url": "https://www.zhihu.com/question/2107163928622887904",
+          "role": "hook",
+          "verifiedAt": "2026-12-02",
+          "source": "live_api",
+          "teaser": "看清月手续费 0.5%–0.6% 的信用卡分期账单背后，为什么真实年化资金成本接近标称费率两倍。"
+        },
+        {
+          "id": "ZQ-APR-1",
+          "title": "储蓄保险怎么样？",
+          "url": "https://www.zhihu.com/question/13367716973",
           "role": "transfer",
           "verifiedAt": "2026-12-02",
           "source": "live_api",
-          "teaser": "看清月手续费 0.6% 的分期账单背后，为什么真实资金成本接近 13%。"
+          "teaser": "去掉单利与保额增速的话术，按现金流时间点算出的真实复利 IRR 是多少。"
         }
       ],
       "starterHook": {
