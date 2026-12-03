@@ -29,3 +29,12 @@
 ### Handoff
 - Completed: All 4 steps verified cleanly, docs aligned, task index updated to `awaiting_acceptance`.
 - Remaining / next: Owner restarts `npm start` to test clickable term popovers + Wikipedia links, verify the fixed Fisher formula & real-world case depth (e.g. SVB 2023, COSCO 2021–2023, Buffett 10-year bet, TQQQ 2022), try SVG micro-missions, and inspect the Before→After mastery recap card. Local commit only on `v2/self-complete-ux` (no `git push` without explicit authorization).
+
+## R002 — Contrast table column proportion & popover-clipping fix (`spec v1`)
+
+- Started: 2026-12-03 15:20 HKT · Executor: Antigravity (AI) · Spec baseline: `v1`
+- Trigger: Owner uploaded live screenshot (`media_1796282198258_086b7b77.png`) showing the Step-2 `维度 / 表面直觉 / 底层机制` contrast table looking sparse and awkward.
+- Root cause: `.contrast-table` inherited `.material-table tbody th { width: 60px; }` (originally written for 1-digit row numbers in `TaskMaterial.tsx`) and `overflow-x: auto`, crushing 7-character Chinese labels like `信用卡账单分期` into 4 vertical lines and leaving ~70% blank vertical void under the right two columns while risking clipping `.kw-popover` tooltips.
+- Changes:
+  - Added dedicated `.material-table.contrast-table` rules in `app/globals.css`: `table-layout: fixed` with balanced `22% / 38% / 40%` column widths, `word-break: keep-all` on `tbody th` so dimension labels stay on one clean horizontal line, `vertical-align: middle`, refined hairline column dividers and warm/sage contrast tones, `overflow: visible` with corner cell radii so clickable glossary popovers never clip, and a clean stacked mobile layout at `max-width: 720px`.
+- Verification: `npm test` (`119/119`), `npm run typecheck`, and `npm run build` (`next build && node scripts/check-build.mjs`) re-run cleanly after edit. Visual verification awaits owner `npm start` restart. Local commit only on `v2/self-complete-ux`.

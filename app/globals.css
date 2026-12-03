@@ -1382,11 +1382,86 @@ main.wide-main {
   gap: 10px;
   line-height: 1.75;
 }
-.contrast-table .cell-surface {
-  background: #fcf6f1;
+.material-table.contrast-table {
+  overflow: visible;
+  margin: 16px 0;
+  border: 1px solid #d7e1d2;
+  border-radius: 12px;
+  background: var(--paper);
 }
-.contrast-table .cell-reality {
-  background: #f0f7ec;
+.material-table.contrast-table table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.material-table.contrast-table thead {
+  background: #f3f6ef;
+}
+.material-table.contrast-table thead th {
+  padding: 10px 16px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  border-top: none;
+  border-bottom: 1px solid #dde6d8;
+  vertical-align: middle;
+}
+.material-table.contrast-table thead th:first-child {
+  width: 22%;
+  border-top-left-radius: 11px;
+  border-right: 1px solid #e4ebe0;
+}
+.material-table.contrast-table thead th:nth-child(2) {
+  width: 38%;
+  color: #8b5642;
+  border-right: 1px solid #e4ebe0;
+}
+.material-table.contrast-table thead th:nth-child(3) {
+  width: 40%;
+  color: #215238;
+  border-top-right-radius: 11px;
+}
+.material-table.contrast-table tbody th,
+.material-table.contrast-table tbody td {
+  padding: 13px 16px;
+  vertical-align: middle;
+  border-top: 1px solid #e6ece2;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.material-table.contrast-table tbody tr:first-child th,
+.material-table.contrast-table tbody tr:first-child td {
+  border-top: none;
+}
+.material-table.contrast-table tbody th {
+  width: 22%;
+  background: #f9faf6;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13.5px;
+  line-height: 1.5;
+  word-break: keep-all;
+  border-right: 1px solid #e4ebe0;
+}
+.material-table.contrast-table .cell-surface {
+  background: #fdf9f6;
+  color: #4d413a;
+  border-right: 1px solid #e4ebe0;
+}
+.material-table.contrast-table .cell-reality {
+  background: #f2f8ef;
+  color: #183625;
+  font-weight: 500;
+}
+.material-table.contrast-table tbody tr:last-child th:first-child {
+  border-bottom-left-radius: 11px;
+}
+.material-table.contrast-table tbody tr:last-child td:last-child {
+  border-bottom-right-radius: 11px;
 }
 .case-flow {
   display: grid;
@@ -2688,5 +2763,59 @@ main.wide-main {
 @media (max-width: 720px) {
   .recap-grid {
     grid-template-columns: 1fr;
+  }
+  .material-table.contrast-table thead {
+    display: none;
+  }
+  .material-table.contrast-table table,
+  .material-table.contrast-table tbody,
+  .material-table.contrast-table tr,
+  .material-table.contrast-table tbody th,
+  .material-table.contrast-table tbody td {
+    display: block;
+    width: 100%;
+  }
+  .material-table.contrast-table tbody tr {
+    border-top: 1px solid #d7e1d2;
+  }
+  .material-table.contrast-table tbody tr:first-child {
+    border-top: none;
+  }
+  .material-table.contrast-table tbody th {
+    border-right: none;
+    border-top: none;
+    padding: 10px 14px 8px;
+    background: #f3f6ef;
+    border-radius: 0;
+  }
+  .material-table.contrast-table tbody tr:first-child th {
+    border-top-left-radius: 11px;
+    border-top-right-radius: 11px;
+  }
+  .material-table.contrast-table .cell-surface,
+  .material-table.contrast-table .cell-reality {
+    border-right: none;
+    border-top: 1px solid #e8eee4;
+    padding: 10px 14px;
+  }
+  .material-table.contrast-table tbody tr:last-child td.cell-reality {
+    border-bottom-left-radius: 11px;
+    border-bottom-right-radius: 11px;
+  }
+  .material-table.contrast-table .cell-surface::before {
+    content: "表面直觉";
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #8b5642;
+    margin-bottom: 3px;
+  }
+  .material-table.contrast-table .cell-reality::before {
+    content: "底层机制";
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #215238;
+    margin-bottom: 3px;
   }
 }
