@@ -289,3 +289,17 @@ On2026-11-30 the approved first Finance slice reuses existing general stages/SQL
      - Carry user-entered personal calculator numbers from `ConceptExplorer` into `Studio` and `buildZhihuDraft`.
      - Rewrite `buildZhihuDraft` into natural human reply prose using `questionTitle` and personal numbers (no robotic `"先补一个原帖讨论里容易省略的前提"` headers), and fix `SavedText` so clicking `复制` ALWAYS copies the live edited textarea text.
 - Impact: tracked in `2026-12-03-006-minimalist-subtraction-and-real-world-authenticity` on `v2/self-complete-ux`; auto-synced to `origin/v2/self-complete-ux` after full verification per `D-031`. Preserves all 106 original baseline tests, `0` automatic retries, `500/day` quota, canonical passage SHA-256 hashes, and `.data/become.sqlite` records.
+
+## D-034: Studio Practice Space Paradigm Convergence & Vertical-Slice Planning Gate (`FIN-PROFIT`)
+
+- Date: 2026-12-04 17:15 (UTC+8).
+- Source: Three-round strategic product critique and convergence on `6535b66` (owner + external reviewer + AI), followed by owner's explicit instruction `"先整理我们的讨论，存档，然后出一版修改方案"`.
+- Confirmed strategic convergence (archived in `docs/reviews/studio-paradigm-reset-discussion-2026-12-04.md`):
+  1. **Product Identity & 6-Layer Separation**: Re-anchor Become as **an AI active-learning and practice space driven by real curiosity** (`让好奇心转化为人的真实成长`), distinct from both passive micro-courses ("为了学习而学习") and Deep Research / Zhihu answer generators ("查到答案 ≠ 获得能力"). Zhihu is the highest-signal real-world entry point and practice arena (not the sole boundary); Finance is the MVP slice.
+  2. **Practice Space Over Chat Window (Action-First)**: Redesign Studio around a **central interactive Practice Object + the learner's evolving working judgment**, with AI acting as a quiet, restrained catalyst ("有意识地不替代人") that adapts invisibly across Mentor / Sparring Partner / Challenger / Supporter postures without exposing mode-selection buttons.
+  3. **Three Binding Tightenings**:
+     - Record the learner's raw initial intuition *before* revealing Zhihu high-upvote viewpoints;
+     - During Independent Challenge, withdraw AI reasoning hints and revealed clues while **retaining neutral tools** (arithmetic scratchpad and neutral term glossary);
+     - Replace gamified proxy scores and AI-flattered summaries in the slice with a **radically honest 4-line Personal Cognitive Diary** (`最初的我` / `我发现了什么` / `我现在能做到` / `后来再次用到`) that explicitly allows recording "尚未证成" and "待 24 小时验证".
+  4. **Vertical-Slice Discipline & Experiential Acceptance**: Validate one exemplary Studio vertical slice on `FIN-PROFIT` (*"为什么一家公司赚了钱，却可能发不出工资？"*) against 5 experiential criteria (immediate action, path divergence, cognitive restraint, independent artifact, organic next curiosity) before refactoring Explore, Growth, or the remaining 11 nodes.
+- Authorization boundary: Archival (`docs/reviews/studio-paradigm-reset-discussion-2026-12-04.md`) and modification planning (`docs/tasks/2026-12-04-001-studio-practice-space-slice/`) are complete and recorded; **runtime code execution remains gated (`status: draft`) pending explicit owner sign-off on the modification plan**.
