@@ -884,7 +884,7 @@ export function AprVsIrrExplorer({ onPersonalSummary }: PersonalCalcProps = {}) 
     <div className="explorer-box" role="region" aria-label="分期名义年费率与真实有效年化利率对照">
       <div className="explorer-header">
         <span className="explorer-title">
-          交互对照 · {safeMonths} 期等额还本分期：宣传费率 vs 真实年化 IRR
+          交互对照 · {safeMonths} 期等额还本分期：宣传费率 vs 真实年化 APR（IRR 口径）
         </span>
       </div>
       <div className="explorer-controls">

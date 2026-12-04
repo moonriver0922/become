@@ -147,6 +147,8 @@ export type CognitiveTrailEntry = {
   verification: {
     stance?: string;
     score: number;
+    metCount: number;
+    totalCount: number;
     tierLabel: string;
     eligible: boolean;
     verdict: string;
@@ -353,6 +355,8 @@ export function deriveLearnerProgress(
             ? {
                 stance: latestAssessed.stance || undefined,
                 score: quantized.score,
+                metCount: quantized.metCount,
+                totalCount: quantized.totalCount,
                 tierLabel: quantized.tierLabel,
                 eligible: latestAssessed.assessment.eligible,
                 verdict: latestAssessed.assessment.verdict,

@@ -129,8 +129,24 @@ export function buildZhihuDraft(input: {
   const parts: string[] = [];
   const title = input.questionTitle?.trim();
   const stance = input.stance?.trim();
-  const reasoning = input.reasoning.trim();
+  let reasoning = input.reasoning.trim();
   const personal = input.personalSummary?.trim();
+  if (stance && reasoning) {
+    // Strip redundant leading stance (or "判断：<stance>") when reasoning was assembled from structured submission text.
+    for (const prefix of [stance, `判断：${stance}`, `判断:${stance}`]) {
+      if (reasoning === prefix) {
+        reasoning = "";
+        break;
+      }
+      if (reasoning.startsWith(prefix)) {
+        reasoning = reasoning
+          .slice(prefix.length)
+          .replace(/^[\s：:；;。，,]+/, "")
+          .trim();
+        break;
+      }
+    }
+  }
   if (title) {
     parts.push(
       stance
@@ -706,7 +722,7 @@ export function evaluateStructuredChoices(
         ? "你已达到「已辨识」，可直接收官结束本轮学习，或换一题补写 1–2 句自己的原话升级为「已通过检验」。"
         : pickedAllOptions
           ? "不要全选：只勾真正拆穿漏洞的依据，把似是而非的混淆项剔除。"
-          : "对照下方红色差异项理清误区，再换一道新题重新检验。",
+          : "对照上方红色差异项理清误区，再换一道新题重新检验。",
   };
 }
 export function publicSession(s: Session) {

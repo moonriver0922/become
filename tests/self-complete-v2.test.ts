@@ -40,6 +40,7 @@ import {
   JUDGE_GRADING_PRESETS,
   JUDGE_LEV_GRADING_PRESETS,
   JUDGE_LEV_STORY,
+  JUDGE_LEV_XRAY_SOURCES,
   JUDGE_STORY,
   runJudgeLeverageCheck,
   runJudgeQuoteCheck,
@@ -2727,4 +2728,159 @@ test("MS-01..MS-03: D-033 radical minimalist subtraction, zero spoilers, PBOC AP
   assert.ok(ratioHtml.includes("已辨识"));
   assert.equal(ratioHtml.includes("85%"), false);
   assert.equal(ratioHtml.includes("score-bar"), false);
+});
+
+test("MS-05: Browser walkthrough defects (W-1..W-4) and visual/copy polish (P-1..P-6) stay fixed", async () => {
+  // W-1: buildZhihuDraft never duplicates stance when reasoning starts with stance (with or without questionTitle)
+  const noTitleDraft = buildZhihuDraft({
+    stance: "统一年化后，设备商成本更高",
+    reasoning: "统一年化后，设备商成本更高\n\n逐月还本使平均占用本金约 13 万",
+    personalSummary: "本金 24,000 元分 12 期、月费率 0.6% → 真实年化 APR 13%",
+  });
+  assert.equal(
+    noTitleDraft.split("统一年化后，设备商成本更高").length - 1,
+    1,
+    `Expected stance once in draft, got:\n${noTitleDraft}`,
+  );
+  assert.ok(noTitleDraft.includes("逐月还本使平均占用本金约 13 万"));
+
+  // W-2: Growth renders honest met/total ratio (not XX 分) and uses "回复草稿" when session has no Zhihu question
+  const db = new LearningStore(":memory:");
+  const usage = new Store(":memory:");
+  const env = { ...process.env, OPENAI_API_KEY: "test-key" };
+  const neverGen = async () => {
+    throw new Error("should not call LLM for structured deterministic eval");
+  };
+  try {
+    const created = db.command("local", "w2-create", "create", null, {
+      nodeId: "FIN-APR-IRR",
+      instantStart: true,
+    });
+    db.command("local", "w2-diag", "diagnose", created.id, {
+      text: "直觉选择 A：0.5% × 12 = 6%",
+      instantGuide: true,
+    });
+    const afterDiag = db.get("local", created.id);
+    const checks = afterDiag.guide!.story!.checks;
+    for (let i = 0; i < checks.length; i++) {
+      db.command("local", `w2-chk-${i}`, "story", created.id, {
+        practiceId: afterDiag.practiceId,
+        step: 3,
+        checkId: checks[i].id,
+        choice: "A",
+      });
+    }
+    db.command("local", "w2-fallback", "fallback_transfer", created.id, {});
+    const taskSnap = db.get("local", created.id).task!;
+    const wrongStance = taskSnap.data.stanceOptions!.find(
+      (s) => s !== taskSnap.data.recommendedStance,
+    )!;
+    const oneChoice = taskSnap.data.diagnosticOptions![0]!;
+    const subRes = await learningAction(
+      {
+        action: "submit",
+        id: created.id,
+        operationId: "w2-submit",
+        input: {
+          taskId: taskSnap.id,
+          text: `${wrongStance}\n\n${oneChoice.text}`,
+          stance: wrongStance,
+          selectedOptionIds: [oneChoice.id],
+          selectedCheckpoints: [oneChoice.text],
+          learnerProse: "",
+        },
+      },
+      db,
+      usage,
+      env,
+      neverGen,
+    );
+    await learningAction(
+      {
+        action: "evaluate",
+        id: created.id,
+        operationId: "w2-eval",
+        input: { attemptId: subRes.result!.attemptId },
+      },
+      db,
+      usage,
+      env,
+      neverGen,
+    );
+    const attemptId = db.get("local", created.id).attempts.at(-1)!.id;
+    const contribRes = await learningAction(
+      {
+        action: "contribution",
+        id: created.id,
+        operationId: "w2-contrib",
+        input: { attemptId, text: "测试回复草稿保存" },
+      },
+      db,
+      usage,
+      env,
+      neverGen,
+    );
+    // W-3: Failed structured nextAction points upward to .diff-grid (above .result-next-tip)
+    const nextAction = db.get("local", created.id).attempts.at(-1)!.assessment!.nextAction;
+    assert.ok(nextAction.includes("上方红色差异项"), `Expected 上方红色差异项, got ${nextAction}`);
+    assert.equal(nextAction.includes("下方红色差异项"), false);
+
+    const state = contribRes.state!;
+    const trail = state.progress!.cognitiveTrails[0]!;
+    assert.ok(typeof trail.verification?.metCount === "number");
+    assert.ok((trail.verification?.totalCount || 0) >= 3);
+
+    const growthHtml = renderToStaticMarkup(
+      createElement(Growth, {
+        state,
+        run: async () => {},
+        open: () => {},
+        busy: false,
+      }),
+    );
+    assert.ok(
+      growthHtml.includes(
+        `${trail.verification!.metCount}/${trail.verification!.totalCount} 要点`,
+      ),
+    );
+    assert.equal(growthHtml.includes(`${trail.verification!.score} 分`), false);
+    assert.ok(growthHtml.includes("回复草稿"));
+    assert.equal(growthHtml.includes("<strong>知乎草稿</strong>"), false);
+  } finally {
+    db.close();
+    usage.close();
+  }
+
+  // P-1: Explore omits asymmetrical "关联：" prerequisite subtitle on minimal cards
+  const exploreHtml = renderToStaticMarkup(
+    createElement(Explore, {
+      run: async () => {},
+      busy: false,
+      configured: true,
+      curriculum: getFinanceCatalog(),
+      progress: deriveLearnerProgress(getAllFinanceNodes(), [], Date.now()),
+      onLiveZhihuProbe: async () => undefined,
+    }),
+  );
+  assert.equal(exploreHtml.includes("关联："), false);
+
+  // P-3 & P-4: No duplicated "判断准确。" prefix in Step 4 feedback strings; accurate APR/EAR wording on FIN-APR-IRR lens
+  for (const node of getAllFinanceNodes()) {
+    const g = instantGuideForNode(node.id, "直觉选择 A")!;
+    for (const chk of g.guide.story!.checks) {
+      assert.equal(chk.feedbackA.startsWith("判断准确。"), false, `Duplicate prefix on ${node.id}/${chk.id}/A`);
+      assert.equal(chk.feedbackB.startsWith("判断准确。"), false, `Duplicate prefix on ${node.id}/${chk.id}/B`);
+    }
+  }
+  const aprLens = instantGuideForNode("FIN-APR-IRR", "直觉选择 A")!.guide.story!.lens;
+  assert.equal(JSON.stringify(aprLens).includes("有效年化复利（IRR/APR）"), false);
+  assert.ok(JSON.stringify(aprLens).includes("真实年化利率（APR/EAR）"));
+
+  // P-6: Judge Tour Act 3 preset labels align with honest met/total ratio (no % / 0 分)
+  for (const preset of Object.values(JUDGE_LEV_GRADING_PRESETS)) {
+    assert.ok(preset.label.includes("要点"), `Expected 要点 in preset label: ${preset.label}`);
+    assert.equal(preset.label.includes("%"), false, `Unexpected % in preset label: ${preset.label}`);
+    assert.equal(preset.label.includes("0 分"), false, `Unexpected 0 分 in preset label: ${preset.label}`);
+  }
+  assert.equal(JUDGE_LEV_XRAY_SOURCES[0].whyLocalCanonical.includes("净值只剩 96"), false);
 });

@@ -249,8 +249,7 @@ function StoryCardDeck({
   }
 
   function pickCheck(checkId: string, choice: "A" | "B") {
-    const next = { ...answers, [checkId]: choice };
-    setAnswers(next);
+    setAnswers((prev) => ({ ...prev, [checkId]: choice }));
     void run("story", s.id, {
       practiceId: s.practiceId,
       step: checkStepIdx,
@@ -954,7 +953,11 @@ export default function Studio({
           personalSummary,
           stance: a.stance,
           checkpoints: a.selectedCheckpoints,
-          reasoning: a.learnerProse || a.text,
+          reasoning:
+            a.learnerProse?.trim() ||
+            (a.selectedCheckpoints && a.selectedCheckpoints.length > 0
+              ? a.selectedCheckpoints.join("；")
+              : a.text),
         })
       : a?.contribution.text || "";
 
@@ -1546,6 +1549,11 @@ export default function Studio({
               <details className="finish-extra-drawer">
                 <summary>整理为回复草稿</summary>
                 <div className="zhihu-echo-panel">
+                  {a.assessment.verdict !== "pass" && (
+                    <p className="subtle">
+                      本次检验尚未过关，草稿仅保留你当前作答，建议对照上方差异项核对后再发。
+                    </p>
+                  )}
                   {echoQuestion && (
                     <div className="echo-question-card">
                       <p className="question">{echoQuestion.title}</p>

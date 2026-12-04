@@ -1,7 +1,8 @@
-# Radical Minimalist Subtraction & Real-World Phenomenon Authenticity Spec (v1)
+# Radical Minimalist Subtraction & Real-World Phenomenon Authenticity Spec (v2)
 
 - Task ID: `2026-12-03-006-minimalist-subtraction-and-real-world-authenticity`
-- Authority: `D-033` (2026-12-03 23:18 UTC+8) — owner's explicit minimalist subtraction mandate (`"一定是做减法，只保留能够保障这个网页或者产品运行的内容就可以"`) and lived-in phenomenon direction, plus the 11-point code-level review of `b68a3ec`.
+- Spec version: `v2` (updated 2026-12-04 15:25 UTC+8 after headless Chromium end-to-end visual walkthrough of `b1052b1`; owner authorized direct detail fixes: `"好，先修补细节"`).
+- Authority: `D-033` (2026-12-03 23:18 UTC+8) + 2026-12-04 owner detail-fix authorization.
 - Branch: `v2/self-complete-ux` (auto-synced non-force to private `origin` per `D-031`; never touching `main` or `v2/finance-alpha`).
 
 ## Purpose & Problem Statement
@@ -29,6 +30,12 @@ Even after unifying terminology (`b68a3ec`), real owner usage and line-by-line r
 - **MS-04 (Verification, Retrospective & Auto-Sync)**:
   - Preserve ALL 106 original baseline tests untouched; update affected V2/V3 test assertions for `D-033` and add `MS-01..MS-03` tests in `tests/self-complete-v2.test.ts`.
   - Pass `npm test`, `npm run typecheck`, `npm run build` (`scripts/check-build.mjs`), and outgoing privacy scan (`pre-push-scan.mjs`); append `F-12` to `docs/reviews/v2-self-complete-retrospective.md`; commit and auto-push non-force to `origin/v2/self-complete-ux` per `D-031`.
+- **MS-05 (v2 — Headless Browser Walkthrough Defect & Polish Fixes, `R002`)**:
+  - **W-1 (Duplicate stance in draft + non-passing warning)**: Deduplicate leading `stance` in `buildZhihuDraft` (`src/domain/general.ts`) and pass non-duplicated reasoning in `Studio.tsx`; show a calm inline caution in the draft drawer when the latest attempt has not passed (`verdict !== "pass"`).
+  - **W-2 (Remove legacy percentage score & mismatched label in `Growth.tsx`)**: Include `metCount` & `totalCount` on `CognitiveTrailEntry["verification"]` (`src/domain/learner-model.ts`), render honest `metCount/totalCount 要点` instead of `XX 分` in `Growth.tsx`, and label saved drafts `知乎草稿` only when tied to a Zhihu question (`回复草稿` otherwise).
+  - **W-3 (Spatial wording fix)**: Fix `"对照下方红色差异项理清误区，再换一道新题重新检验。"` (`src/domain/general.ts`) to `"对照上方红色差异项理清误区，再换一道新题重新检验。"` matching `.result-next-tip`'s actual placement below `.diff-grid`.
+  - **W-4 (Rapid multi-check state durability)**: Use functional state update in `InstantStoryDeck.pickCheck` (`app/components/Studio.tsx`) and avoid clobbering locally recorded check answers during concurrent server persistence.
+  - **P-1..P-6 (Visual & copy polish)**: Remove asymmetrical `关联：` prerequisite fallback subtitle on minimal Explore cards (`Explore.tsx`); align `AprVsIrrExplorer` heading (`真实年化 APR（IRR 口径）`, `ConceptExplorer.tsx`); strip duplicated leading `判断准确。` across Step 4 feedback strings and refine `FIN-APR-IRR` lens checkpoint wording (`有效年化复利（IRR/APR）` → `真实年化利率（APR/EAR）`) in `instant-guides.ts`; vertically stack `.score-ratio-dial` (`globals.css`); align `JudgeTour` Act 3 preset labels to `met/total 要点` and remove the stale `"净值只剩 96"` reference in `JUDGE_LEV_XRAY_SOURCES` (`judge-sandbox.ts`).
 
 ## Five-Discipline Impact
 

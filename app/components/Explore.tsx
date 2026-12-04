@@ -183,9 +183,11 @@ export default function Explore({
         </strong>
         {n.zhihuHook ? (
           <span className="scenario-meta">{n.zhihuHook.title}</span>
+        ) : n.hookSubtitle ? (
+          <span className="scenario-meta">{n.hookSubtitle}</span>
         ) : n.prerequisites.length > 0 ? (
           <span className="scenario-meta">
-            关联：{n.prerequisites.join("、")}
+            前置：{n.prerequisites.join("、")}
           </span>
         ) : null}
         {statusBadge && (

@@ -28,3 +28,26 @@
   - `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" npm run build` -> Next.js 16.4.6 production build + `node scripts/check-build.mjs` privacy check passed cleanly.
   - Zero paid OpenAI API calls spent; `.data/become.sqlite` and `.env.local` untouched.
 - Completed: 2026-12-04 00:20 HKT (set to `awaiting_acceptance`; commit, privacy scan & auto-push per `D-031` follow below).
+
+## R002 — Headless Chromium end-to-end visual walkthrough & defect/polish pass (`spec v2`, `MS-05`)
+
+- Started: 2026-12-04 15:22 HKT · Executor: Antigravity (AI) · Spec baseline: `v2`
+- Initial state: branch `v2/self-complete-ux` at `b1052b1` (`123/123` passing tests); built-in `browser` subagent failed with Electron `ISOLATED_WORLD_UNAVAILABLE`, so owner explicitly approved a local CLI Headless Chromium end-to-end walkthrough against an isolated temporary SQLite DB (`.data/qa-browser-d033/become.sqlite`, leaving `.data/become.sqlite` untouched). Visual inspection of 12 real rendered screenshots surfaced 4 functional/copy defects (`W-1`–`W-4`) and 6 visual/copy polish items (`P-1`–`P-6`); owner authorized direct fixes (`"好，先修补细节"`).
+- Material changes (`MS-05`):
+  - **W-1 (Duplicate stance in draft + non-passing draft caution)**: `src/domain/general.ts` (`buildZhihuDraft` strips redundant leading `stance` / `判断：<stance>` from `reasoning` before composing paragraphs); `app/components/Studio.tsx` passes non-duplicated `reasoning` into `buildZhihuDraft` and displays an inline caution in the draft drawer whenever `a.assessment.verdict !== "pass"`.
+  - **W-2 (Remove legacy percentage score & mismatched draft label in Growth)**: `src/domain/learner-model.ts` adds `metCount` & `totalCount` to `CognitiveTrailEntry["verification"]`; `app/components/Growth.tsx` renders honest `metCount/totalCount 要点` instead of `score 分` and labels saved drafts `知乎草稿` only when linked to a Zhihu question (`回复草稿` otherwise).
+  - **W-3 (Spatial wording accuracy)**: `src/domain/general.ts` updates `"对照下方红色差异项理清误区，再换一道新题重新检验。"` to `"对照上方红色差异项理清误区，再换一道新题重新检验。"` matching `.result-next-tip`'s actual layout below `.diff-grid`.
+  - **W-4 (Rapid multi-check state durability)**: `app/components/Studio.tsx` switches `InstantStoryDeck.pickCheck` from stale-closure `{ ...answers, ... }` to functional `setAnswers((prev) => ({ ...prev, [checkId]: choice }))` (backed by atomic server merge in `learning-store.ts`).
+  - **P-1..P-6 (Visual & copy polish)**:
+    - `app/components/Explore.tsx` & `src/domains/finance/pack.json`: replaced asymmetrical `关联：` fallback subtitle on minimal cards with clean, spoiler-free `hookSubtitle` (preserving baseline `tests/finance-ui.test.ts` prerequisite preview fallback when `hookSubtitle` is omitted).
+    - `app/components/ConceptExplorer.tsx`: aligned `AprVsIrrExplorer` header to `宣传费率 vs 真实年化 APR（IRR 口径）`.
+    - `src/domains/finance/instant-guides.ts`: stripped 9 duplicated leading `判断准确。` prefixes inside Step-4 `feedbackA`/`feedbackB` fields and refined `FIN-APR-IRR` lens checkpoint 2 to `真实年化利率（APR/EAR）`.
+    - `app/globals.css`: vertically stacked `.score-ratio-dial` (`flex-direction: column; padding-top: 0; gap: 4px`) so `met/total` sits cleanly above `要点`.
+    - `src/domain/judge-sandbox.ts`: aligned Act-3 `JUDGE_LEV_GRADING_PRESETS` button labels to honest `要点` ratios (`0/3 要点`, `1/3 要点`, `3/3 要点`) and removed the stale `"净值只剩 96"` headline reference from `JUDGE_LEV_XRAY_SOURCES`.
+  - **Tests**: added `MS-05` regression suite in `tests/self-complete-v2.test.ts`.
+- Verification evidence:
+  - `npm test` -> **124/124 passed** (`0` failures, `4.1s`, all 106 baseline tests intact).
+  - `npm run typecheck` -> `0` errors (`tsc --noEmit`).
+  - `npm run build` (`next build && node scripts/check-build.mjs`) -> production build & privacy scan passed cleanly.
+  - **Post-fix Headless Chromium end-to-end walkthrough** (`1280×960 @2x`, isolated QA DB subsequently deleted): 10/10 steps passed with `consoleErrors: []`, `horizontalOverflow: false`, simultaneous single-tick Step-4 double-check click verified (`W-4`), live OpenAI `transfer` + `review_transfer` succeeded on first try (`22.8s`), `hasDuplicateOpeningLine: false` (`W-1`), `savedLiveEditMatches: true`, Growth verified (`1/5 要点` & `回复草稿`, `W-2`), JudgeTour Act-3 verified (`0/3 要点 · 前提有偏`), and all updated screenshots visually inspected via `read_file`. `.data/become.sqlite` and `.env.local` untouched.
+- Completed: 2026-12-04 15:55 HKT (status stays `awaiting_acceptance`; privacy scan & non-force auto-sync to `origin/v2/self-complete-ux` per `D-031` follow immediately).

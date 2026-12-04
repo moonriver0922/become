@@ -245,7 +245,8 @@ export default function Growth({
                           }
                         >
                           {trail.verification.tierLabel} ·{" "}
-                          {trail.verification.score} 分
+                          {trail.verification.metCount}/
+                          {trail.verification.totalCount} 要点
                         </span>
                         {trail.verification.stance && (
                           <span className="trail-stance">
@@ -339,7 +340,11 @@ export default function Growth({
                 )}
                 {latestDraft && (
                   <div className="draft-preview">
-                    <strong>知乎草稿</strong>
+                    <strong>
+                      {s.originQuestion || s.targetQuestion
+                        ? "知乎草稿"
+                        : "回复草稿"}
+                    </strong>
                     <p className="prose">
                       {latestDraft.text.slice(0, 140)}
                       {latestDraft.text.length > 140 ? "…" : ""}
