@@ -34,7 +34,14 @@ import {
   type StoryGuide,
   type Task,
 } from "../src/domain/general";
-import { deriveLearnerProgress } from "../src/domain/learner-model";
+import {
+  buildCognitiveDiary,
+  deriveLearnerProgress,
+} from "../src/domain/learner-model";
+import {
+  profitSandboxSummary,
+  simulateProfitSandbox,
+} from "../src/domain/profit-sandbox";
 import {
   buildJudgeProfileProgress,
   JUDGE_GRADING_PRESETS,
@@ -204,10 +211,10 @@ test("SC-02 & SC-03: story cards unlock transfer without essay practice, and sca
     assert.equal(afterGuide.stage, "practice");
     assert.ok(afterGuide.guide?.story?.lens.title);
 
-    // Verify SSR renders 5-step story card stepper with keyword highlights without leaking PRIVATE_REFERENCE
+    // Verify SSR renders 5-step story card stepper on non-vertical-slice nodes without leaking PRIVATE_REFERENCE
     const studioHtml = renderToStaticMarkup(
       createElement(Studio, {
-        session: publicSession(afterGuide),
+        session: { ...publicSession(afterGuide), nodeId: "FIN-EPS" },
         run: async () => {},
         busy: false,
       }),
@@ -2883,4 +2890,194 @@ test("MS-05: Browser walkthrough defects (W-1..W-4) and visual/copy polish (P-1.
     assert.equal(preset.label.includes("0 分"), false, `Unexpected 0 分 in preset label: ${preset.label}`);
   }
   assert.equal(JUDGE_LEV_XRAY_SOURCES[0].whyLocalCanonical.includes("净值只剩 96"), false);
+});
+
+test("PS-01..PS-03: D-034 FIN-PROFIT Studio Practice Space sandbox math, honest 4-line cognitive diary, and 3 tightenings", async () => {
+  // PS-01: Continuous slider invariance (+400万 profit vs -600..+400万 cash) & mirror counter-examples
+  for (const collected of [0, 300, 600, 1000]) {
+    const st = simulateProfitSandbox(collected, "credit_90d");
+    assert.equal(st.accrualProfitWan, 400);
+    assert.equal(st.netCashFlowWan, collected - 600);
+    assert.equal(st.receivablesWan, 1000 - collected);
+  }
+  const defaulted = simulateProfitSandbox(0, "default_200");
+  assert.equal(defaulted.badDebtWriteoffWan, 800);
+  assert.equal(defaulted.accrualProfitWan, -400);
+  assert.equal(defaulted.netCashFlowWan, -400);
+
+  const prepay = simulateProfitSandbox(0, "prepay_500");
+  assert.equal(prepay.revenueWan, 0);
+  assert.equal(prepay.accrualProfitWan, 0);
+  assert.equal(prepay.netCashFlowWan, 300);
+  assert.equal(prepay.prepaymentLiabilityWan, 500);
+  assert.ok(profitSandboxSummary(prepay).includes("+300 万"));
+
+  // PS-02 & PS-03: Full FIN-PROFIT vertical-slice lifecycle & strict anti-flattery Cognitive Diary
+  const db = new LearningStore(":memory:");
+  const usage = new Store(":memory:");
+  const env = { ...process.env, OPENAI_API_KEY: "test-key" };
+  const neverGen = async () => {
+    throw new Error("should not call LLM during deterministic slice test");
+  };
+  try {
+    const created = db.command("local", "ps-create", "create", null, {
+      nodeId: "FIN-PROFIT",
+      instantStart: true,
+    });
+
+    // Beat 1 (diagnostic): no course progress strip, no mode buttons, no premature Zhihu spoiler
+    const beat1Html = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(db.get("local", created.id)),
+        run: async () => {},
+        busy: false,
+      }),
+    );
+    assert.ok(beat1Html.includes("为什么一家公司赚了钱，却可能发不出工资？"));
+    assert.ok(beat1Html.includes("1,000 万"));
+    assert.ok(beat1Html.includes("600 万"));
+    assert.ok(beat1Html.includes("90 天"));
+    assert.equal(beat1Html.includes("直觉起步"), false);
+    assert.equal(beat1Html.includes("参考与原帖"), false);
+    assert.equal(beat1Html.includes("看看知乎怎么吵"), false);
+    assert.equal(beat1Html.includes("导师模式"), false);
+
+    // Beat 2 (practice): central slider sandbox, working judgment, quiet Become catalyst, lazy Zhihu unlocked
+    db.command("local", "ps-diag", "diagnose", created.id, {
+      text: "账上赚了 400 万，应该够发工资吧",
+      instantGuide: true,
+    });
+    const afterDiag = db.get("local", created.id);
+    const earlyDiary = buildCognitiveDiary(afterDiag);
+    assert.equal(earlyDiary.steps[0].text, "账上赚了 400 万，应该够发工资吧");
+    assert.equal(earlyDiary.steps[1].status, "pending"); // never copies textbook lens.corePrinciple!
+    assert.equal(earlyDiary.steps[2].status, "pending");
+    assert.equal(earlyDiary.steps[3].status, "pending");
+
+    const beat2Html = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(afterDiag),
+        run: async () => {},
+        busy: false,
+      }),
+    );
+    assert.ok(beat2Html.includes("profit-collected-slider"));
+    assert.ok(beat2Html.includes("本笔业务账面利润"));
+    assert.ok(beat2Html.includes("本笔业务净现金流"));
+    assert.ok(beat2Html.includes("给我一点提示"));
+    assert.ok(beat2Html.includes("我想试个反例"));
+    assert.ok(beat2Html.includes("看看知乎怎么吵"));
+    assert.ok(beat2Html.includes("去独立检验我的判断"));
+    assert.equal(beat2Html.includes("1. 现象"), false);
+    assert.equal(beat2Html.includes("5. 本课结论卡"), false);
+
+    // Direct Challenge transition without mandatory AI chat (skipCoach workflow):
+    db.command("local", "ps-practice-turn", "practice", created.id, {
+      practiceId: afterDiag.practiceId,
+      text: "当前推演：90 天账期订单\n\n我的初步判断：利润按发货确认，但现金要等客户回款，所以账面 +400 万时现金缺 600 万。",
+    });
+    db.command("local", "ps-fallback", "fallback_transfer", created.id, {});
+
+    // Beat 3 (independent): withdraws sandbox & conclusion card, retains neutral calculator tool
+    const beat3Html = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(db.get("local", created.id)),
+        run: async () => {},
+        busy: false,
+      }),
+    );
+    assert.ok(beat3Html.includes("独立检验"));
+    assert.ok(beat3Html.includes("中性计算草稿"));
+    assert.equal(beat3Html.includes("查看本课结论卡"), false);
+    assert.equal(beat3Html.includes("profit-collected-slider"), false);
+
+    // Submit wrong structured pick -> honest gap diary (allows not having mastered!)
+    const taskSnap = db.get("local", created.id).task!;
+    const wrongStance = taskSnap.data.stanceOptions!.find(
+      (s) => s !== taskSnap.data.recommendedStance,
+    )!;
+    const trapChoice =
+      taskSnap.data.diagnosticOptions!.find((o) => o.isTrap) ||
+      taskSnap.data.diagnosticOptions![0]!;
+    const subFail = await learningAction(
+      {
+        action: "submit",
+        id: created.id,
+        operationId: "ps-sub-fail",
+        input: {
+          taskId: taskSnap.id,
+          text: `${wrongStance}\n\n${trapChoice.text}`,
+          stance: wrongStance,
+          selectedOptionIds: [trapChoice.id],
+          selectedCheckpoints: [trapChoice.text],
+          learnerProse: "",
+        },
+      },
+      db,
+      usage,
+      env,
+      neverGen,
+    );
+    await learningAction(
+      {
+        action: "evaluate",
+        id: created.id,
+        operationId: "ps-eval-fail",
+        input: { attemptId: subFail.result!.attemptId },
+      },
+      db,
+      usage,
+      env,
+      neverGen,
+    );
+    const failedSession = db.get("local", created.id);
+    const failedDiary = buildCognitiveDiary(failedSession);
+    assert.equal(failedDiary.steps[1].status, "observed");
+    assert.ok(failedDiary.steps[1].text.startsWith("利润按发货确认"));
+    assert.equal(failedDiary.steps[1].text.includes("我的初步判断："), false);
+    assert.equal(failedDiary.steps[2].status, "gap");
+    assert.ok(failedDiary.steps[2].text.includes("尚未完全证成"));
+    assert.equal(failedDiary.steps[3].status, "pending");
+
+    // Beat 4 (complete): renders honest 4-line diary + organic curiosity bridge
+    const beat4Html = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(failedSession),
+        run: async () => {},
+        busy: false,
+        onStartNode: () => {},
+      }),
+    );
+    assert.ok(beat4Html.includes("我的认知演变"));
+    assert.ok(beat4Html.includes("最初的我"));
+    assert.ok(beat4Html.includes("我发现了什么"));
+    assert.ok(beat4Html.includes("我现在能做到"));
+    assert.ok(beat4Html.includes("后来再次用到"));
+    assert.ok(beat4Html.includes("顺着这个逻辑，你可能会好奇"));
+    assert.equal(beat4Html.includes("本轮收官 · 学习路线图位置"), false);
+
+    // Diary verified & retained states remain strictly earned
+    const mockVerified = buildCognitiveDiary({
+      ...failedSession,
+      attempts: [
+        {
+          ...failedSession.attempts[0]!,
+          learnerProse: "看一家公司盈利质量必须同时对照利润表与经营活动现金流。",
+          assessment: {
+            ...failedSession.attempts[0]!.assessment!,
+            verdict: "pass",
+            eligible: true,
+          },
+        },
+      ],
+      evidence: [{ kind: "Retained" }],
+      needsConsolidation: false,
+    });
+    assert.equal(mockVerified.steps[2].status, "verified");
+    assert.ok(mockVerified.steps[2].text.includes("经营活动现金流"));
+    assert.equal(mockVerified.steps[3].status, "verified");
+  } finally {
+    db.close();
+    usage.close();
+  }
 });

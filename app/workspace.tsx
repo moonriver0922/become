@@ -92,7 +92,7 @@ export default function Become() {
           setId(null);
           setPage("growth");
         }
-        if (action === "practice" && result.result) {
+        if (action === "practice" && result.result && input.skipCoach !== true) {
           void run("coach", sessionId, {
             turnId: result.result.turnId,
             practiceId: result.state.sessions.find(
@@ -355,6 +355,9 @@ export default function Become() {
               setPage("explore");
             }}
             onOpenGrowth={() => setPage("growth")}
+            onStartNode={(nodeId) =>
+              void run("create", null, { nodeId, instantStart: true })
+            }
           />
         ) : (
           <Explore

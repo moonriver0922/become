@@ -560,3 +560,208 @@ export function deriveLearnerProgress(
     },
   };
 }
+
+export type CognitiveDiaryStatus =
+  | "observed"
+  | "verified"
+  | "partial"
+  | "gap"
+  | "pending";
+
+export type CognitiveDiaryStep = {
+  key: "initial" | "discovered" | "capability" | "reused";
+  label: string;
+  text: string;
+  status: CognitiveDiaryStatus;
+};
+
+export type CognitiveDiary = {
+  topic: string;
+  steps: [
+    CognitiveDiaryStep,
+    CognitiveDiaryStep,
+    CognitiveDiaryStep,
+    CognitiveDiaryStep,
+  ];
+};
+
+function stripSandboxMetaPrefix(raw: string): string {
+  return raw
+    .replace(/^\[沙盘快照[^\]]*\]\s*/g, "")
+    .replace(/^当前推演：[^\n]*\n+/g, "")
+    .replace(/^我的初步判断：\s*/g, "")
+    .trim();
+}
+
+export function buildCognitiveDiary(session: {
+  topic: string;
+  plan?: { title?: string } | null;
+  diagnosis: string;
+  draft?: string;
+  turns: Array<{ text: string }>;
+  attempts: Array<{
+    text: string;
+    stance?: string | null;
+    learnerProse?: string | null;
+    assisted: boolean;
+    assessment: Session["attempts"][number]["assessment"];
+  }>;
+  evidence: Array<{ kind: string }>;
+  recalls: Array<{ completedAt: number | null; dueAt: number }>;
+  needsConsolidation?: boolean;
+}): CognitiveDiary {
+  const topic = session.plan?.title || session.topic;
+
+  // 1. 最初的我 — strictly what the learner recorded on entry
+  const rawDiag = session.diagnosis.trim();
+  const initialStep: CognitiveDiaryStep = !rawDiag
+    ? {
+        key: "initial",
+        label: "最初的我",
+        text: "尚未记录初始直觉。",
+        status: "pending",
+      }
+    : rawDiag === "先让我动手试一下"
+      ? {
+          key: "initial",
+          label: "最初的我",
+          text: "进门时暂未下结论，选择先直接动手推演。",
+          status: "observed",
+        }
+      : {
+          key: "initial",
+          label: "最初的我",
+          text: rawDiag,
+          status: "observed",
+        };
+
+  // 2. 我发现了什么 — strictly derived from actual user practice turns / working draft (never textbook copy)
+  const latestTurnText = [...session.turns]
+    .reverse()
+    .map((t) => stripSandboxMetaPrefix(t.text))
+    .find((t) => t.length > 0);
+  const workingDraft = stripSandboxMetaPrefix(session.draft || "");
+  const latestAssessed = [...session.attempts]
+    .reverse()
+    .find((a) => a.assessment);
+  const discoveredSource =
+    workingDraft ||
+    latestTurnText ||
+    latestAssessed?.learnerProse?.trim() ||
+    "";
+  const discoveredStep: CognitiveDiaryStep = discoveredSource
+    ? {
+        key: "discovered",
+        label: "我发现了什么",
+        text: discoveredSource,
+        status: "observed",
+      }
+    : {
+        key: "discovered",
+        label: "我发现了什么",
+        text: "尚未在实践工作台里记下自己的发现。",
+        status: "pending",
+      };
+
+  // 3. 我现在能做到 — radically honest: never claims mastery unless independent verified pass occurred
+  let capabilityStep: CognitiveDiaryStep;
+  if (!latestAssessed?.assessment) {
+    capabilityStep = {
+      key: "capability",
+      label: "我现在能做到",
+      text: "尚未进入独立检验，目前仅保留你在工作台里的初步判断。",
+      status: "pending",
+    };
+  } else {
+    const assess = latestAssessed.assessment;
+    if (assess.verdict === "pass" && assess.eligible) {
+      const ownText =
+        latestAssessed.learnerProse?.trim() ||
+        latestAssessed.stance?.trim() ||
+        latestAssessed.text.trim();
+      capabilityStep = {
+        key: "capability",
+        label: "我现在能做到",
+        text: `在撤去 AI 提示的新情境中，独立完成了判断：${ownText}`,
+        status: "verified",
+      };
+    } else if (
+      assess.verdict === "pass" &&
+      !assess.eligible &&
+      !latestAssessed.assisted
+    ) {
+      capabilityStep = {
+        key: "capability",
+        label: "我现在能做到",
+        text: "已在新情境中准确辨识立场与依据（已辨识），但尚未用自己的话独立阐述完整理由。",
+        status: "partial",
+      };
+    } else if (assess.verdict === "pass" && latestAssessed.assisted) {
+      capabilityStep = {
+        key: "capability",
+        label: "我现在能做到",
+        text: "本次在辅助下理清了思路，换一道新情境撤去提示独立完成后即可记为独立掌握。",
+        status: "partial",
+      };
+    } else {
+      const unmet = assess.criteria
+        .filter((c) => c.status !== "met")
+        .slice(0, 2)
+        .map((c) => c.description);
+      capabilityStep = {
+        key: "capability",
+        label: "我现在能做到",
+        text:
+          unmet.length > 0
+            ? `本次独立检验尚未完全证成，仍需核清：${unmet.join("；")}。`
+            : "本次独立检验尚未通过，还需回到关键分歧处继续核实。",
+        status: "gap",
+      };
+    }
+  }
+
+  // 4. 后来再次用到 — strictly honest: only populated after genuine >= 24h Retained evidence
+  const hasRetained = session.evidence.some((e) => e.kind === "Retained");
+  const openRecall = session.recalls.find((r) => !r.completedAt);
+  let reusedStep: CognitiveDiaryStep;
+  if (hasRetained && !session.needsConsolidation) {
+    reusedStep = {
+      key: "reused",
+      label: "后来再次用到",
+      text: "已在间隔 24 小时后的全新情境中，再次独立识别并运用了这条判断。",
+      status: "verified",
+    };
+  } else if (session.needsConsolidation) {
+    reusedStep = {
+      key: "reused",
+      label: "后来再次用到",
+      text: "跨天复验时判断出现波动，建议结合新的现实案例再独立演练一次。",
+      status: "gap",
+    };
+  } else if (openRecall) {
+    const dueStr = new Date(openRecall.dueAt).toLocaleString("zh-CN", {
+      month: "numeric",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    reusedStep = {
+      key: "reused",
+      label: "后来再次用到",
+      text: `待验证（${dueStr} 满 24 小时后，将在新情境中复验）。`,
+      status: "pending",
+    };
+  } else {
+    reusedStep = {
+      key: "reused",
+      label: "后来再次用到",
+      text: "待验证（通过一次独立挑战后，24 小时后开启跨天检验）。",
+      status: "pending",
+    };
+  }
+
+  return {
+    topic,
+    steps: [initialStep, discoveredStep, capabilityStep, reusedStep],
+  };
+}

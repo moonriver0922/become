@@ -1,7 +1,7 @@
 # Studio Practice Space Vertical Slice Spec (v1)
 
 - Task ID: `2026-12-04-001-studio-practice-space-slice`
-- Status: `draft` (discussion archived & concrete modification plan prepared for owner review; **no runtime code edits until owner approves**)
+- Status: `awaiting_acceptance` (implemented & verified on 2026-12-04 22:30 UTC+8; owner authorized `"开工"` on 2026-12-04 22:03 UTC+8)
 - Authority: `D-034` (2026-12-04 UTC+8) — owner instruction `"先整理我们的讨论，存档，然后出一版修改方案"` following the 3-round strategic convergence archived in [studio-paradigm-reset-discussion-2026-12-04.md](../../reviews/studio-paradigm-reset-discussion-2026-12-04.md).
 - Branch: `v2/self-complete-ux` (never touching `main` or `v2/finance-alpha`).
 

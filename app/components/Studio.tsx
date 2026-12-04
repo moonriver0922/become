@@ -25,6 +25,11 @@ import SourceDisclosure from "./SourceDisclosure";
 import TaskMaterial from "./TaskMaterial";
 import VoiceInput from "./VoiceInput";
 import {
+  ProfitDiagnosticBeat,
+  ProfitFinishDiaryBeat,
+  ProfitPracticeBeat,
+} from "./ProfitPracticeWorkbench";
+import {
   calculate,
   hasNumericalMaterial,
   type TaskTable,
@@ -626,6 +631,7 @@ function ScaffoldedIndependent({
   task,
   lens,
   personalSummary,
+  alwaysShowTools = false,
   run,
   busy,
 }: {
@@ -633,6 +639,7 @@ function ScaffoldedIndependent({
   task: NonNullable<PublicSession["task"]>;
   lens: MentalLens | null;
   personalSummary?: string | null;
+  alwaysShowTools?: boolean;
   run: Run;
   busy: boolean;
 }) {
@@ -795,9 +802,9 @@ function ScaffoldedIndependent({
         )
       )}
 
-      {hasNumericalMaterial(task) && (
-        <details className="scratchpad">
-          <summary>计算草稿</summary>
+      {(alwaysShowTools || hasNumericalMaterial(task)) && (
+        <details className="scratchpad" open={alwaysShowTools}>
+          <summary>中性计算草稿</summary>
           <div className="inline">
             <input
               aria-label="计算草稿算式"
@@ -882,6 +889,7 @@ export default function Studio({
   onSideQuestion,
   onFinishToExplore,
   onOpenGrowth,
+  onStartNode,
 }: {
   session: PublicSession;
   progress?: LearnerProgressSummary;
@@ -895,6 +903,7 @@ export default function Studio({
   onSideQuestion?: SideQuestionHandler;
   onFinishToExplore?: () => void;
   onOpenGrowth?: () => void;
+  onStartNode?: (nodeId: string) => void;
 }) {
   const [extraPractice, setExtraPractice] = useState(false);
   const [debate, setDebate] = useState<ZhihuAnswerSummaryResult | null>(null);
@@ -964,100 +973,120 @@ export default function Studio({
   const quantized = a?.assessment
     ? scoreAssessment(a.assessment, { assisted: a.assisted })
     : null;
+  const isProfitPracticeSpace = s.nodeId === "FIN-PROFIT";
   const hasReferenceDrawer = Boolean(
-    s.originQuestion ||
-      s.sources ||
-      (s.readingBrief && s.stage !== "independent"),
+    !isProfitPracticeSpace &&
+      (s.originQuestion ||
+        s.sources ||
+        (s.readingBrief && s.stage !== "independent")),
   );
 
   return (
-    <section className="studio minimal-studio">
-      <div className="section-heading minimal-studio-head">
-        <h1>{s.plan?.title || s.topic}</h1>
-        {hasReferenceDrawer && (
-          <details
-            className="reference-drawer"
-            onToggle={(e) => {
-              if (e.currentTarget.open && s.originQuestion && onFetchZhihuAnswers) {
-                void loadCommunityDebate();
-              }
-            }}
-          >
-            <summary>参考与原帖</summary>
-            <div className="reference-drawer-body">
-              {s.originQuestion && (
-                <div className="reference-block">
-                  <a
-                    className="text-link"
-                    href={s.originQuestion.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    知乎原帖：{s.originQuestion.title} ↗
-                  </a>
-                  {debateLoading && (
-                    <p className="subtle">正在读取公开回答摘要…</p>
-                  )}
-                  {debate && debate.items.length > 0 && (
-                    <div className="debate-list">
-                      {debate.items.map((item, idx) => (
-                        <article className="debate-item" key={item.url}>
-                          <span className="debate-index">回答 {idx + 1}</span>
-                          <p>{item.summary}</p>
-                          <a
-                            className="text-link"
-                            href={item.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            原文 ↗
-                          </a>
-                        </article>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-              {s.readingBrief && s.stage !== "independent" && (
-                <div className="reference-block">
-                  <strong>延伸短文 · {s.readingBrief.title}</strong>
-                  <p>{s.readingBrief.lead}</p>
-                  {s.readingBrief.paragraphs.map((para, idx) => (
-                    <p key={idx}>{para}</p>
-                  ))}
-                  <p className="reading-brief-takeaway">
-                    {s.readingBrief.takeaway}
-                  </p>
-                  <a
-                    className="text-link"
-                    href={s.readingBrief.sourceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {s.readingBrief.sourceLabel} ↗
-                  </a>
-                </div>
-              )}
-              <SourceDisclosure sources={s.sources} />
-            </div>
-          </details>
-        )}
-      </div>
+    <section
+      className={
+        "studio minimal-studio" +
+        (isProfitPracticeSpace ? " practice-space-studio" : "")
+      }
+    >
+      {(!isProfitPracticeSpace ||
+        (s.stage !== "diagnostic" && s.stage !== "practice")) && (
+        <div className="section-heading minimal-studio-head">
+          <h1>
+            {isProfitPracticeSpace
+              ? "为什么一家公司赚了钱，却可能发不出工资？"
+              : s.plan?.title || s.topic}
+          </h1>
+          {hasReferenceDrawer && (
+            <details
+              className="reference-drawer"
+              onToggle={(e) => {
+                if (
+                  e.currentTarget.open &&
+                  s.originQuestion &&
+                  onFetchZhihuAnswers
+                ) {
+                  void loadCommunityDebate();
+                }
+              }}
+            >
+              <summary>参考与原帖</summary>
+              <div className="reference-drawer-body">
+                {s.originQuestion && (
+                  <div className="reference-block">
+                    <a
+                      className="text-link"
+                      href={s.originQuestion.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      知乎原帖：{s.originQuestion.title} ↗
+                    </a>
+                    {debateLoading && (
+                      <p className="subtle">正在读取公开回答摘要…</p>
+                    )}
+                    {debate && debate.items.length > 0 && (
+                      <div className="debate-list">
+                        {debate.items.map((item, idx) => (
+                          <article className="debate-item" key={item.url}>
+                            <span className="debate-index">回答 {idx + 1}</span>
+                            <p>{item.summary}</p>
+                            <a
+                              className="text-link"
+                              href={item.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              原文 ↗
+                            </a>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {s.readingBrief && s.stage !== "independent" && (
+                  <div className="reference-block">
+                    <strong>延伸短文 · {s.readingBrief.title}</strong>
+                    <p>{s.readingBrief.lead}</p>
+                    {s.readingBrief.paragraphs.map((para, idx) => (
+                      <p key={idx}>{para}</p>
+                    ))}
+                    <p className="reading-brief-takeaway">
+                      {s.readingBrief.takeaway}
+                    </p>
+                    <a
+                      className="text-link"
+                      href={s.readingBrief.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {s.readingBrief.sourceLabel} ↗
+                    </a>
+                  </div>
+                )}
+                <SourceDisclosure sources={s.sources} />
+              </div>
+            </details>
+          )}
+        </div>
+      )}
 
-      <div className="progress" aria-label="学习进度">
-        {["直觉起步", "机制推演", "新题检验", "收官复盘"].map((t, i) => (
-          <span
-            key={t}
-            className={
-              (index >= 6 ? 3 : index >= 4 ? 2 : index >= 2 ? 1 : 0) === i
-                ? "active"
-                : ""
-            }
-          >
-            {t}
-          </span>
-        ))}
-      </div>
+      {!isProfitPracticeSpace && (
+        <div className="progress" aria-label="学习进度">
+          {["直觉起步", "机制推演", "新题检验", "收官复盘"].map((t, i) => (
+            <span
+              key={t}
+              className={
+                (index >= 6 ? 3 : index >= 4 ? 2 : index >= 2 ? 1 : 0) === i
+                  ? "active"
+                  : ""
+              }
+            >
+              {t}
+            </span>
+          ))}
+        </div>
+      )}
 
       {s.pending ? (
         <div className="panel waiting" role="status">
@@ -1107,8 +1136,11 @@ export default function Studio({
         </div>
       ) : null}
 
-      {s.stage === "diagnostic" && (
-        <div className="panel diagnostic-panel">
+      {s.stage === "diagnostic" &&
+        (isProfitPracticeSpace ? (
+          <ProfitDiagnosticBeat session={s} run={run} busy={busy} />
+        ) : (
+          <div className="panel diagnostic-panel">
           {s.plan?.diagnosticChoice ? (
             <div className="binary-hook">
               <p className="prose hook-scenario">
@@ -1171,10 +1203,20 @@ export default function Studio({
             </>
           )}
         </div>
-      )}
+        ))}
 
-      {s.stage === "practice" && s.guide && (
-        s.guide.story ? (
+      {s.stage === "practice" && s.guide &&
+        (isProfitPracticeSpace ? (
+          <ProfitPracticeBeat
+            session={s}
+            run={run}
+            busy={busy}
+            configured={configured}
+            onFetchZhihuAnswers={onFetchZhihuAnswers}
+            onFinishToExplore={onFinishToExplore}
+            onPersonalSummary={setPersonalSummary}
+          />
+        ) : s.guide.story ? (
           <StoryCardDeck
             session={s}
             story={s.guide.story}
@@ -1302,17 +1344,26 @@ export default function Studio({
 
       {s.stage === "independent" && s.task && (
         <div className="panel">
-          {s.mentalLens && (
-            <details className="pinned-lens">
-              <summary>查看本课结论卡 · {s.mentalLens.title}</summary>
-              <ul className="lens-checks compact">
-                {s.mentalLens.checkpoints.map((cp, i) => (
-                  <li key={i}>
-                    <HighlightedText text={cp} />
-                  </li>
-                ))}
-              </ul>
-            </details>
+          {isProfitPracticeSpace ? (
+            <div className="challenge-boundary-banner" role="status">
+              <strong>独立检验</strong>
+              <span>
+                已收起探索过程与 AI 提示，以下由你独立判断（中性计算草稿与术语查询仍可随时使用）。
+              </span>
+            </div>
+          ) : (
+            s.mentalLens && (
+              <details className="pinned-lens">
+                <summary>查看本课结论卡 · {s.mentalLens.title}</summary>
+                <ul className="lens-checks compact">
+                  {s.mentalLens.checkpoints.map((cp, i) => (
+                    <li key={i}>
+                      <HighlightedText text={cp} />
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )
           )}
           {s.error && (
             <p role="alert" className="error">
@@ -1325,8 +1376,9 @@ export default function Studio({
             <ScaffoldedIndependent
               session={s}
               task={s.task}
-              lens={s.mentalLens}
-              personalSummary={personalSummary}
+              lens={isProfitPracticeSpace ? null : s.mentalLens}
+              personalSummary={isProfitPracticeSpace ? null : personalSummary}
+              alwaysShowTools={isProfitPracticeSpace}
               run={run}
               busy={busy}
             />
@@ -1403,6 +1455,93 @@ export default function Studio({
               />
 
               {(() => {
+                const draftDrawer = (
+                  <details className="finish-extra-drawer">
+                    <summary>整理为回复草稿</summary>
+                    <div className="zhihu-echo-panel">
+                      {a.assessment.verdict !== "pass" && (
+                        <p className="subtle">
+                          本次检验尚未过关，草稿仅保留你当前作答，建议对照上方差异项核对后再发。
+                        </p>
+                      )}
+                      {echoQuestion && (
+                        <div className="echo-question-card">
+                          <p className="question">{echoQuestion.title}</p>
+                          <a
+                            className="secondary-link"
+                            href={echoQuestion.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            原帖 ↗
+                          </a>
+                        </div>
+                      )}
+                      <SavedText
+                        key={
+                          a.id +
+                          "contribution:" +
+                          a.contribution.text.length +
+                          ":" +
+                          (personalSummary || "")
+                        }
+                        label="回复草稿"
+                        value={autoDraft}
+                        savedValue={a.contribution.text}
+                        copied={Boolean(a.contribution.copiedAt)}
+                        save={(text) =>
+                          run("contribution", s.id, { attemptId: a.id, text })
+                        }
+                        onCopy={async (liveText) => {
+                          if (liveText !== a.contribution.text) {
+                            await run("contribution", s.id, {
+                              attemptId: a.id,
+                              text: liveText,
+                            });
+                          }
+                          try {
+                            await navigator.clipboard.writeText(liveText);
+                            await run("copied", s.id, { attemptId: a.id });
+                          } catch {
+                            alert("未能复制，请选中文字手动复制。");
+                          }
+                        }}
+                      />
+                    </div>
+                  </details>
+                );
+                const originalDrawer = (
+                  <details className="finish-extra-drawer">
+                    <summary>查看原题与作答记录</summary>
+                    <TaskCard task={a.task} />
+                    <p className="prose original">{a.text}</p>
+                    <SavedText
+                      key={a.id + "revision"}
+                      label="修订笔记"
+                      value={a.revision}
+                      savedValue={a.revision}
+                      save={(text) =>
+                        run("revision", s.id, { attemptId: a.id, text })
+                      }
+                    />
+                  </details>
+                );
+
+                if (isProfitPracticeSpace) {
+                  return (
+                    <ProfitFinishDiaryBeat
+                      session={s}
+                      busy={busy}
+                      run={run}
+                      onFinishToExplore={onFinishToExplore}
+                      onOpenGrowth={onOpenGrowth}
+                      onStartNode={onStartNode}
+                      draftDrawer={draftDrawer}
+                      originalDrawer={originalDrawer}
+                    />
+                  );
+                }
+
                 const passed = a.assessment.verdict === "pass";
                 const isRecognized =
                   passed && !a.assessment.eligible && !a.assisted;
@@ -1419,195 +1558,138 @@ export default function Studio({
                     ? a.selectedCheckpoints.join("；")
                     : a.text.trim());
                 return (
-                  <div
-                    className="mastery-recap-card"
-                    role="region"
-                    aria-label="本次前后作答对照"
-                  >
-                    <span className="eyebrow">
-                      本次前后对照 · 起点直觉 vs 本次实际作答{elapsedLabel}
-                    </span>
-                    <div className="recap-grid">
-                      <div className="recap-col recap-before">
-                        <span className="recap-label">
-                          {isPresetChoice ? "起点的直觉选择" : "起点的初始直觉"}
-                        </span>
-                        <p>{diagnosisClean || "直接进入机制推演"}</p>
-                      </div>
-                      <div
-                        className={
-                          "recap-col " +
-                          (passed && a.assessment.eligible
-                            ? "recap-after"
-                            : "recap-pending")
-                        }
-                      >
-                        <span className="recap-label">
-                          {passed
-                            ? a.assessment.eligible
-                              ? "本次新题检验 · 已通过检验"
-                              : isRecognized
-                                ? "本次新题检验 · 已辨识"
-                                : "本次新题检验 · 辅助通过"
-                            : "本次新题检验 · 尚未过关"}
-                        </span>
-                        {a.stance && (
-                          <p className="recap-user-stance">
-                            <strong>判断：</strong>
-                            {a.stance}
-                          </p>
-                        )}
-                        <p>{userAnswerText}</p>
-                        {!passed && quantized.gaps.length > 0 && (
-                          <div className="recap-unmet-box">
-                            <span className="recap-unmet-title">
-                              以下要点本次尚未证成：
-                            </span>
-                            <ul>
-                              {quantized.gaps.slice(0, 3).map((g) => (
-                                <li key={g.id}>{g.description}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
+                  <>
+                    <div
+                      className="mastery-recap-card"
+                      role="region"
+                      aria-label="本次前后作答对照"
+                    >
+                      <span className="eyebrow">
+                        本次前后对照 · 起点直觉 vs 本次实际作答{elapsedLabel}
+                      </span>
+                      <div className="recap-grid">
+                        <div className="recap-col recap-before">
+                          <span className="recap-label">
+                            {isPresetChoice ? "起点的直觉选择" : "起点的初始直觉"}
+                          </span>
+                          <p>{diagnosisClean || "直接进入机制推演"}</p>
+                        </div>
+                        <div
+                          className={
+                            "recap-col " +
+                            (passed && a.assessment.eligible
+                              ? "recap-after"
+                              : "recap-pending")
+                          }
+                        >
+                          <span className="recap-label">
+                            {passed
+                              ? a.assessment.eligible
+                                ? "本次新题检验 · 已通过检验"
+                                : isRecognized
+                                  ? "本次新题检验 · 已辨识"
+                                  : "本次新题检验 · 辅助通过"
+                              : "本次新题检验 · 尚未过关"}
+                          </span>
+                          {a.stance && (
+                            <p className="recap-user-stance">
+                              <strong>判断：</strong>
+                              {a.stance}
+                            </p>
+                          )}
+                          <p>{userAnswerText}</p>
+                          {!passed && quantized.gaps.length > 0 && (
+                            <div className="recap-unmet-box">
+                              <span className="recap-unmet-title">
+                                以下要点本次尚未证成：
+                              </span>
+                              <ul>
+                                {quantized.gaps.slice(0, 3).map((g) => (
+                                  <li key={g.id}>{g.description}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
+
+                    <div
+                      className="session-finish-card"
+                      role="region"
+                      aria-label="本轮学习收官与当前路线图位置"
+                    >
+                      <div className="finish-head">
+                        <div>
+                          <span className="eyebrow">本轮收官 · 学习路线图位置</span>
+                          <h3>
+                            {a.assessment.verdict === "pass" &&
+                            a.assessment.eligible
+                              ? "这一轮已经完成"
+                              : a.assessment.verdict === "pass" && !a.assisted
+                                ? "已完成本轮辨识"
+                                : "本轮记录已保存"}
+                          </h3>
+                        </div>
+                      </div>
+                      <p className="finish-summary">
+                        <strong>{s.plan?.title || s.topic}</strong>
+                        {progress && (
+                          <>
+                            {" "}
+                            · 当前 {progress.levelProfile.title}（已通过{" "}
+                            {progress.levelProfile.verifiedTotal} /{" "}
+                            {progress.nodes.length}）
+                          </>
+                        )}
+                        {s.recalls.some((r) => !r.completedAt) && (
+                          <>
+                            {" "}
+                            · 24 小时回访将于{" "}
+                            {new Date(
+                              s.recalls.find((r) => !r.completedAt)!.dueAt,
+                            ).toLocaleString("zh-CN", {
+                              month: "numeric",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}{" "}
+                            解锁
+                          </>
+                        )}
+                      </p>
+
+                      <div className="finish-actions">
+                        {onFinishToExplore && (
+                          <button type="button" onClick={onFinishToExplore}>
+                            完成本次学习，返回首页
+                          </button>
+                        )}
+                        {onOpenGrowth && (
+                          <button
+                            type="button"
+                            className="secondary"
+                            onClick={onOpenGrowth}
+                          >
+                            查看我的成长档案 →
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="text-button"
+                          disabled={busy}
+                          onClick={() => void run("retry", s.id)}
+                        >
+                          换一道新题
+                        </button>
+                      </div>
+                    </div>
+
+                    {draftDrawer}
+                    {originalDrawer}
+                  </>
                 );
               })()}
-
-              <div
-                className="session-finish-card"
-                role="region"
-                aria-label="本轮学习收官与当前路线图位置"
-              >
-                <div className="finish-head">
-                  <div>
-                    <span className="eyebrow">本轮收官 · 学习路线图位置</span>
-                    <h3>
-                      {a.assessment.verdict === "pass" && a.assessment.eligible
-                        ? "这一轮已经完成"
-                        : a.assessment.verdict === "pass" && !a.assisted
-                          ? "已完成本轮辨识"
-                          : "本轮记录已保存"}
-                    </h3>
-                  </div>
-                </div>
-                <p className="finish-summary">
-                  <strong>{s.plan?.title || s.topic}</strong>
-                  {progress && (
-                    <>
-                      {" "}
-                      · 当前 {progress.levelProfile.title}（已通过{" "}
-                      {progress.levelProfile.verifiedTotal} /{" "}
-                      {progress.nodes.length}）
-                    </>
-                  )}
-                  {s.recalls.some((r) => !r.completedAt) && (
-                    <>
-                      {" "}
-                      · 24 小时回访将于{" "}
-                      {new Date(
-                        s.recalls.find((r) => !r.completedAt)!.dueAt,
-                      ).toLocaleString("zh-CN", {
-                        month: "numeric",
-                        day: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}{" "}
-                      解锁
-                    </>
-                  )}
-                </p>
-
-                <div className="finish-actions">
-                  {onFinishToExplore && (
-                    <button type="button" onClick={onFinishToExplore}>
-                      完成本次学习，返回首页
-                    </button>
-                  )}
-                  {onOpenGrowth && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={onOpenGrowth}
-                    >
-                      查看我的成长档案 →
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="text-button"
-                    disabled={busy}
-                    onClick={() => void run("retry", s.id)}
-                  >
-                    换一道新题
-                  </button>
-                </div>
-              </div>
-
-              <details className="finish-extra-drawer">
-                <summary>整理为回复草稿</summary>
-                <div className="zhihu-echo-panel">
-                  {a.assessment.verdict !== "pass" && (
-                    <p className="subtle">
-                      本次检验尚未过关，草稿仅保留你当前作答，建议对照上方差异项核对后再发。
-                    </p>
-                  )}
-                  {echoQuestion && (
-                    <div className="echo-question-card">
-                      <p className="question">{echoQuestion.title}</p>
-                      <a
-                        className="secondary-link"
-                        href={echoQuestion.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        原帖 ↗
-                      </a>
-                    </div>
-                  )}
-                  <SavedText
-                    key={a.id + "contribution:" + a.contribution.text.length + ":" + (personalSummary || "")}
-                    label="回复草稿"
-                    value={autoDraft}
-                    savedValue={a.contribution.text}
-                    copied={Boolean(a.contribution.copiedAt)}
-                    save={(text) =>
-                      run("contribution", s.id, { attemptId: a.id, text })
-                    }
-                    onCopy={async (liveText) => {
-                      if (liveText !== a.contribution.text) {
-                        await run("contribution", s.id, {
-                          attemptId: a.id,
-                          text: liveText,
-                        });
-                      }
-                      try {
-                        await navigator.clipboard.writeText(liveText);
-                        await run("copied", s.id, { attemptId: a.id });
-                      } catch {
-                        alert("未能复制，请选中文字手动复制。");
-                      }
-                    }}
-                  />
-                </div>
-              </details>
-
-              <details className="finish-extra-drawer">
-                <summary>查看原题与作答记录</summary>
-                <TaskCard task={a.task} />
-                <p className="prose original">{a.text}</p>
-                <SavedText
-                  key={a.id + "revision"}
-                  label="修订笔记"
-                  value={a.revision}
-                  savedValue={a.revision}
-                  save={(text) =>
-                    run("revision", s.id, { attemptId: a.id, text })
-                  }
-                />
-              </details>
             </>
           )}
           {!a.assessment && (
