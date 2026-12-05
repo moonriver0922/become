@@ -90,3 +90,24 @@ After delivering `b5cb9c3`, both a code-level audit by the external reviewer and
 3. **Path B Primary / Path A Optional Scaffold + In-Place Transparent Review**: Default Independent Challenge invites direct learner judgment in 2–3 sentences/voice (Path B) with neutral tools open; controversial viewpoints stay available as an optional on-demand scaffold (Path A, still honestly graded as `已辨识` without original prose). Post-submission feedback keeps the exact original prompt & choices **in-place** (green ✓ / red ✕ / dashed missed) instead of vanishing them behind a jumping denominator.
 4. **Feedback Is the Start of Next Exploration, Not a Verdict ("我不理解，为什么？") + Non-Coercive Exit**: Every red or unmet item offers an inline **`我不理解，为什么？`** trigger re-entering restrained Become inquiry (never handing over a dry answer key, never altering the frozen attempt's verdict); learners may also save their evolving judgment and exit without being forced into an exam.
 
+
+---
+
+## 6. Round 5 Addendum (2026-12-05): `79b7589` Review (86/100) & Top-Down Knowledge System Convergence (`D-036`)
+
+Following delivery of `79b7589` (`FIN-PROFIT` Practice Space v2), the external reviewer scored the build **86/100** (confirming that Living Artifact evolution, post-assessment inquiry, and starting path divergence establish a distinct, coherent product direction and advising against further paradigm pivots) while surfacing **4 concrete technical/UX issues**:
+1. **Path B Evidence Integrity Leak (`Studio.tsx:691`, `learning-app.ts:581`)**: Opening the collapsed Path A options scaffold and paraphrasing those points into `learnerProse` currently still qualifies for unassisted `Independent` evidence because `scaffoldOpened` is not tracked.
+2. **Regex Negation Bug (`profit-sandbox.ts:14`)**: `/够发/` falsely matches `"不够发"` inside `"客户还没回款，公司现金不够发工资"`, misclassifying a lag-aware answer as `cash_blind`; furthermore, regex rules must be honestly framed as a lightweight entry heuristic rather than semantic path adaptation.
+3. **Residual Legacy Spine (`transferOrigin()` & coarse exploration events)**: `transferOrigin()` still points to legacy `guide.practice` on `FIN-PROFIT`, and exploration logs do not yet link specific sandbox hypotheses or inspected Zhihu arguments to judgment revisions.
+4. **Passive vs. Active Post-Assessment Inquiry**: `"我不理解，为什么？"` immediately sends a canned explanation prompt instead of letting the learner voice their own counter-argument or objection to the evaluation.
+
+Simultaneously, the **owner's own hands-on trial surfaced a foundational missing pillar**:
+- *"不学教材，但是体验缺少体系感"* — Home questions feel scattered across disconnected one-off stories, and finishing `"工厂 600 万发不发工资"` leaves no formal, structured academic grounding (exact concept name, statutory/textbook definition, boundary conditions, and connections to financial statements and adjacent concepts).
+
+### Dialectical Resolution — Three-System Architecture (`D-036`)
+We had previously conflated **how knowledge is organized** with **how learners navigate it**:
+- **Knowledge System**: Top-Down, structured, rigorous, anchored in vetted open textbooks and public standards (OpenStax *Principles of Finance* / *Economics 3e*, CORE Econ, CFA curriculum benchmarks, PRC《企业会计准则》, and existing SEC/IFRS/CFPB/BIS sources).
+- **Practice System**: Bottom-Up, non-linear, problem-driven, starting from real decisions and Zhihu debates (never forcing linear textbook chapter lockstep).
+- **Growth System**: Continuous Living Artifact (`judgmentHistory`) + honest independent/retention evidence.
+
+Owner approved first completing the authoritative source audit and Finance Top-Down Taxonomy Blueprint ([docs/specs/finance-knowledge-taxonomy.md](../specs/finance-knowledge-taxonomy.md)) before starting Phase 2 runtime implementation (`"好，可以"`, 2026-12-05 13:23 UTC+8).

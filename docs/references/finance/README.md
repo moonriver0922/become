@@ -1,5 +1,7 @@
 # Finance Starter Sources
 
+> For the full Top-Down 4-pillar Finance knowledge skeleton (`12` active nodes + `4` planned bridge hubs), open-textbook coordinate map (OpenStax / CORE Econ / CFA / PRC MOF《企业会计准则》), and copyright boundaries, see [Finance Knowledge Taxonomy Blueprint](../../specs/finance-knowledge-taxonomy.md) (`D-036`).
+
 The versioned runtime corpus is [pack.json](../../../src/domains/finance/pack.json). It separates short primary excerpts from explicitly labeled original editorial explanations. Source records include issuer, canonical HTTPS URL, jurisdiction, checked version and usage scope; passage hashes cover the exact supplied text. A hash protects consistency with this curated version, not the truth of a publisher or an automatic website freshness guarantee.
 
 ## Curated on 2026-11-30
