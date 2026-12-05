@@ -147,6 +147,16 @@ test("FP-02: Preview mode enforces host allowlist, CSRF check, signed cookies, c
   assert.equal(auth.previewMode, true);
   assert.equal(auth.settingsLocked, true);
 
+  // Fallback SSH HTTPS tunnel domain (*.lhr.life) is also allowed under BECOME_ALLOW_TUNNEL=1
+  const lhrAuth = authorizeRequest(
+    tunnelRequest("/api/state", {
+      host: "abc123def456.lhr.life",
+      cookie: cookiePair,
+    }),
+    env,
+  );
+  assert.equal(lhrAuth.owner, unlocked.owner);
+
   // Rotating invite code immediately invalidates previous cookies
   assert.equal(verifyGuestCookie(cookiePair, "rotated-new-code"), null);
 

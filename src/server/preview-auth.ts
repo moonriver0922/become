@@ -4,7 +4,12 @@ import type { Env } from "./model-config";
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const COOKIE_NAME = "become_preview";
 const GUEST_ID_RE = /^guest-[a-f0-9]{12,32}$/;
-const CLOUDFLARE_TUNNEL_RE = /^[a-z0-9-]+\.trycloudflare\.com$/i;
+const TUNNEL_HOST_PATTERNS = [
+  /^[a-z0-9-]+\.trycloudflare\.com$/i,
+  /^[a-z0-9-]+\.lhr\.life$/i,
+  /^[a-z0-9-]+\.lhr\.rocks$/i,
+  /^[a-z0-9.-]+\.pinggy\.link$/i,
+];
 const MAX_FAILED_ATTEMPTS = 10;
 const THROTTLE_WINDOW_MS = 10 * 60 * 1000;
 
@@ -102,7 +107,10 @@ function effectiveRequestOrigin(request: Request): {
 function matchesAllowedHost(hostname: string, env: Env): boolean {
   const low = hostname.toLowerCase();
   if (LOOPBACK_HOSTS.has(low)) return true;
-  if (env.BECOME_ALLOW_TUNNEL === "1" && CLOUDFLARE_TUNNEL_RE.test(low)) {
+  if (
+    env.BECOME_ALLOW_TUNNEL === "1" &&
+    TUNNEL_HOST_PATTERNS.some((re) => re.test(low))
+  ) {
     return true;
   }
   const extra = (env.BECOME_ALLOWED_HOSTS || "")

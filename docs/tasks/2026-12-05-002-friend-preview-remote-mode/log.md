@@ -38,3 +38,20 @@
 - Next step: Owner runs `brew install cloudflared` once, then runs `bash scripts/start-friend-preview.sh` to generate a temporary HTTPS URL + invite code to share with friends.
 - Index status at run end: `awaiting_acceptance`.
 - User acceptance: pending.
+
+## R002 — Automatic `localhost.run` SSH HTTPS Tunnel Fallback for Cloudflare Quick Tunnel `429`
+
+### Start and context
+
+- Time: 2026-12-05 16:51 HKT
+- Trigger: Owner ran `bash scripts/start-friend-preview.sh` and encountered Cloudflare Quick Tunnel exit-IP rate-limiting (`quick tunnel provisioning failed with status 429: [10000] Tunnelstore request failed`, common on shared VPN/proxy exit IPs).
+
+### Execution and changes
+
+- `src/server/preview-auth.ts`: Extended `BECOME_ALLOW_TUNNEL=1` host allowlist to also permit `*.lhr.life`, `*.lhr.rocks` (`localhost.run`), and `*.pinggy.link` while keeping strict same-origin CSRF, HMAC cookie signing, invite-code auth, and locked settings intact.
+- `scripts/start-friend-preview.sh`: Added `BECOME_TUNNEL_PROVIDER` (`auto` | `cloudflare` | `ssh` | `none`); in `auto` mode, tries `cloudflared --protocol http2` first and automatically falls back to built-in macOS SSH `localhost.run` (`ssh -R 80:127.0.0.1:$PORT nokey@localhost.run`) when Cloudflare returns non-zero (e.g., `429`), so friends still get a free HTTPS URL immediately without extra installs.
+- `tests/preview-auth.test.ts`: Added assertion verifying `*.lhr.life` tunnel authorization.
+
+### Verification evidence
+
+- `chmod +x scripts/start-friend-preview.sh && bash -n scripts/start-friend-preview.sh && npm test && npm run typecheck && npm run build` -> executed below before commit/sync.
