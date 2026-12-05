@@ -4286,3 +4286,599 @@ main.wide-main {
     margin-left: 0;
   }
 }
+
+
+/* 2026-12-05 D-036 v1.1: Zhihu-First Knowledge Map, 3-Statement Delta, On-Demand Theory & Active Rebuttal */
+.explore-sublead {
+  margin: 8px 0 0;
+  font-size: 14.5px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.zhihu-coord-match {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: #eff6ec;
+  border: 1px solid #cce0c6;
+  font-size: 13px;
+  color: #214933;
+}
+.explore-taxonomy-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.pillar-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pillar-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #d9e2d5;
+  background: var(--paper);
+  color: #3f5046;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.pillar-chip:hover {
+  border-color: #9cb6a1;
+  background: #f5f9f2;
+}
+.pillar-chip.active {
+  background: #234c36;
+  color: #ffffff;
+  border-color: #234c36;
+}
+.knowledge-map-toggle {
+  font-size: 13px;
+  font-weight: 600;
+  color: #254f38;
+  white-space: nowrap;
+}
+.knowledge-map-panel {
+  margin-bottom: 18px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: #fbfcf9;
+  border: 1px solid #dbe4d7;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.knowledge-map-head h2 {
+  margin: 4px 0 6px;
+  font-size: 18px;
+  color: var(--ink);
+}
+.knowledge-map-head p {
+  margin: 0;
+  font-size: 13.5px;
+}
+.pillar-chain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pillar-chain-node {
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: #ffffff;
+  border: 1px solid #dfe7dc;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pillar-chain-node.is-planned {
+  background: #f9faf7;
+  border-style: dashed;
+  border-color: #cdd8c8;
+}
+.pillar-chain-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.chain-step-num {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #2c5b41;
+  background: #eaf3e7;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.chain-status-tag {
+  margin-left: auto;
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f4ef;
+  color: #55665c;
+}
+.chain-question {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink);
+  line-height: 1.55;
+}
+.chain-node-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.chain-node-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pillar-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.pillar-overview-card {
+  text-align: left;
+  padding: 12px 13px;
+  border-radius: 11px;
+  border: 1px solid #dfe7dc;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+}
+.pillar-overview-card:hover {
+  border-color: #9cb6a1;
+}
+.pillar-overview-card.selected {
+  border-color: #234c36;
+  background: #f2f8ef;
+}
+.pillar-overview-code {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #28563d;
+}
+.pillar-overview-card strong {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.pillar-overview-card .subtle {
+  font-size: 11.5px;
+}
+.knowledge-map-footnote {
+  margin: 0;
+  font-size: 12px;
+}
+.pillar-context-strip {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #f5f8f3;
+  border: 1px solid #dfe7dc;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  font-size: 13px;
+}
+.planned-hub-strip {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px dashed #d3ddd0;
+  background: #fafbf9;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 12.5px;
+}
+.planned-hub-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #eff3ed;
+  color: #415449;
+}
+
+/* Upgraded article-based minimal scenario cards (clean clickable trigger + quiet Zhihu & relation footer) */
+article.minimal-scenario-card {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+.scenario-card-trigger {
+  width: 100%;
+  flex: 1;
+  text-align: left;
+  padding: 16px 18px 12px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+}
+.scenario-card-trigger:hover:not(:disabled) {
+  background: rgba(35, 76, 54, 0.025);
+}
+.scenario-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.scenario-coord {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #3f614f;
+  letter-spacing: 0.01em;
+}
+.scenario-card-foot {
+  padding: 9px 18px 12px;
+  border-top: 1px solid #eef2ec;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: #fafbf8;
+}
+.scenario-rel-cue {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.scenario-zhihu-link {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Studio coordinate breadcrumb & on-demand Phenomenon / Mechanism / Theory bar */
+.studio-title-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.three-layer-bar {
+  margin-bottom: 2px;
+}
+.three-layer-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.layer-tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eef3ec;
+  color: #365242;
+  font-weight: 500;
+}
+.layer-sep {
+  color: #9ba89f;
+}
+.layer-toggle-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #bfd2be;
+  background: #ffffff;
+  color: #214c35;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.layer-toggle-btn:hover,
+.layer-toggle-btn.open {
+  background: #e9f3e7;
+  border-color: #2b5b41;
+}
+.canonical-theory-drawer {
+  padding: 18px 20px;
+  background: #fbfcf9;
+  border: 1px solid #d7e2d3;
+  border-left: 3px solid #2b5b41;
+}
+.canonical-theory-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.canonical-theory-header h3 {
+  margin: 4px 0 0;
+  font-size: 17px;
+  color: var(--ink);
+}
+.statutory-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.statutory-item {
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e1e8de;
+}
+.statutory-item strong {
+  display: block;
+  font-size: 12.5px;
+  color: #234c36;
+  margin-bottom: 4px;
+}
+.statutory-item p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.theory-subblock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.statement-role-list,
+.boundary-clarification-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.boundary-clarification-list p {
+  margin: 2px 0 0;
+  color: #46544c;
+  font-size: 13px;
+}
+.theory-bib-note {
+  margin: 0;
+  font-size: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #e7ede4;
+}
+
+/* Live 3-Statement Incremental Delta Panel inside FIN-PROFIT sandbox */
+.three-statement-panel {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #dde6da;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.three-statement-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #344a3d;
+}
+.balance-check-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #edf5ea;
+  color: #235037;
+}
+.three-statement-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.35fr;
+  gap: 10px;
+}
+.stmt-col {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #f9faf7;
+  border: 1px solid #e6ece3;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stmt-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.stmt-num {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.stmt-num.tone-positive,
+.bs-delta-list strong.tone-positive {
+  color: #1f5c3a;
+}
+.stmt-num.tone-negative,
+.bs-delta-list strong.tone-negative {
+  color: #b0412e;
+}
+.stmt-num.tone-neutral {
+  color: #4a5951;
+}
+.stmt-sub {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.bs-delta-list {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bs-delta-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #38463e;
+}
+.bs-delta-list strong {
+  font-variant-numeric: tabular-nums;
+}
+.stmt-assumption {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.debate-item-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Active user rebuttal composer in Beat 4 "我不理解，为什么？" */
+.why-rebuttal-composer {
+  margin-left: 32px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #dce5d8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.why-rebuttal-input {
+  width: 100%;
+  margin: 0;
+  padding: 8px 11px;
+  font-size: 13.5px;
+  border-radius: 8px;
+}
+.why-rebuttal-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.scaffolded-retest-cta {
+  margin-top: 8px;
+}
+
+/* Objective Canonical Grounding Disclosure in Beat 4 (separate from Cognitive Diary) */
+.canonical-grounding-details {
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #fbfcf9;
+  border: 1px solid #dbe4d7;
+}
+.canonical-grounding-details > summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: #254f38;
+}
+.canonical-grounding-inner {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e5ece2;
+}
+
+/* Typed-Relation Zhihu Migration Bridge */
+.typed-bridge-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.typed-bridge-card {
+  cursor: default;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bridge-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.rel-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.rel-badge.rel-extension {
+  background: #e8f3e6;
+  color: #1f5437;
+}
+.rel-badge.rel-application {
+  background: #eef2fb;
+  color: #284b7a;
+}
+.rel-badge.rel-prerequisite {
+  background: #f5efe3;
+  color: #77541c;
+}
+.bridge-target-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #46574d;
+}
+.planned-mini-tag {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #eff2ee;
+  color: #637369;
+}
+.bridge-prompt-line {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.bridge-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid #edf2eb;
+}
+
+@media (max-width: 840px) {
+  .pillar-overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .three-statement-grid,
+  .typed-bridge-grid {
+    grid-template-columns: 1fr;
+  }
+  .why-rebuttal-composer {
+    margin-left: 0;
+  }
+}

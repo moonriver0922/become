@@ -101,7 +101,29 @@ export class LearningStore {
       .slice(-30);
   }
   transferOrigin(owner: string, s: Session) {
-    if (s.guide) return s.guide.practice;
+    if (s.guide) {
+      // Align FIN-PROFIT Practice Space transfer origin to the real Friday-payroll workbench task & explored states
+      // (only when Practice Space exploration occurred, keeping legacy baseline sessions 100% unchanged).
+      if (
+        s.grounding?.node.id === "FIN-PROFIT" &&
+        ((s.judgmentHistory?.length || 0) > 0 || (s.exploredModes?.length || 0) > 0)
+      ) {
+        const exploredLine =
+          s.exploredModes && s.exploredModes.length > 0
+            ? `已探索情境：${s.exploredModes.join("、")}。`
+            : "";
+        return {
+          ...s.guide.practice,
+          title: "周五发薪经营判断：1,000 万赊销与 600 万已付成本",
+          context:
+            "企业刚交付一笔 1,000 万元大订单并已支付 600 万元成本，客户约定 90 天账期，但周五必须发放员工工资。",
+          material: `简化示例数据：确认收入 1,000 万元，已付成本 600 万元，客户账期 90 天（未回款时利润表 +400 万、现金流量表 -600 万、应收账款 +1,000 万）。${exploredLine}`,
+          question:
+            "为什么账面盈利 +400 万仍可能面临发薪压力？拍板前还必须核查哪些关键现金与信用依据？",
+        };
+      }
+      return s.guide.practice;
+    }
     if (s.parentId && s.parentRecallId) {
       const parent = this.get(owner, s.parentId);
       const recall = parent.recalls.find((r) => r.id === s.parentRecallId);
@@ -121,6 +143,7 @@ export class LearningStore {
           a.learnerProse ?? null,
           a.stance ?? null,
           a.selectedOptionIds ?? [],
+          Boolean(a.scaffoldOpened),
           a.task,
           a.assisted,
           a.createdAt,
@@ -131,6 +154,7 @@ export class LearningStore {
             original.learnerProse ?? null,
             original.stance ?? null,
             original.selectedOptionIds ?? [],
+            Boolean(original.scaffoldOpened),
             original.task,
             original.assisted,
             original.createdAt,
@@ -580,6 +604,7 @@ export class LearningStore {
                 .max(6)
                 .parse(input.selectedOptionIds)
             : [];
+          const scaffoldOpened = input.scaffoldOpened === true;
           const attempt = {
             id: uid(),
             text: content.parse(input.text),
@@ -587,6 +612,7 @@ export class LearningStore {
             ...(selectedCheckpoints.length ? { selectedCheckpoints } : {}),
             ...(selectedOptionIds.length ? { selectedOptionIds } : {}),
             ...(learnerProse ? { learnerProse } : {}),
+            ...(scaffoldOpened ? { scaffoldOpened: true } : {}),
             task: structuredClone(s.task!),
             assisted: s.mode === "recall" && s.recallAssisted,
             createdAt: this.now(),
@@ -855,6 +881,7 @@ export class LearningStore {
                 payload.judgment,
                 a.assisted,
                 a.learnerProse,
+                Boolean(a.scaffoldOpened),
               );
         a.evaluatedBy = stamp;
         a.error = null;

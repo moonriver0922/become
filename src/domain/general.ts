@@ -374,6 +374,7 @@ export type Attempt = {
   selectedCheckpoints?: string[];
   selectedOptionIds?: string[];
   learnerProse?: string | null;
+  scaffoldOpened?: boolean;
   task: FrozenTask;
   assisted: boolean;
   createdAt: number;
@@ -582,6 +583,7 @@ export function evaluateEvidence(
   raw: unknown,
   assisted: boolean,
   quoteSource?: string | null,
+  scaffoldOpened = false,
 ): Assessment {
   const result = assessmentSchema.parse(raw);
   const ids = task.criteria.map((c) => c.id);
@@ -611,14 +613,17 @@ export function evaluateEvidence(
     : criteria.some((c) => c.status !== "met")
       ? "undetermined"
       : "pass";
+  const effectiveAssisted = assisted || scaffoldOpened;
   return {
     verdict,
-    eligible: verdict === "pass" && !assisted,
+    eligible: verdict === "pass" && !effectiveAssisted,
     summary:
       verdict === "pass"
         ? assisted
           ? "这次练习达到了标准，可以换个新任务独立验证。"
-          : "这次独立应用得到了支持。"
+          : scaffoldOpened
+            ? "你参考争议观点后整理出了站得住的推理；因展开过辅助选项，本次记为「参考观点后完成」。换一道未曝光的新情境纯独立作答，即可点亮独立能力证据并开启 24 小时复验。"
+            : "这次独立应用得到了支持。"
         : verdict === "needs_work"
           ? "有一处关键理解值得再练。"
           : "还需要更多依据，暂不能确认达成。",
@@ -789,6 +794,7 @@ export function publicSession(s: Session) {
       selectedCheckpoints: a.selectedCheckpoints || [],
       selectedOptionIds: a.selectedOptionIds || [],
       learnerProse: a.learnerProse || null,
+      scaffoldOpened: Boolean(a.scaffoldOpened),
       task: {
         id: a.task.id,
         ...publicTask(a.task.data, !!s.grounding || !!a.task.grounding),

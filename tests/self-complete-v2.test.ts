@@ -44,6 +44,13 @@ import {
   simulateProfitSandbox,
 } from "../src/domain/profit-sandbox";
 import {
+  FINANCE_PILLARS,
+  FINANCE_TAXONOMY_MODULES,
+  formatKnowledgeCoordinate,
+  getModuleTaxonomy,
+  matchZhihuUrlToModule,
+} from "../src/domains/finance/taxonomy";
+import {
   buildJudgeProfileProgress,
   JUDGE_GRADING_PRESETS,
   JUDGE_LEV_GRADING_PRESETS,
@@ -2963,8 +2970,8 @@ test("PS-01..PS-03: D-034 FIN-PROFIT Studio Practice Space sandbox math, honest 
       }),
     );
     assert.ok(beat2Html.includes("profit-collected-slider"));
-    assert.ok(beat2Html.includes("本笔业务账面利润"));
-    assert.ok(beat2Html.includes("本笔业务净现金流"));
+    assert.ok(beat2Html.includes("本笔业务简化利润"));
+    assert.ok(beat2Html.includes("该笔业务累计净现金流"));
     assert.ok(beat2Html.includes("给我一点提示"));
     assert.ok(beat2Html.includes("我想试个反例"));
     assert.ok(beat2Html.includes("拿判断去审知乎高赞"));
@@ -3054,7 +3061,7 @@ test("PS-01..PS-03: D-034 FIN-PROFIT Studio Practice Space sandbox math, honest 
     assert.ok(beat4Html.includes("我发现了什么"));
     assert.ok(beat4Html.includes("我现在能做到"));
     assert.ok(beat4Html.includes("后来再次用到"));
-    assert.ok(beat4Html.includes("顺着这个逻辑，你可能会好奇"));
+    assert.ok(beat4Html.includes("顺着知识脉络，继续弄懂下一条知乎真问题"));
     assert.equal(beat4Html.includes("本轮收官 · 学习路线图位置"), false);
 
     // Diary verified & retained states remain strictly earned
@@ -3291,6 +3298,251 @@ test("PS-04..PS-06: D-035 unified Living Artifact spine, real starting path dive
     ]);
     assert.equal(crossDiary.steps[3].status, "verified");
     assert.ok(crossDiary.steps[3].text.includes("24 小时"));
+  } finally {
+    db.close();
+    usage.close();
+  }
+});
+
+
+test("TAX-06..TAX-09: D-036 v1.1 negation fix, 3-statement balance, scaffoldOpened isolation, transferOrigin alignment, typed taxonomy & Zhihu-first Explore", async () => {
+  // 1. P0 Audit Fix #2: detectProfitIntuitionPosture guards negation prefixes ("不够发" must NOT match "够发")
+  assert.equal(
+    detectProfitIntuitionPosture("客户还没回款，公司现金不够发工资"),
+    "lag_aware",
+  );
+  assert.equal(
+    detectProfitIntuitionPosture("账上虽然有盈利，但现在手头现金不够发薪水"),
+    "lag_aware",
+  );
+  assert.equal(
+    detectProfitIntuitionPosture("账上已经赚了 400 万，发工资够发没问题"),
+    "cash_blind",
+  );
+
+  // 2. P1 Live 3-Statement Incremental Delta strictly satisfies accounting identity across all modes & slider values
+  for (const c of [0, 350, 600, 1000]) {
+    const s = simulateProfitSandbox(c, "credit_90d");
+    assert.equal(s.threeStatements.incomeStatementDeltaWan, 400);
+    assert.equal(s.threeStatements.cashFlowDeltaWan, c - 600);
+    assert.equal(s.threeStatements.receivablesDeltaWan, 1000 - c);
+    assert.equal(
+      s.threeStatements.assetsNetDeltaWan,
+      s.threeStatements.liabilitiesAndEquityDeltaWan,
+      `Accounting equation must balance at collected=${c}`,
+    );
+  }
+  for (const mode of ["default_200", "prepay_500"] as const) {
+    const s = simulateProfitSandbox(0, mode);
+    assert.equal(
+      s.threeStatements.assetsNetDeltaWan,
+      s.threeStatements.liabilitiesAndEquityDeltaWan,
+      `Accounting equation must balance in mode=${mode}`,
+    );
+  }
+
+  // 3. P0 Taxonomy Graph & Zhihu Bidirectional Mapping integrity
+  assert.equal(FINANCE_PILLARS.length, 4);
+  const allRuntimeNodeIds = getAllFinanceNodes().map((n) => n.id);
+  for (const nid of allRuntimeNodeIds) {
+    const mod = getModuleTaxonomy(nid);
+    assert.ok(mod, `Active runtime node ${nid} must map in taxonomy.ts`);
+    assert.equal(mod.status, "active");
+    assert.ok(formatKnowledgeCoordinate(nid)?.includes("·"));
+  }
+  const plannedCount = FINANCE_TAXONOMY_MODULES.filter(
+    (m) => m.status !== "active",
+  ).length;
+  assert.ok(plannedCount >= 4);
+  const profitMod = getModuleTaxonomy("FIN-PROFIT")!;
+  assert.ok(profitMod.relations.some((r) => r.type === "extension"));
+  assert.ok(profitMod.relations.some((r) => r.type === "application"));
+  assert.ok(profitMod.relations.some((r) => r.type === "prerequisite"));
+  assert.equal(
+    matchZhihuUrlToModule(
+      "https://www.zhihu.com/question/1920461239680739034",
+    )?.module.id,
+    "FIN-PROFIT",
+  );
+
+  // 4. P0 Audit Fix #1 (scaffoldOpened evidence isolation) + Fix #4 (transferOrigin alignment) + Fix #3 (userObjection forwarding)
+  const db = new LearningStore(":memory:");
+  const usage = new Store(":memory:");
+  const env = { ...process.env, OPENAI_API_KEY: "test-key" };
+  try {
+    const created = db.command("local", "tax-create", "create", null, {
+      nodeId: "FIN-PROFIT",
+      instantStart: true,
+    });
+    db.command("local", "tax-diag", "diagnose", created.id, {
+      text: "客户还没回款，公司现金不够发工资",
+      instantGuide: true,
+    });
+    db.command("local", "tax-rec", "record_judgment", created.id, {
+      text: "需要同时看三张报表：利润表 +400 万不代表现金流为正，还要查应收账款账龄。",
+      stageLabel: "面对坏账反例后",
+      exploredMode: "default_200",
+    });
+
+    // Audit Fix #4: transferOrigin returns real Practice Space Friday-payroll task (not legacy hidden guide.practice)
+    const origin = db.transferOrigin("local", db.get("local", created.id))!;
+    assert.ok(origin.title.includes("周五发薪"));
+    assert.ok(origin.material.includes("default_200"));
+
+    // Move to Beat 3 via curated backup transfer
+    db.command("local", "tax-bk", "fallback_transfer", created.id, {});
+    const taskId = db.get("local", created.id).task!.id;
+    const taskData = db.get("local", created.id).task!.data;
+
+    // Submit Path B prose AFTER opening Path A scaffold (scaffoldOpened: true) -> must NOT earn Independent evidence!
+    const userProse =
+      "利润确认按权责发生制计算，并不等于经营活动现金已经到账；判断偿付能力必须核查现金流量表与期末可用现金余额。";
+    const sub = db.command("local", "tax-sub-scaf", "submit", created.id, {
+      taskId,
+      text: userProse,
+      learnerProse: userProse,
+      scaffoldOpened: true,
+    });
+    const evalGen: Generator = async () => ({
+      value: {
+        criteria: taskData.criteria.map((c) => ({
+          id: c.id,
+          status: "met",
+          quote: userProse.slice(0, 18),
+          feedback: "准确指出了利润确认与现金收付的差异。",
+        })),
+        expression: "表述清晰。",
+        nextAction: "换一道新情境纯独立验证。",
+      },
+      stamp: {
+        model: "test-model",
+        effort: "medium",
+        promptVersion: "v-test",
+        at: Date.now(),
+      },
+    });
+    await learningAction(
+      {
+        action: "evaluate",
+        id: created.id,
+        operationId: "tax-eval-scaf",
+        input: { attemptId: sub.attemptId },
+      },
+      db,
+      usage,
+      env,
+      evalGen,
+    );
+    const settled = db.get("local", created.id);
+    const attempt = settled.attempts[0]!;
+    assert.equal(attempt.scaffoldOpened, true);
+    assert.equal(attempt.assessment!.verdict, "pass");
+    assert.equal(
+      attempt.assessment!.eligible,
+      false,
+      "Opening Path A scaffold before writing prose must NOT grant unassisted Independent eligibility",
+    );
+    assert.equal(settled.evidence.length, 0);
+    assert.equal(settled.recalls.length, 0);
+
+    // Honest diary + Beat 4 SSR reflect "参考观点后完成", separate Canonical Knowledge Card, and typed Zhihu migration!
+    const pubSettled = publicSession(settled);
+    const diary = buildCognitiveDiary(pubSettled);
+    assert.equal(diary.steps[2].status, "partial");
+    assert.ok(diary.steps[2].text.includes("参考观点后完成"));
+
+    const beat4Html = renderToStaticMarkup(
+      createElement(Studio, {
+        session: pubSettled,
+        allSessions: [pubSettled],
+        run: async () => {},
+        busy: false,
+        configured: true,
+        onSideQuestion: async () => ({}),
+      }),
+    );
+    assert.ok(beat4Html.includes("参考观点后完成"));
+    assert.ok(beat4Html.includes("换一道未曝光的新情境，纯独立验证"));
+    assert.ok(beat4Html.includes("我的认知演变 · 个人观察记录"));
+    assert.ok(beat4Html.includes("规范知识参考 · 权责发生制与现金流量表口径"));
+    assert.ok(beat4Html.includes("企业会计准则第 31 号——现金流量表"));
+    assert.ok(beat4Html.includes("原理延伸"));
+    assert.ok(beat4Html.includes("跨场景应用"));
+    assert.ok(beat4Html.includes("前置知识"));
+
+    // Audit Fix #3: side_question forwards learner's own userObjection to model envelope without mutating verdict
+    let capturedEnvelope: Record<string, unknown> | null = null;
+    const rebuttalGen: Generator = async (_op, _schema, _inst, input) => {
+      capturedEnvelope = input as Record<string, unknown>;
+      return {
+        value: {
+          answer: "如果仅看你提到的单月高毛利，假设 100 万货款半年后才收，周五发 40 万工资照样会断流。",
+          takeaway: "高毛利解决盈利问题，不能替代短期现金余额核查。",
+        },
+        stamp: {
+          model: "test-model",
+          effort: "low",
+          promptVersion: "v-test",
+          at: Date.now(),
+        },
+      };
+    };
+    await learningAction(
+      {
+        action: "side_question",
+        id: created.id,
+        operationId: "tax-rebuttal",
+        input: {
+          question: "我对这条判定有异议，毛利率高难道不算安全垫吗？",
+          stepKind: "review_inquiry",
+          userObjection: "毛利率高说明生意赚钱，银行也更愿意放贷，为什么判我有偏差？",
+        },
+      },
+      db,
+      usage,
+      env,
+      rebuttalGen,
+    );
+    assert.equal(
+      (capturedEnvelope as Record<string, unknown> | null)?.userObjection,
+      "毛利率高说明生意赚钱，银行也更愿意放贷，为什么判我有偏差？",
+    );
+
+    // P1 SSR checks: Zhihu-first Explore + Beat 2 live 3-Statement Delta & on-demand Theory toggle
+    const exploreHtml = renderToStaticMarkup(
+      createElement(Explore, {
+        run: async () => {},
+        busy: false,
+        configured: true,
+        curriculum: getFinanceCatalog(),
+        progress: deriveLearnerProgress(getAllFinanceNodes(), db.list("local")),
+      }),
+    );
+    assert.ok(exploreHtml.includes("先弄清眼前这件事"));
+    assert.ok(exploreHtml.includes("查看知识脉络"));
+    assert.ok(exploreHtml.includes("01 企业与财务"));
+    assert.ok(exploreHtml.includes("知乎原帖"));
+
+    const created2 = db.command("local", "tax-create-2", "create", null, {
+      nodeId: "FIN-PROFIT",
+      instantStart: true,
+    });
+    db.command("local", "tax-diag-2", "diagnose", created2.id, {
+      text: "账上赚了 400 万，发工资应该没问题",
+      instantGuide: true,
+    });
+    const beat2Html = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(db.get("local", created2.id)),
+        run: async () => {},
+        busy: false,
+        configured: true,
+      }),
+    );
+    assert.ok(beat2Html.includes("同一笔交易如何同时影响三张财务报表"));
+    assert.ok(beat2Html.includes("理论 · 权责发生制与准则定义"));
+    assert.ok(beat2Html.includes("应收账款"));
+    assert.ok(beat2Html.includes("所有者权益"));
   } finally {
     db.close();
     usage.close();

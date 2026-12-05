@@ -187,6 +187,7 @@ export default function Become() {
       sessionId: string,
       question: string,
       stepKind: string,
+      userObjection?: string,
     ): Promise<
       { sideAnswer?: SideAnswer & { question: string }; error?: string }
     > => {
@@ -197,7 +198,13 @@ export default function Become() {
           body: JSON.stringify({
             action: "side_question",
             id: sessionId,
-            input: { question, stepKind },
+            input: {
+              question,
+              stepKind,
+              ...(userObjection?.trim()
+                ? { userObjection: userObjection.trim() }
+                : {}),
+            },
             operationId: crypto.randomUUID(),
           }),
         });

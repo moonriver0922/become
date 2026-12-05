@@ -2,7 +2,7 @@
 
 - Task ID: `2026-12-05-001-finance-knowledge-taxonomy-and-grounding`
 - Created: 2026-12-05 (UTC+8)
-- Spec version: `v2` (`docs/specs/finance-knowledge-taxonomy.md` revised to `v1.1` on 2026-12-05 14:35 UTC+8 incorporating verified OpenStax chapter/license/LLM-restriction fixes, PRC《企业会计准则第31号——现金流量表》+ 3-Statement Delta model + 5 accounting corrections, 3 typed knowledge relations, on-demand Phenomenon/Mechanism/Theory access, and 4-layer Zhihu-first bidirectional mapping; Phase 2 runtime coding remains gated on owner sign-off)
+- Spec version: `v2` (`docs/specs/finance-knowledge-taxonomy.md` `v1.1` executed through Phase 2 `R003` after owner `"开工"` authorization on 2026-12-05 14:45 UTC+8; awaiting owner hands-on trial & acceptance)
 - Request source: Owner experiential feedback on `79b7589` (*"不学教材，但体验缺少体系感，背后缺少规范化的东西"*), reviewer `86/100` code audit, and owner instruction (`"好，可以"`, 2026-12-05 13:23 UTC+8)
 - Authorization: Owner explicitly approved Phase 1 (authoritative source audit, `D-036` archival, and Finance Top-Down Taxonomy Blueprint in `docs/specs/finance-knowledge-taxonomy.md` scoped to Finance first) before modifying runtime application code.
 - [Plan](plan.md) · [Execution log](log.md) · [Taxonomy Blueprint](../../specs/finance-knowledge-taxonomy.md) · Task index: `docs/tasks/README.md`

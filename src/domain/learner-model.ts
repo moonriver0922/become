@@ -615,6 +615,7 @@ export function buildCognitiveDiary(
       text: string;
       stance?: string | null;
       learnerProse?: string | null;
+      scaffoldOpened?: boolean;
       assisted: boolean;
       assessment: Session["attempts"][number]["assessment"];
     }>;
@@ -710,6 +711,18 @@ export function buildCognitiveDiary(
         label: "我现在能做到",
         text: `在撤去 AI 提示的新情境中，独立完成了判断：${ownText}`,
         status: "verified",
+      };
+    } else if (
+      assess.verdict === "pass" &&
+      !assess.eligible &&
+      !latestAssessed.assisted &&
+      latestAssessed.scaffoldOpened
+    ) {
+      capabilityStep = {
+        key: "capability",
+        label: "我现在能做到",
+        text: "你参考争议观点后写出了站得住的推理（参考观点后完成）；若想获得纯独立能力证据，换一道未曝光的新情境直接作答即可。",
+        status: "partial",
       };
     } else if (
       assess.verdict === "pass" &&

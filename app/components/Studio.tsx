@@ -14,6 +14,7 @@ import {
   getNodeDebateHook,
 } from "../../src/domain/debate-hooks";
 import { hasBackupTransfer } from "../../src/domains/finance/backup-transfers";
+import { formatKnowledgeCoordinate } from "../../src/domains/finance/taxonomy";
 import type { LearnerProgressSummary } from "../../src/domain/learner-model";
 import type { Run } from "./types";
 import Answer from "./Answer";
@@ -71,6 +72,7 @@ type SideQuestionHandler = (
   sessionId: string,
   question: string,
   stepKind: string,
+  userObjection?: string,
 ) => Promise<{ sideAnswer?: SideAnswer & { question: string }; error?: string }>;
 
 function SideInquiryBox({
@@ -653,6 +655,7 @@ function ScaffoldedIndependent({
   const [checkpoints, setCheckpoints] = useState<string[]>([]);
   const [prose, setProse] = useState("");
   const [voiceBusy, setVoiceBusy] = useState(false);
+  const [scaffoldOpened, setScaffoldOpened] = useState(false);
   const [expression, setExpression] = useState("");
   const [calcResult, setCalcResult] = useState("");
 
@@ -661,6 +664,7 @@ function ScaffoldedIndependent({
     setSelectedIds([]);
     setCheckpoints([]);
     setProse("");
+    setScaffoldOpened(false);
   }, [s.id, task.id]);
 
   function toggleOptionId(id: string) {
@@ -709,6 +713,7 @@ function ScaffoldedIndependent({
       selectedCheckpoints: chosenReasonTexts,
       ...(hasDiagnosticBoard ? { selectedOptionIds: selectedIds } : {}),
       ...(cleanProse ? { learnerProse: cleanProse } : {}),
+      ...(pathBFirst && scaffoldOpened ? { scaffoldOpened: true } : {}),
     });
   }
 
@@ -876,11 +881,16 @@ function ScaffoldedIndependent({
           </div>
 
           {(stances.length > 0 || hasDiagnosticBoard) && (
-            <details className="path-a-scaffold">
+            <details
+              className="path-a-scaffold"
+              onToggle={(e) => {
+                if (e.currentTarget.open) setScaffoldOpened(true);
+              }}
+            >
               <summary>暂时没头绪？展开几个争议观点帮我找切入点</summary>
               <div className="path-a-scaffold-body">
                 <p className="subtle">
-                  你可以借下面的观点理顺切入点；若只勾选选项而不写自己的理由，系统会如实记为「已辨识」。
+                  你可以借下面的观点理顺切入点；展开参考后无论直接勾选还是整理成自己的话，都会获得完整点评并如实记为「参考观点后完成」（如需纯独立能力证据，之后可一键换一道未曝光的新情境）。
                 </p>
                 {structuredScaffold}
               </div>
@@ -1035,6 +1045,7 @@ export default function Studio({
     ? scoreAssessment(a.assessment, { assisted: a.assisted })
     : null;
   const isProfitPracticeSpace = s.nodeId === "FIN-PROFIT";
+  const knowledgeCoordinate = formatKnowledgeCoordinate(s.nodeId);
   const hasReferenceDrawer = Boolean(
     !isProfitPracticeSpace &&
       (s.originQuestion ||
@@ -1052,11 +1063,18 @@ export default function Studio({
       {(!isProfitPracticeSpace ||
         (s.stage !== "diagnostic" && s.stage !== "practice")) && (
         <div className="section-heading minimal-studio-head">
-          <h1>
-            {isProfitPracticeSpace
-              ? "为什么一家公司赚了钱，却可能发不出工资？"
-              : s.plan?.title || s.topic}
-          </h1>
+          <div className="studio-title-stack">
+            {knowledgeCoordinate && (
+              <span className="workbench-eyebrow knowledge-coord-crumb">
+                金融学 · {knowledgeCoordinate}
+              </span>
+            )}
+            <h1>
+              {isProfitPracticeSpace
+                ? "为什么一家公司赚了钱，却可能发不出工资？"
+                : s.plan?.title || s.topic}
+            </h1>
+          </div>
           {hasReferenceDrawer && (
             <details
               className="reference-drawer"

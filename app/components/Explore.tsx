@@ -5,6 +5,16 @@ import VoiceInput from "./VoiceInput";
 import { loadInterest, saveInterest } from "../../src/client/interest-draft";
 import type { LearnerProgressSummary } from "../../src/domain/learner-model";
 import type { CatalogEntry } from "../../src/server/finance-pack";
+import {
+  FINANCE_PILLARS,
+  FINANCE_TAXONOMY_MODULES,
+  PILLAR_01_EXPLORATION_CHAIN,
+  RELATION_LABELS,
+  formatKnowledgeCoordinate,
+  getModuleTaxonomy,
+  matchZhihuUrlToModule,
+  type FinancePillarId,
+} from "../../src/domains/finance/taxonomy";
 import type {
   ZhihuDiscoveryResult,
   ZhihuSearchResult,
@@ -21,10 +31,11 @@ const TIER_LABEL: Record<string, string> = {
   retained: "隔日已稳固",
 };
 
+// All 4 flagship cards carry exact-match verified Zhihu discussions (D-036 v1.1 Zhihu-first hero)
 const FLAGSHIP_ORDER = [
-  "FIN-APR-IRR",
-  "FIN-LEVERAGE",
   "FIN-PROFIT",
+  "FIN-BOND-RATE",
+  "FIN-DIVIDEND-TRAP",
   "FIN-PE",
 ];
 
@@ -59,6 +70,10 @@ export default function Explore({
   const [topic, setTopic] = useState(""),
     [minutes, setMinutes] = useState(10),
     [depth, setDepth] = useState("practical");
+  const [activePillar, setActivePillar] = useState<FinancePillarId | "all">(
+    "all",
+  );
+  const [showKnowledgeMap, setShowKnowledgeMap] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [zhihuQuery, setZhihuQuery] = useState<string>("");
   const [liveLoading, setLiveLoading] = useState(false);
@@ -74,6 +89,7 @@ export default function Explore({
     saveInterest(sessionStorage, value);
   }
 
+  const matchedZhihu = matchZhihuUrlToModule(topic);
   const nextAction = progress?.nextAction || null;
   const nodeStatusById = new Map(
     (progress?.nodes || []).map((n) => [n.id, n]),
@@ -81,6 +97,7 @@ export default function Explore({
 
   const rawCards: MinimalCatalogItem[] =
     progress && progress.nodes.length > 0 ? progress.nodes : curriculum;
+  const cardById = new Map(rawCards.map((c) => [c.id, c]));
   const allCards: MinimalCatalogItem[] = [...rawCards].sort((a, b) => {
     const fa = FLAGSHIP_ORDER.indexOf(a.id);
     const fb = FLAGSHIP_ORDER.indexOf(b.id);
@@ -92,16 +109,45 @@ export default function Explore({
     return (a.level ?? 2) - (b.level ?? 2);
   });
 
-  const primaryCards = allCards.slice(0, 4);
-  const overflowCards = allCards.slice(4);
+  const filteredCards =
+    activePillar === "all"
+      ? allCards
+      : allCards.filter((c) => getModuleTaxonomy(c.id)?.pillarId === activePillar);
 
-  function launchNode(node: MinimalCatalogItem) {
+  const primaryCards =
+    activePillar === "all" ? filteredCards.slice(0, 4) : filteredCards;
+  const overflowCards = activePillar === "all" ? filteredCards.slice(4) : [];
+
+  function launchNode(node: MinimalCatalogItem, overrideUrl?: string) {
+    const zhihuUrl =
+      overrideUrl ||
+      node.zhihuHook?.url ||
+      getModuleTaxonomy(node.id)?.primaryZhihu?.url;
     void run("create", null, {
       nodeId: node.id,
       instantStart: true,
-      ...(node.zhihuHook?.url ? { questionUrl: node.zhihuHook.url } : {}),
+      ...(zhihuUrl ? { questionUrl: zhihuUrl } : {}),
       preferences: { minutes, depth },
     });
+  }
+
+  function launchNodeById(nodeId: string, overrideUrl?: string) {
+    const item = cardById.get(nodeId);
+    if (item) {
+      launchNode(item, overrideUrl);
+      return;
+    }
+    const tax = getModuleTaxonomy(nodeId);
+    if (tax && tax.status === "active") {
+      void run("create", null, {
+        nodeId,
+        instantStart: true,
+        ...(overrideUrl || tax.primaryZhihu?.url
+          ? { questionUrl: overrideUrl || tax.primaryZhihu?.url }
+          : {}),
+        preferences: { minutes, depth },
+      });
+    }
   }
 
   async function runZhihuSearch(query: string) {
@@ -164,40 +210,80 @@ export default function Explore({
 
   function renderScenarioCard(n: MinimalCatalogItem) {
     const st = nodeStatusById.get(n.id);
+    const tax = getModuleTaxonomy(n.id);
+    const coord = formatKnowledgeCoordinate(n.id);
     const statusBadge =
       st && st.status !== "unseen"
         ? st.needsConsolidation
           ? "需巩固"
           : TIER_LABEL[st.status]
         : null;
+    const zhihuAnchor = n.zhihuHook || tax?.primaryZhihu || null;
+    const primaryRel = tax?.relations[0] || null;
     return (
-      <button
-        type="button"
-        className="curiosity-card minimal-scenario-card"
-        key={n.id}
-        disabled={busy || voiceBusy || !configured}
-        onClick={() => launchNode(n)}
-      >
-        <strong className="curiosity-headline">
-          {n.hookHeadline || n.name}
-        </strong>
-        {n.zhihuHook ? (
-          <span className="scenario-meta">{n.zhihuHook.title}</span>
-        ) : n.hookSubtitle ? (
-          <span className="scenario-meta">{n.hookSubtitle}</span>
-        ) : n.prerequisites.length > 0 ? (
-          <span className="scenario-meta">
-            前置：{n.prerequisites.join("、")}
-          </span>
-        ) : null}
-        {statusBadge && (
-          <span className="pill status-pill minimal-card-status">
-            {statusBadge}
-          </span>
+      <article className="curiosity-card minimal-scenario-card" key={n.id}>
+        <button
+          type="button"
+          className="scenario-card-trigger"
+          disabled={busy || voiceBusy || !configured}
+          onClick={() => launchNode(n)}
+        >
+          {(coord || statusBadge) && (
+            <div className="scenario-card-top">
+              {coord && <span className="scenario-coord">{coord}</span>}
+              {statusBadge && (
+                <span className="pill status-pill minimal-card-status">
+                  {statusBadge}
+                </span>
+              )}
+            </div>
+          )}
+          <strong className="curiosity-headline">
+            {n.hookHeadline || n.name}
+          </strong>
+          {zhihuAnchor ? (
+            <span className="scenario-meta">知乎：{zhihuAnchor.title}</span>
+          ) : n.hookSubtitle ? (
+            <span className="scenario-meta">{n.hookSubtitle}</span>
+          ) : n.prerequisites.length > 0 ? (
+            <span className="scenario-meta">
+              前置：{n.prerequisites.join("、")}
+            </span>
+          ) : null}
+        </button>
+        {(zhihuAnchor || primaryRel) && (
+          <div className="scenario-card-foot">
+            {primaryRel && (
+              <span className="scenario-rel-cue">
+                {RELATION_LABELS[primaryRel.type]} · {primaryRel.targetTitle}
+              </span>
+            )}
+            {zhihuAnchor && (
+              <a
+                className="text-link scenario-zhihu-link"
+                href={zhihuAnchor.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                知乎原帖 ↗
+              </a>
+            )}
+          </div>
         )}
-      </button>
+      </article>
     );
   }
+
+  const activePillarMeta =
+    activePillar === "all"
+      ? null
+      : FINANCE_PILLARS.find((p) => p.id === activePillar) || null;
+  const activePillarPlanned =
+    activePillar === "all"
+      ? []
+      : FINANCE_TAXONOMY_MODULES.filter(
+          (m) => m.pillarId === activePillar && m.status !== "active",
+        );
 
   return (
     <section className="hero minimal-explore">
@@ -228,12 +314,19 @@ export default function Explore({
 
       <div className="hero-intro minimal-hero-intro">
         <h1>先弄清眼前这件事</h1>
+        <p className="explore-sublead">
+          从知乎的一个真实问题出发，在实践中搭起自己的知识体系。
+        </p>
       </div>
 
       <form
         className="explore-form explore-command-bar"
         onSubmit={(e) => {
           e.preventDefault();
+          if (matchedZhihu) {
+            launchNodeById(matchedZhihu.module.id, matchedZhihu.matchedUrl);
+            return;
+          }
           void run("create", null, { topic, preferences: { minutes, depth } });
         }}
       >
@@ -246,7 +339,7 @@ export default function Explore({
             maxLength={1000}
             value={topic}
             onChange={(e) => changeTopic(e.target.value)}
-            placeholder="贴一段文章、知乎链接，或写下此刻想弄明白的问题"
+            placeholder="贴入知乎问题链接，或写下此刻想弄明白的问题"
             required
             rows={2}
           />
@@ -257,6 +350,13 @@ export default function Explore({
             开始
           </button>
         </div>
+        {matchedZhihu && (
+          <p className="zhihu-coord-match" role="status">
+            已识别知乎问题对应坐标：
+            <strong>{formatKnowledgeCoordinate(matchedZhihu.module.id)}</strong>
+            （点击「开始」直接进入对应实践台）
+          </p>
+        )}
         <details className="command-options-toggle">
           <summary>
             {minutes} 分钟 ·{" "}
@@ -313,9 +413,205 @@ export default function Explore({
 
       {allCards.length > 0 && (
         <div className="finance-entry">
+          <div
+            className="explore-taxonomy-bar"
+            role="region"
+            aria-label="金融知识领域筛选与脉络"
+          >
+            <div className="pillar-filter-row" role="tablist" aria-label="按金融知识域筛选">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activePillar === "all"}
+                className={
+                  "pillar-chip " + (activePillar === "all" ? "active" : "")
+                }
+                onClick={() => setActivePillar("all")}
+              >
+                精选知乎真问题
+              </button>
+              {FINANCE_PILLARS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activePillar === p.id}
+                  className={
+                    "pillar-chip " + (activePillar === p.id ? "active" : "")
+                  }
+                  onClick={() => setActivePillar(p.id)}
+                >
+                  {p.code} {p.title}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="text-button knowledge-map-toggle"
+              aria-expanded={showKnowledgeMap}
+              onClick={() => setShowKnowledgeMap((v) => !v)}
+            >
+              {showKnowledgeMap ? "收起知识脉络" : "查看知识脉络"}
+            </button>
+          </div>
+
+          {showKnowledgeMap && (
+            <section
+              className="knowledge-map-panel"
+              aria-label="金融知识脉络与探索网络"
+            >
+              <div className="knowledge-map-head">
+                <div>
+                  <span className="workbench-eyebrow">
+                    领域 01 · 企业与财务连续问题网络
+                  </span>
+                  <h2>如何真正看懂一家企业？</h2>
+                  <p className="subtle">
+                    知识脉络帮你定位当前问题的前置与延伸，而非要求按顺序打卡；你可以从任意一条知乎真问题切入。
+                  </p>
+                </div>
+              </div>
+
+              <ol className="pillar-chain-list">
+                {PILLAR_01_EXPLORATION_CHAIN.map((modId, idx) => {
+                  const mod = getModuleTaxonomy(modId);
+                  if (!mod) return null;
+                  const st = nodeStatusById.get(mod.id);
+                  const isActive = mod.status === "active";
+                  return (
+                    <li
+                      key={mod.id}
+                      className={
+                        "pillar-chain-node " +
+                        (isActive ? "is-active" : "is-planned")
+                      }
+                    >
+                      <div className="pillar-chain-meta">
+                        <span className="chain-step-num">0{idx + 1}</span>
+                        <strong>{mod.formalConceptZh}</strong>
+                        <span className="chain-status-tag">
+                          {!isActive
+                            ? "规划中枢纽"
+                            : st && st.status !== "unseen"
+                              ? TIER_LABEL[st.status]
+                              : "可探索"}
+                        </span>
+                      </div>
+                      <p className="chain-question">{mod.coreQuestion}</p>
+                      <div className="chain-node-foot">
+                        <span className="subtle">{mod.bibliographyCoordinate}</span>
+                        <div className="chain-node-actions">
+                          {mod.primaryZhihu && (
+                            <a
+                              className="text-link"
+                              href={mod.primaryZhihu.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              知乎原帖 ↗
+                            </a>
+                          )}
+                          {isActive ? (
+                            <button
+                              type="button"
+                              className="text-button"
+                              disabled={busy || !configured}
+                              onClick={() => launchNodeById(mod.id)}
+                            >
+                              进入实践 →
+                            </button>
+                          ) : mod.primaryZhihu ? (
+                            <button
+                              type="button"
+                              className="text-button"
+                              disabled={busy || !configured}
+                              onClick={() =>
+                                void run("create", null, {
+                                  topic: `${mod.primaryZhihu!.title} ${mod.primaryZhihu!.url}`,
+                                  preferences: { minutes, depth },
+                                })
+                              }
+                            >
+                              以知乎问题自由探索 →
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+
+              <div className="pillar-overview-grid">
+                {FINANCE_PILLARS.map((p) => {
+                  const activeCount = FINANCE_TAXONOMY_MODULES.filter(
+                    (m) => m.pillarId === p.id && m.status === "active",
+                  ).length;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={
+                        "pillar-overview-card " +
+                        (activePillar === p.id ? "selected" : "")
+                      }
+                      onClick={() => setActivePillar(p.id)}
+                    >
+                      <span className="pillar-overview-code">
+                        {p.code} {p.title}
+                      </span>
+                      <strong>{p.coreQuestion}</strong>
+                      <span className="subtle">
+                        当前覆盖 {activeCount} 个真实问题
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="subtle knowledge-map-footnote">
+                注：当前 12 个活跃问题为金融学 v1 覆盖范围（另标注 4 个关键规划枢纽），并非完整学科大纲；外部教材章节坐标仅供定位参考。
+              </p>
+            </section>
+          )}
+
+          {activePillarMeta && (
+            <div className="pillar-context-strip">
+              <strong>
+                {activePillarMeta.code} {activePillarMeta.title}
+              </strong>
+              <span>{activePillarMeta.coreQuestion}</span>
+              <span className="subtle">{activePillarMeta.capabilityGoal}</span>
+            </div>
+          )}
+
           <div className="curiosity-grid minimal-scenario-grid">
             {primaryCards.map((n) => renderScenarioCard(n))}
           </div>
+
+          {activePillarPlanned.length > 0 && (
+            <div className="planned-hub-strip">
+              <span className="subtle">该域下一阶段关键枢纽（规划中）：</span>
+              {activePillarPlanned.map((m) => (
+                <span key={m.id} className="planned-hub-chip">
+                  {m.formalConceptZh}
+                  {m.primaryZhihu && (
+                    <>
+                      {" · "}
+                      <a
+                        className="text-link"
+                        href={m.primaryZhihu.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        关联知乎 ↗
+                      </a>
+                    </>
+                  )}
+                </span>
+              ))}
+            </div>
+          )}
+
           {overflowCards.length > 0 && (
             <details className="more-topics-drawer">
               <summary>查看其余 {overflowCards.length} 个现实情境</summary>
@@ -425,10 +721,6 @@ export default function Explore({
             </div>
           )}
         </div>
-      )}
-
-      {!configured && (
-        <p className="subtle">在右上角「设置」连接模型服务后即可开始。</p>
       )}
     </section>
   );

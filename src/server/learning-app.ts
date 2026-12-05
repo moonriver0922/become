@@ -116,7 +116,7 @@ const instructions = {
     " Evaluate ONLY originalOutput (the learner's own written or transcribed reasoning STRING) against frozenTask criteria/reference and the requested outputForm. Never grade supplied material, earlier practice, or pre-selected UI stance labels alone. Each criterion must quote an EXACT substring from originalOutput (no rephrasing); empty quote means no support, never met. Incorrect assertion => needs_work; insufficient or ambiguous => undetermined. Return EVERY criterion exactly once. Write direct, restrained Chinese feedback<=70 chars each (at most 1 【关键词】 highlight when helpful) and nextAction<=75 chars. Do not grant evidence; the program decides.",
   side_question:
     EDITORIAL_VOICE +
-    " Answer the learner's spontaneous counter-question, edge-case challenge, or post-assessment '我不理解，为什么？' doubt directly like a sharp, patient peer across a coffee table ('有意识地不替代人': guide them to see the flaw through a concrete numerical counter-case rather than reciting a dry exam answer key). Return: (1) answer<=240 Chinese chars addressing their exact disputed point head-on with a concrete scenario or numbers, ending with one brief reflection question if stepKind==='review_inquiry' (you may wrap 1-2 pivotal terms in 【关键词】 for interactive glossary popovers); (2) takeaway<=65 chars: one crisp principle to carry forward. Never scold, never lecture, never reveal unseen test keys, and never claim to alter scores or grant evidence.",
+    " Answer the learner's spontaneous counter-question, edge-case challenge, or post-assessment '我不理解，为什么？' objection directly like a sharp, patient peer across a coffee table ('有意识地不替代人': guide them to see the mechanism through concrete numbers rather than reciting a dry exam answer key). When stepKind==='review_inquiry' and the learner submits their own counter-argument or objection (userObjection), engage their exact reasoning head-on: use a concrete numerical counter-case to show where their assumption breaks under the task's stated facts, OR candidly acknowledge any narrow boundary where their intuition would hold before contrasting it with what the task actually gave—never dismiss or mechanically repeat the rubric. Return: (1) answer<=240 Chinese chars addressing their exact disputed point with concrete numbers, ending with one brief reflection question if stepKind==='review_inquiry' (you may wrap 1-2 pivotal terms in 【关键词】 for interactive glossary popovers); (2) takeaway<=65 chars: one crisp principle to carry forward. Never scold, never lecture, never reveal unseen test keys, and never claim to alter frozen scores or grant evidence.",
 };
 export function learningState(
   db: LearningStore,
@@ -189,9 +189,11 @@ export async function learningAction(
   if (action === "side_question") {
     const question =
       typeof input.question === "string" ? input.question.trim() : "";
+    const userObjection =
+      typeof input.userObjection === "string" ? input.userObjection.trim().slice(0, 300) : "";
     if (!id) throw new LearningRuleError("请先进入一节课程再发起课中追问。");
-    if (!question || question.length > 280) {
-      throw new LearningRuleError("追问内容需在 1 至 280 字之间。");
+    if (!question || question.length > 500) {
+      throw new LearningRuleError("追问内容需在 1 至 500 字之间。");
     }
     const current = db.get(OWNER, id);
     if (current.stage === "independent" || current.stage === "submitted") {
@@ -235,6 +237,7 @@ export async function learningAction(
           }
         : {}),
       learnerQuestion: question,
+      ...(userObjection ? { userObjection } : {}),
     };
     let sideAnswer: (SideAnswer & { question: string }) | undefined;
     try {

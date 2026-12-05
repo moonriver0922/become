@@ -19,12 +19,12 @@
 - [x] 4. Verify strictly docs-only diff, clean secret scan, zero changes to runtime code or `.data/become.sqlite`, commit cleanly on `v2/self-complete-ux`, and auto-sync non-force to `origin/v2/self-complete-ux` per `D-031`.
 - [x] 4b. (`R002`, `v1.1` revision): Independently verify OpenStax chapter titles/licenses/LLM restriction & PRC《企业会计准则第 31 号——现金流量表》; revise `docs/specs/finance-knowledge-taxonomy.md` to `v1.1` (3-Statement Incremental Delta, 5 accounting corrections, 3 typed knowledge relations, on-demand `现象/机制/理论`, Pillar 01 continuous problem network, and 4-layer Zhihu-first bidirectional mapping); update `D-036`, Round 6 archive, and sync docs-only before Phase 2 coding.
 
-## Phase 2 Steps (Gated — Pending Owner `v1.1` Sign-Off)
+## Phase 2 Steps (Authorized `"开工"`, 2026-12-05 14:45 HKT — Executed & Verified)
 
-- [ ] 5. **P0 Code Fixes (All 4 `79b7589` Audit Findings)**: Implement `scaffoldOpened` evidence isolation, `detectProfitIntuitionPosture` negation guard (`"不够发"`), optional inline user rebuttal input on `"我不理解，为什么？"`, and `transferOrigin()` + structured exploration events alignment on `FIN-PROFIT`.
-- [ ] 6. **P0 Core Architecture (`src/domains/finance/taxonomy.ts`)**: Encode 4 pillars, 3 typed knowledge relations (`prerequisite` / `extension` / `application`), Pillar 01 continuous problem-network metadata, audited `FIN-PROFIT` 3-Statement + statutory grounding data, and verified Zhihu bidirectional bindings.
-- [ ] 7. **P1 Zhihu-First Explore & `FIN-PROFIT` Practice Space Upgrade**: Keep real Zhihu questions & curiosity/URL input as primary Explore hero with formal knowledge coordinates + calm expandable 4-pillar knowledge map; add live 3-Statement Incremental Delta + on-demand post-Beat-1 `现象/机制/理论` access (separate from personal Cognitive Diary) + typed-relation Zhihu migration cards on `FIN-PROFIT`.
-- [ ] 8. Add unit/SSR tests, run `npm test` + `typecheck` + `build` + live Headless Chromium verification, and deliver for full owner hands-on trial.
+- [x] 5. **P0 Code Fixes (All 4 `79b7589` Audit Findings)**: Implement `scaffoldOpened` evidence isolation, `detectProfitIntuitionPosture` negation guard (`"不够发"`), optional inline user rebuttal input on `"我不理解，为什么？"`, and `transferOrigin()` + structured exploration events alignment on `FIN-PROFIT`.
+- [x] 6. **P0 Core Architecture (`src/domains/finance/taxonomy.ts`)**: Encode 4 pillars, 3 typed knowledge relations (`prerequisite` / `extension` / `application`), Pillar 01 continuous problem-network metadata, audited `FIN-PROFIT` 3-Statement + statutory grounding data, and verified Zhihu bidirectional bindings.
+- [x] 7. **P1 Zhihu-First Explore & `FIN-PROFIT` Practice Space Upgrade**: Keep real Zhihu questions & curiosity/URL input as primary Explore hero with formal knowledge coordinates + calm expandable 4-pillar knowledge map; add live 3-Statement Incremental Delta + on-demand post-Beat-1 `现象/机制/理论` access (separate from personal Cognitive Diary) + typed-relation Zhihu migration cards on `FIN-PROFIT`.
+- [x] 8. Add unit/SSR tests, run `npm test` + `typecheck` + `build` + live Headless Chromium verification, and deliver for full owner hands-on trial.
 
 ## Verification plan
 
