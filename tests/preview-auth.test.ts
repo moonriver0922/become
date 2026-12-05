@@ -151,8 +151,10 @@ test("FP-02: Preview mode enforces host allowlist, CSRF check, signed cookies, c
   for (const host of [
     "abc123def456.lhr.life",
     "rnx-143-244-44-142.a.free.pinggy.link",
+    "ab12c-143-244-44-142.run.pinggy-free.link",
     "demo123.free.pinggy.io",
     "demo123.serveo.net",
+    "demo123.serveousercontent.com",
   ]) {
     const fallbackAuth = authorizeRequest(
       tunnelRequest("/api/state", { host, cookie: cookiePair }),

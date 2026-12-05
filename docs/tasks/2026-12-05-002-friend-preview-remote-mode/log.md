@@ -88,4 +88,20 @@
 
 ### Verification evidence
 
-- `/bin/bash -n scripts/start-friend-preview.sh && npm test && npm run typecheck && npm run build` -> verified (`131/131` tests, `0` TS errors, clean production build with updated `preview-auth.ts`).
+- `/bin/bash -n scripts/start-friend-preview.sh && npm test && npm run typecheck && npm run build` -> verified (`131/131` tests, `0` TS errors, clean production build with updated `preview-auth.ts`, pushed as `73d8530`).
+
+## R005 — Whitelist `*.pinggy-free.link` Tunnel Domains & Surface Rejected Hostname
+
+### Start and context
+
+- Time: 2026-12-05 17:32 HKT
+- Trigger: Pinggy SSH tunnel connected and served the app, but Pinggy's free tier assigned `*.run.pinggy-free.link` (hyphenated `pinggy-free.link`), which missed `/\.pinggy\.(link|io|online)$/i` and returned `403 当前域名未在试玩白名单中。`.
+
+### Execution and changes
+
+- `src/server/preview-auth.ts`: Extended Pinggy tunnel allowlist regex to `/^[a-z0-9.-]+\.pinggy(-free)?\.(link|io|online|app|cloud)$/i` and multi-label `*.serveo.net` / `*.serveousercontent.com`; included the rejected `effective.hostname` in the 403 message for immediate diagnostics.
+- `tests/preview-auth.test.ts`: Added assertions for `*.run.pinggy-free.link` and `*.serveousercontent.com`.
+
+### Verification evidence
+
+- `npm test && npm run typecheck && npm run build` -> verified (`131/131` tests, `0` TS errors, clean production build updating `.next`).

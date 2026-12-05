@@ -6,10 +6,10 @@ const COOKIE_NAME = "become_preview";
 const GUEST_ID_RE = /^guest-[a-f0-9]{12,32}$/;
 const TUNNEL_HOST_PATTERNS = [
   /^[a-z0-9-]+\.trycloudflare\.com$/i,
-  /^[a-z0-9.-]+\.pinggy\.(link|io|online)$/i,
+  /^[a-z0-9.-]+\.pinggy(-free)?\.(link|io|online|app|cloud)$/i,
   /^[a-z0-9-]+\.lhr\.(life|rocks)$/i,
-  /^[a-z0-9-]+\.serveo\.net$/i,
-  /^[a-z0-9-]+\.serveousercontent\.com$/i,
+  /^[a-z0-9.-]+\.serveo\.net$/i,
+  /^[a-z0-9.-]+\.serveousercontent\.com$/i,
 ];
 const MAX_FAILED_ATTEMPTS = 10;
 const THROTTLE_WINDOW_MS = 10 * 60 * 1000;
@@ -145,7 +145,10 @@ export function verifyHostAndOrigin(
     }
   } else {
     if (!matchesAllowedHost(effective.hostname, env)) {
-      throw new PreviewAuthError("当前域名未在试玩白名单中。", 403);
+      throw new PreviewAuthError(
+        `当前域名（${effective.hostname}）未在试玩白名单中。`,
+        403,
+      );
     }
     if (
       !LOOPBACK_HOSTS.has(url.hostname.toLowerCase()) &&
