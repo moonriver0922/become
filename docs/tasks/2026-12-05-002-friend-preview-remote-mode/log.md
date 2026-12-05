@@ -54,4 +54,21 @@
 
 ### Verification evidence
 
-- `chmod +x scripts/start-friend-preview.sh && bash -n scripts/start-friend-preview.sh && npm test && npm run typecheck && npm run build` -> executed below before commit/sync.
+- `chmod +x scripts/start-friend-preview.sh && bash -n scripts/start-friend-preview.sh && npm test && npm run typecheck && npm run build` -> passed (`131/131` tests, `0` TS errors, clean production build, pushed as `4bd443c`).
+
+## R003 — Fix macOS Bash 3.2 Unbraced Variable Expansion Before Full-Width Punctuation
+
+### Start and context
+
+- Time: 2026-12-05 17:05 HKT
+- Trigger: Owner ran `BECOME_TUNNEL_PROVIDER=ssh bash scripts/start-friend-preview.sh` and hit `scripts/start-friend-preview.sh: line 65: TUNNEL_PROVIDER: unbound variable` under macOS `/bin/bash` (Bash 3.2), where unbraced `$VAR` immediately preceding UTF-8 multibyte punctuation (`（`, `，`) absorbs leading bytes into the identifier name.
+
+### Execution and changes
+
+- `scripts/start-friend-preview.sh`: Braced all `${VAR}` expansions in double-quoted output and dispatch blocks (`${PORT}`, `${PREVIEW_DB}`, `${DAILY_LIMIT}`, `${INVITE_CODE}`, `${TUNNEL_PROVIDER}`, `${SERVER_PID}`, `${CF_STATUS}`), preventing Bash 3.2 identifier over-consumption on lines 65, 77, and 96.
+
+### Verification evidence
+
+- `/bin/bash -n scripts/start-friend-preview.sh` -> passed.
+- `LC_ALL=C /bin/bash -u -c ...` test of all three Chinese-punctuated output lines -> passed with zero unbound variable errors.
+- Live macOS `/bin/bash` smoke run (`BECOME_PREVIEW_PORT=3019 BECOME_PREVIEW_DB_PATH=/tmp/become-preview-smoke.sqlite BECOME_TUNNEL_PROVIDER=none /bin/bash scripts/start-friend-preview.sh`) -> booted Next.js cleanly, printed full banner including `隧道方式：none（支持 auto / cloudflare / ssh / none）` and `已跳过内置隧道；本地试玩服务持续运行在 http://127.0.0.1:3019（按 Ctrl+C 退出）。`, then cleaned up process and temp SQLite files.
