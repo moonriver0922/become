@@ -72,3 +72,20 @@
 - `/bin/bash -n scripts/start-friend-preview.sh` -> passed.
 - `LC_ALL=C /bin/bash -u -c ...` test of all three Chinese-punctuated output lines -> passed with zero unbound variable errors.
 - Live macOS `/bin/bash` smoke run (`BECOME_PREVIEW_PORT=3019 BECOME_PREVIEW_DB_PATH=/tmp/become-preview-smoke.sqlite BECOME_TUNNEL_PROVIDER=none /bin/bash scripts/start-friend-preview.sh`) -> booted Next.js cleanly, printed full banner including `隧道方式：none（支持 auto / cloudflare / ssh / none）` and `已跳过内置隧道；本地试玩服务持续运行在 http://127.0.0.1:3019（按 Ctrl+C 退出）。`, then cleaned up process and temp SQLite files.
+
+## R004 — Switch SSH Tunnel Default to Pinggy (`free.pinggy.io:443`) + Serveo Fallback
+
+### Start and context
+
+- Time: 2026-12-05 17:24 HKT
+- Trigger: Owner ran `BECOME_TUNNEL_PROVIDER=ssh bash scripts/start-friend-preview.sh`; `localhost.run` printed `** your connection id is 143.244.44.142:2537 **` and immediately closed (`Connection to localhost.run closed.`), consistent with `localhost.run` dropping anonymous `nokey@` sessions from shared VPN/datacenter IPs.
+
+### Execution and changes
+
+- `src/server/preview-auth.ts`: Expanded `BECOME_ALLOW_TUNNEL=1` host allowlist to include `*.pinggy.io`, `*.pinggy.online`, `*.serveo.net`, and `*.serveousercontent.com` alongside `*.trycloudflare.com`, `*.pinggy.link`, and `*.lhr.life`/`.rocks`.
+- `scripts/start-friend-preview.sh`: Switched `ssh` / `pinggy` to Pinggy SSH over port `443` (`ssh -p 443 -T -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -R0:127.0.0.1:${PORT} free.pinggy.io`, which uses the user's existing SSH key or Enter for blank password and works over VPN/443), added `serveo` and `lhr` providers, and updated `auto` cascade to `cloudflare` -> `pinggy` -> `serveo`.
+- `tests/preview-auth.test.ts`: Added host allowlist assertions for `*.a.free.pinggy.link`, `*.free.pinggy.io`, and `*.serveo.net`.
+
+### Verification evidence
+
+- `/bin/bash -n scripts/start-friend-preview.sh && npm test && npm run typecheck && npm run build` -> verified (`131/131` tests, `0` TS errors, clean production build with updated `preview-auth.ts`).

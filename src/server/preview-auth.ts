@@ -6,9 +6,10 @@ const COOKIE_NAME = "become_preview";
 const GUEST_ID_RE = /^guest-[a-f0-9]{12,32}$/;
 const TUNNEL_HOST_PATTERNS = [
   /^[a-z0-9-]+\.trycloudflare\.com$/i,
-  /^[a-z0-9-]+\.lhr\.life$/i,
-  /^[a-z0-9-]+\.lhr\.rocks$/i,
-  /^[a-z0-9.-]+\.pinggy\.link$/i,
+  /^[a-z0-9.-]+\.pinggy\.(link|io|online)$/i,
+  /^[a-z0-9-]+\.lhr\.(life|rocks)$/i,
+  /^[a-z0-9-]+\.serveo\.net$/i,
+  /^[a-z0-9-]+\.serveousercontent\.com$/i,
 ];
 const MAX_FAILED_ATTEMPTS = 10;
 const THROTTLE_WINDOW_MS = 10 * 60 * 1000;

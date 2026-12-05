@@ -147,15 +147,19 @@ test("FP-02: Preview mode enforces host allowlist, CSRF check, signed cookies, c
   assert.equal(auth.previewMode, true);
   assert.equal(auth.settingsLocked, true);
 
-  // Fallback SSH HTTPS tunnel domain (*.lhr.life) is also allowed under BECOME_ALLOW_TUNNEL=1
-  const lhrAuth = authorizeRequest(
-    tunnelRequest("/api/state", {
-      host: "abc123def456.lhr.life",
-      cookie: cookiePair,
-    }),
-    env,
-  );
-  assert.equal(lhrAuth.owner, unlocked.owner);
+  // Fallback SSH HTTPS tunnel domains are also allowed under BECOME_ALLOW_TUNNEL=1
+  for (const host of [
+    "abc123def456.lhr.life",
+    "rnx-143-244-44-142.a.free.pinggy.link",
+    "demo123.free.pinggy.io",
+    "demo123.serveo.net",
+  ]) {
+    const fallbackAuth = authorizeRequest(
+      tunnelRequest("/api/state", { host, cookie: cookiePair }),
+      env,
+    );
+    assert.equal(fallbackAuth.owner, unlocked.owner);
+  }
 
   // Rotating invite code immediately invalidates previous cookies
   assert.equal(verifyGuestCookie(cookiePair, "rotated-new-code"), null);

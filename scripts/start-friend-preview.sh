@@ -62,13 +62,23 @@ echo "  本机端口：http://127.0.0.1:${PORT}"
 echo "  隔离数据：${PREVIEW_DB}"
 echo "  共享限额：每日上限 ${DAILY_LIMIT} 次模型调用（已锁定设置页）"
 echo "  体验口令：${INVITE_CODE}"
-echo "  隧道方式：${TUNNEL_PROVIDER}（支持 auto / cloudflare / ssh / none）"
+echo "  隧道方式：${TUNNEL_PROVIDER}（支持 auto / pinggy / serveo / cloudflare / lhr / none）"
 echo "----------------------------------------------------------------"
 echo "把下方生成的 https:// 公网链接和体验口令发给朋友即可；"
 echo "按 Ctrl+C 立即同时关闭隧道与试玩服务。"
 echo "================================================================"
 
-run_ssh_tunnel() {
+run_pinggy_tunnel() {
+  echo "正在通过内置 SSH（443 端口）建立 Pinggy 临时 HTTPS 隧道（若提示输入密码，直接按回车即可）…"
+  ssh -p 443 -T -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -R0:127.0.0.1:${PORT} free.pinggy.io
+}
+
+run_serveo_tunnel() {
+  echo "正在通过内置 SSH 建立 Serveo 临时 HTTPS 隧道…"
+  ssh -T -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -R "80:127.0.0.1:${PORT}" serveo.net
+}
+
+run_lhr_tunnel() {
   echo "正在通过内置 SSH 建立 localhost.run 临时 HTTPS 隧道（*.lhr.life）…"
   ssh -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -R "80:127.0.0.1:${PORT}" nokey@localhost.run
 }
@@ -76,27 +86,38 @@ run_ssh_tunnel() {
 if [[ "${TUNNEL_PROVIDER}" == "none" ]]; then
   echo "已跳过内置隧道；本地试玩服务持续运行在 http://127.0.0.1:${PORT}（按 Ctrl+C 退出）。"
   wait "${SERVER_PID}"
-elif [[ "${TUNNEL_PROVIDER}" == "ssh" ]]; then
-  run_ssh_tunnel
+elif [[ "${TUNNEL_PROVIDER}" == "pinggy" ]] || [[ "${TUNNEL_PROVIDER}" == "ssh" ]]; then
+  run_pinggy_tunnel
+elif [[ "${TUNNEL_PROVIDER}" == "serveo" ]]; then
+  run_serveo_tunnel
+elif [[ "${TUNNEL_PROVIDER}" == "lhr" ]]; then
+  run_lhr_tunnel
 elif [[ "${TUNNEL_PROVIDER}" == "cloudflare" ]]; then
   if ! command -v cloudflared >/dev/null 2>&1; then
-    echo "未检测到 cloudflared，请先执行 brew install cloudflared 或改用 BECOME_TUNNEL_PROVIDER=ssh。" >&2
+    echo "未检测到 cloudflared，请先执行 brew install cloudflared 或改用 BECOME_TUNNEL_PROVIDER=pinggy。" >&2
     exit 1
   fi
   cloudflared tunnel --protocol http2 --url "http://127.0.0.1:${PORT}"
 else
   if command -v cloudflared >/dev/null 2>&1; then
-    echo "尝试 Cloudflare 临时隧道（若遇共享代理出口 429 限流，将自动切换至 SSH 临时隧道）…"
+    echo "尝试 Cloudflare 临时隧道（若遇代理出口 429 限流，将自动切换至 Pinggy SSH 隧道）…"
     set +e
     cloudflared tunnel --protocol http2 --url "http://127.0.0.1:${PORT}"
     CF_STATUS=$?
     set -e
-    if [[ "${CF_STATUS}" -ne 0 ]] && [[ "${CF_STATUS}" -ne 130 ]] && [[ "${CF_STATUS}" -ne 143 ]]; then
-      echo ""
-      echo "Cloudflare 临时隧道暂不可用（退出码 ${CF_STATUS}，常见原因为代理出口 IP 触发 429 限流），正在自动切换到 localhost.run SSH HTTPS 隧道…"
-      run_ssh_tunnel
+    if [[ "${CF_STATUS}" -eq 0 ]] || [[ "${CF_STATUS}" -eq 130 ]] || [[ "${CF_STATUS}" -eq 143 ]]; then
+      exit 0
     fi
-  else
-    run_ssh_tunnel
+    echo ""
+    echo "Cloudflare 临时隧道暂不可用（退出码 ${CF_STATUS}），正在自动切换到 Pinggy SSH HTTPS 隧道…"
+  fi
+  set +e
+  run_pinggy_tunnel
+  PG_STATUS=$?
+  set -e
+  if [[ "${PG_STATUS}" -ne 0 ]] && [[ "${PG_STATUS}" -ne 130 ]] && [[ "${PG_STATUS}" -ne 143 ]]; then
+    echo ""
+    echo "Pinggy 隧道退出（退出码 ${PG_STATUS}），正在尝试 Serveo SSH HTTPS 隧道…"
+    run_serveo_tunnel
   fi
 fi
