@@ -83,7 +83,7 @@ test("a ready practice renders a strong success and the primary next step, not a
       }),
     );
     assert.match(html, /答在点上了/);
-    assert.match(html, /下一步：独立应用/);
+    assert.match(html, /完成本轮，看看我的结论/);
     assert.doesNotMatch(html, /id="answer"/);
     assert.match(html, /我想再练一次/);
     const recovered=publicSession(db.get("local",id));recovered.error="学习服务等待超时";const retryHtml=renderToStaticMarkup(createElement(Studio,{session:recovered,run:async()=>{},busy:false}));assert.match(retryHtml,/练习已经答在点上/);

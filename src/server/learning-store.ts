@@ -1,5 +1,7 @@
 import { registeredAtUrl } from "../domains/finance/question-registry";
 import { verifiedReplyTarget } from "./zhihu/related";
+import {closeReady,receipt,handoff} from "../domain/lesson-round";
+import {chainGuide,selectChainCase} from "../domains/finance/chain-lesson";
 import { foundationGuide } from "../domains/finance/foundation-practice";
 import { knownLiveTitle } from "./zhihu/questions";
 import { isPilotNode, nextInvestigation, workingCapitalNode } from "../domain/continuous-exploration";
@@ -221,6 +223,7 @@ export class LearningStore {
   private fresh(topic: string, preferences: unknown): Session {
     return {
       id: uid(),
+      lessonEdition:1,
       topic: content.max(1000).parse(topic),
       preferences: preferencesSchema.parse(preferences),
       createdAt: this.now(),
@@ -366,7 +369,9 @@ export class LearningStore {
     if(!grounding && typeof input.coverageNote==="string") s.coverageNote=input.coverageNote.slice(0,240);
     if (typeof input.intakeDemand === "string")
       s.intakeDemand = input.intakeDemand.slice(0, 80);
-    const reviewedGuide = grounding && (grounding.node.id === workingCapitalNode ? workingCapitalGuide(grounding) : foundationGuide(grounding));
+    const chain=grounding && selectChainCase(grounding.node.id,input.strategy==="probe"?"probe":"extend",typeof input.followUp==="string"?input.followUp:undefined);
+    if(chain) s.roundWork={case:structuredClone(chain)};
+    const reviewedGuide = grounding && (chain?chainGuide(grounding,chain):grounding.node.id === workingCapitalNode ? workingCapitalGuide(grounding) : foundationGuide(grounding));
     if (grounding && reviewedGuide) {
       s.stage = "practice";
       s.plan = {
@@ -446,33 +451,50 @@ export class LearningStore {
             s.replyDrafts={...s.replyDrafts,[s.replyQuestion.url]:content.parse(input.text)};
             s.replyTargets={...s.replyTargets,[s.replyQuestion.url]:s.replyQuestion};
           }
+        } else if(action==="case_check" || action==="case_compare"){
+          const w=s.roundWork;
+          if(s.stage!=="practice" || !w?.case || input.practiceId!==s.practiceId || s.closedRound) throw Error("这堂课的练习已变化。");
+          if(action==="case_check"){
+            if(w.choice!==undefined) throw Error("已经记录了第一次判断。");
+            w.choice=z.number().int().min(0).max(1).parse(input.choice);
+            this.recordJudgment(s,w.case.choices[w.choice],"情境小测",null);
+          }else{
+            if(w.choice===undefined) throw Error("请先判断初始条件。");
+            const prediction=content.parse(input.text);
+            w.compared=true;
+            this.recordJudgment(s,prediction,"改变条件后",null);
+            s.draft="";s.draftState=null;
+          }
+        } else if(action==="close_round" || action==="collect_round"){
+          if(!["practice","complete"].includes(s.stage)) throw Error("当前不能收尾。");
+          if(!s.closedRound){if(!closeReady(s))throw Error("请先完成本轮判断和条件对照，再收尾。");s.closedRound=receipt(s,this.now());}
+          if(action==="collect_round") s.collectedRoundAt ||= this.now();
         } else if (action === "continue") {
+          if(!s.closedRound && !(s.stage==="complete" && closeReady(s))) throw Error("请先完成本轮收尾。");
           const node = s.grounding?.node.id;
           if (!["practice", "complete"].includes(s.stage)) throw Error("请在实践或复盘时继续探索。");
           const prompt = z.string().trim().max(600).parse(input.followUp ?? "");
-          const revision = s.judgmentHistory?.at(-1);
-          const attempt = s.stage === "complete" ? s.attempts.at(-1) : undefined;
-          const judgment = (typeof input.judgment === "string" && input.judgment.trim())
-            ? content.parse(input.judgment) : attempt?.learnerProse || revision?.text || s.diagnosis;
-          const revisionId = judgment ? this.recordJudgment(s,judgment,"继续探索前",input.clue) : null;
+          const closed=s.stage==="complete"?receipt(s,this.now()):s.closedRound!;
+          const judgment=closed.judgment,revisionId=closed.revisionId;
           const legacy = isPilotNode(node) ? nextInvestigation(node,judgment,prompt) : undefined;
           const next = input.routeConfirmed === true || !legacy
             ? { node: typeof input.routeNode === "string" ? input.routeNode : null, followUp:content.parse(prompt), reason:"承接上一次判断，沿你的问题继续", activity: legacy && legacy.node===input.routeNode ? legacy.activity : input.routeNode ? "objective" as const : "general" as const }
             : legacy;
-          const existing = this.list(owner).find(child => child.continuation?.fromId === s.id && child.continuation.revisionId === revisionId && child.continuation.followUp === next.followUp);
+          const existing = this.list(owner).find(child => child.continuation?.fromId === s.id && child.continuation.revisionId === revisionId && child.continuation.followUp === next.followUp && (child.grounding?.node.id || null)===next.node);
           if (existing) result.id = existing.id;
           else {
-            const child = this.createSession({nodeId:next.node ?? undefined, topic: next.followUp, ...(input.routeConfirmed ? {intakeTitle:next.followUp,intakeObjectives:input.intakeObjectives,coverageNote:input.coverageNote,questionTitle:input.questionTitle,questionUrl:input.questionUrl} : {}), preferences:s.preferences, instantStart:true});
-            child.continuation = {fromId:s.id, revisionId, judgment, followUp:next.followUp, reason:next.reason, activity:next.activity};
+            const prior=handoff(s,closed,next.node);
+            const child = this.createSession({strategy:prior.strategy,followUp:next.followUp,nodeId:next.node ?? undefined, topic: next.followUp, ...(input.routeConfirmed ? {intakeTitle:next.followUp,intakeObjectives:input.intakeObjectives,coverageNote:input.coverageNote,questionTitle:input.questionTitle,questionUrl:input.questionUrl} : {}), preferences:s.preferences, instantStart:true});
+            child.topic=next.followUp;
+            child.continuation = {handoff:prior,fromId:s.id, revisionId, judgment, followUp:next.followUp, reason:next.reason, activity:next.activity};
             if (next.node === node && !input.routeConfirmed) child.originQuestion = s.originQuestion;
-            const entry = next.node && child.stage !== "practice" && instantGuideForNode(next.node, judgment);
-            if (entry) {
-              child.stage = "practice";
-              child.guide = guideSchema.parse(entry.guide);
-              child.guide.practice.criteria = child.grounding!.node.rubric.criteria;
-              child.guideSourceIds = declaredGrounding(child.grounding!, entry.sourceIds).declaredSourceIds;
-              child.practiceId = uid();
+            if(next.node==="FIN-PROFIT" && !child.roundWork?.case){
+              const entry=instantGuideForNode(next.node,judgment);
+              if(entry){child.stage="practice";child.guide=guideSchema.parse(entry.guide);child.guide.practice.criteria=child.grounding!.node.rubric.criteria;child.guideSourceIds=declaredGrounding(child.grounding!,entry.sourceIds).declaredSourceIds;child.practiceId=uid();}
+            }else if(!child.roundWork?.case){
+              child.stage="planning";child.plan=null;child.guide=null;child.practiceId=null;child.generatedContinuation=true;
             }
+            if(!next.node)child.continuation.reason="从上一课出发，探索一个新问题";
             this.insert(owner, child);
             result.id = child.id;
           }
@@ -558,6 +580,8 @@ export class LearningStore {
             typeof input.step === "number" && Number.isInteger(input.step)
               ? Math.max(0, Math.min(4, input.step))
               : current.step;
+          const w=s.roundWork ||= {};
+          w.visited=[...new Set([0,...(w.visited||[]),requestedStep])];
           const collectLens = input.collectLens === true && allAnswered;
           s.storyProgress = {
             step: requestedStep,
@@ -571,6 +595,13 @@ export class LearningStore {
           if (s.stage !== "practice" && s.stage !== "complete") {
             throw Error("当前阶段不支持记录判断演变。");
           }
+          if(s.closedRound && s.stage==="practice") throw Error("本轮已收尾。");
+          if(s.stage==="practice" && (s.grounding?.node.id===workingCapitalNode || (s.grounding && foundationGuide(s.grounding)))){
+            const w=s.roundWork ||= {};
+            if(input.checked===true)w.checked=true;
+            if(input.compared===true)w.compared=true;
+          }
+          if(s.grounding?.node.id==="FIN-PROFIT" && typeof input.text==="string" && input.text.trim()) (s.roundWork ||= {}).checked=true;
           if (typeof input.exploredMode === "string" && input.exploredMode.trim()) {
             const m = input.exploredMode.trim().slice(0, 80);
             const prevModes = s.exploredModes || [];
@@ -786,6 +817,19 @@ export class LearningStore {
             if (!a.contribution.text) throw Error("请先保存分享草稿。");
             a.contribution.copiedAt = this.now();
           }
+        } else if(action==="reviewed_fallback"){
+          if(!s.generatedContinuation || !s.grounding || !["preparing","planning","diagnostic"].includes(s.stage)) throw Error("当前没有对应的资料课。");
+          const g=s.grounding, authored=selectChainCase(g.node.id,s.continuation?.handoff?.strategy==="probe"?"probe":"extend");
+          const fixed=authored ? chainGuide(g,authored) : g.node.id===workingCapitalNode ? workingCapitalGuide(g) : foundationGuide(g) || instantGuideForNode(g.node.id,s.continuation?.judgment || "")?.guide;
+          if(authored)s.roundWork={case:structuredClone(authored)};
+          if(!fixed)throw Error("尚无这个问题的资料课。");
+          s.guide=guideSchema.parse(fixed);s.guide.practice.criteria=g.node.rubric.criteria;s.guideSourceIds=g.resources.map(r=>r.id);
+          s.practiceId=uid();s.stage="practice";s.generatedContinuation=false;s.coverageNote="本次使用已核对的资料，练习范围："+g.node.objectives[0].description;
+        } else if(action==="new_application"){
+          if(s.stage!=="complete" || !s.attempts.at(-1)?.assessment)throw Error("请先完成复盘。");
+          s.closedRound=receipt(s,this.now());
+          s.stage="practice";
+          s.task=null; s.error=null;
         } else if (action === "retry") {
           if (s.stage !== "complete") throw Error("请先完成当前任务。");
           s.stage = "preparing";

@@ -1,0 +1,76 @@
+[
+  {
+    "question": "本月把新到的一批原料全付清，客户也没有拖欠，利润为什么还是比经营现金多？",
+    "acceptable": [
+      "FIN-TRADE-CREDIT",
+      "FIN-BALANCE-WC"
+    ]
+  },
+  {
+    "question": "采购合同改为六十天后付，库存今天入库，经营现金马上少吗？",
+    "acceptable": [
+      "FIN-TRADE-CREDIT"
+    ]
+  },
+  {
+    "question": "借款刚批下来，借款人账户的余额和这家行的资产各变了什么？",
+    "acceptable": [
+      "FIN-BANK-LOAN"
+    ]
+  },
+  {
+    "question": "甲行客户付款给乙行的商户，两家银行之间到底划走了哪种钱？",
+    "acceptable": [
+      "FIN-BANK-SETTLE"
+    ]
+  },
+  {
+    "question": "店家与我在同一家银行开户，刷卡后这家行要向另一家行交割吗？",
+    "acceptable": [
+      "FIN-BANK-SETTLE"
+    ]
+  },
+  {
+    "question": "借到款以后我存款多了，是不是个人净资产也因此增加了？",
+    "acceptable": [
+      "FIN-BANK-LOAN"
+    ]
+  },
+  {
+    "question": "两只新能源基金成分股大半一样，买两份能明显分散风险吗？",
+    "acceptable": [
+      "FIN-DIVERSIFY"
+    ]
+  },
+  {
+    "question": "平台把月手续费写得很低，分期时一直按最初金额收费，该怎样比较年化成本？",
+    "acceptable": [
+      "FIN-APR-IRR"
+    ]
+  },
+  {
+    "question": "股票拆成更多股但公司没融钱，我在公司占的比例会变吗？",
+    "acceptable": [
+      "FIN-OWNERSHIP",
+      "FIN-EPS"
+    ]
+  },
+  {
+    "question": "我该怎么测算退休后护理险的实际理赔概率？",
+    "acceptable": [
+      "general"
+    ]
+  },
+  {
+    "question": "我们要买一台机器，考虑机会成本后项目净现值应怎么建表？",
+    "acceptable": [
+      "general"
+    ]
+  },
+  {
+    "question": "不锈钢锅粘蛋，是不是预热的方法错了？",
+    "acceptable": [
+      "general"
+    ]
+  }
+]

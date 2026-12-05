@@ -50,3 +50,7 @@ The December 5 private pilot joins the existing profit-and-cash practice space t
 ## Finance foundation pilot, 5 December 2026
 
 The [objective register](specs/finance-objective-register.md) distinguishes 43 open objectives across 16 units from the mapped gaps. The first cross-entry paths connect accrual profit to cash at a due date and single-payment discounting to fixed-income pricing and duration. The original question, optional publication target and independent assessment are separately recoverable. The next product gate remains unassisted observation with real learners.
+
+## Finance follow-ups and original lessons, 5 December 2026
+
+A learner can follow two source-bound chains through cash collection and supplier terms, or from bank lending to interbank settlement. Once a round reaches its conclusion, the learner may save the card, try another application, or enter an editable question. The next lesson can revisit a missing prerequisite or introduce a new condition. A guided decision leaves a record of practice. Independent credit still requires the frozen assessment and qualifying evidence. The first release and remaining owner checks are tracked in [task 009](tasks/2026-12-05-009-continuous-finance-lessons/log.md).

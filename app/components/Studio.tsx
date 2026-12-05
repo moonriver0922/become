@@ -1,4 +1,5 @@
 "use client";
+import {coordinateForUnit} from "../../src/domains/finance/framework";
 import { practiceSignal } from "../../src/domain/practice-feedback";
 import { scoreAssessment } from "../../src/domain/assessment-feedback";
 import { useEffect, useState } from "react";
@@ -21,7 +22,8 @@ import Answer from "./Answer";
 import AssessmentResult from "./AssessmentResult";
 import ConceptExplorer, { HAS_CONCEPT_EXPLORER } from "./ConceptExplorer";
 import WorkingCapitalPractice from "./WorkingCapitalPractice";
-import {ContinueLearning,PersonalPathMap} from "./ExplorationPath";
+import ChainPractice from "./ChainPractice";
+import LessonClose from "./LessonClose";
 import {isPilotNode,workingCapitalNode,type Continuation} from "../../src/domain/continuous-exploration";
 import HighlightedText from "./HighlightedText";
 import type { ZhihuAnswerSummaryResult } from "../../src/server/zhihu/questions";
@@ -231,6 +233,7 @@ function StoryCardDeck({
         { id: 3, label: "4. 本课结论卡", kind: "lens" as const },
       ];
 
+  if(hasCase && s.lessonEdition){stepsMeta[2]={id:2,label:"3. 小测辨析",kind:"checks"};stepsMeta[3]={id:3,label:"4. 案例解剖",kind:"case"};}
   const checkStepIdx = stepsMeta.find((m) => m.kind === "checks")!.id;
   const lensStepIdx = stepsMeta.find((m) => m.kind === "lens")!.id;
 
@@ -271,39 +274,6 @@ function StoryCardDeck({
     });
   }
 
-  async function collectAndAdvance() {
-    if (!s.storyProgress?.lensCollectedAt) {
-      await run("story", s.id, {
-        practiceId: s.practiceId,
-        step: lensStepIdx,
-        collectLens: true,
-      });
-    }
-    void run("transfer", s.id);
-  }
-
-  async function collectAndFallback() {
-    if (!s.storyProgress?.lensCollectedAt) {
-      await run("story", s.id, {
-        practiceId: s.practiceId,
-        step: lensStepIdx,
-        collectLens: true,
-      });
-    }
-    void run("fallback_transfer", s.id);
-  }
-
-  async function collectAndFinish() {
-    if (!s.storyProgress?.lensCollectedAt) {
-      await run("story", s.id, {
-        practiceId: s.practiceId,
-        step: lensStepIdx,
-        collectLens: true,
-      });
-    }
-    onFinishToExplore?.();
-  }
-
   return (
     <div className="panel story-deck">
       <div className="story-stepper" role="tablist" aria-label="原理拆解步骤">
@@ -317,7 +287,7 @@ function StoryCardDeck({
               "step-pill " +
               (step === m.id ? "active" : m.id < step ? "done" : "")
             }
-            disabled={m.id > maxReachable && m.id > step}
+            disabled={busy || (m.id > maxReachable && m.id > step) || (!!s.lessonEdition && m.id>step+1 && !s.roundWork?.visited?.includes(m.id))}
             onClick={() => goStep(m.id)}
           >
             {m.label}
@@ -408,7 +378,7 @@ function StoryCardDeck({
               ← 上一步
             </button>
             <button type="button" onClick={() => goStep(2)}>
-              {hasCase ? "看真实案例解剖 →" : "进入小测辨析 →"}
+              {hasCase && !s.lessonEdition ? "看真实案例解剖 →" : "进入小测辨析 →"}
             </button>
           </div>
         </div>
@@ -444,8 +414,8 @@ function StoryCardDeck({
             >
               ← 回看原理
             </button>
-            <button type="button" onClick={() => goStep(checkStepIdx)}>
-              进入小测辨析 →
+            <button type="button" onClick={() => goStep(s.lessonEdition?lensStepIdx:checkStepIdx)}>
+              {s.lessonEdition?"看看本课结论 →":"进入小测辨析 →"}
             </button>
           </div>
         </div>
@@ -549,9 +519,9 @@ function StoryCardDeck({
             <button
               type="button"
               disabled={!allChecksAnswered}
-              onClick={() => goStep(lensStepIdx, { collectLens: true })}
+              onClick={() => goStep(s.lessonEdition && hasCase?3:lensStepIdx)}
             >
-              {allChecksAnswered ? "收下本课结论卡 →" : "先完成上面的小测辨析"}
+              {allChecksAnswered ? (s.lessonEdition && hasCase?"把判断用到案例里 →":"看看本课结论 →") : "先完成上面的小测辨析"}
             </button>
           </div>
         </div>
@@ -594,40 +564,7 @@ function StoryCardDeck({
               {s.error}
             </p>
           )}
-          <div className="actions lens-exit-actions">
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => goStep(checkStepIdx)}
-            >
-              ← 回看
-            </button>
-            <button
-              type="button"
-              disabled={busy || !!s.pending}
-              onClick={() => void collectAndAdvance()}
-            >
-              {s.error ? "重新生成新题检验 →" : "进入新题检验 →"}
-            </button>
-            {s.error && hasBackupTransfer(s.nodeId) && (
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy || !!s.pending}
-                onClick={() => void collectAndFallback()}
-              >
-                换用内置新题检验（0 秒）
-              </button>
-            )}
-            <button
-              type="button"
-              className="text-button"
-              disabled={busy || !!s.pending}
-              onClick={() => void collectAndFinish()}
-            >
-              收下结论卡，先结束本轮
-            </button>
-          </div>
+          <button className="text-button" onClick={()=>goStep(checkStepIdx)}>回看小测</button>
         </div>
       )}
     </div>
@@ -851,7 +788,7 @@ function ScaffoldedIndependent({
 
   return (
     <form className="scaffolded-form" onSubmit={handleSubmit}>
-      {personalSummary && (
+      {personalSummary && (!pathBFirst || s.scaffoldSeen) && (
         <p className="personal-calc-carry">你刚才的测算：{personalSummary}</p>
       )}
 
@@ -1042,8 +979,9 @@ export default function Studio({
     ? scoreAssessment(a.assessment, { assisted: a.assisted })
     : null;
   const isProfitPracticeSpace = s.nodeId === "FIN-PROFIT";
-  const isFoundation = [maturityId,discountId,durationId].includes(s.nodeId || "");
-  const knowledgeCoordinate = formatKnowledgeCoordinate(s.nodeId);
+  const isFoundation = !s.generatedContinuation && [maturityId,discountId,durationId].includes(s.nodeId || "");
+  const coord=coordinateForUnit(s.nodeId);
+  const knowledgeCoordinate=coord?coord.domain+" · "+coord.concept:formatKnowledgeCoordinate(s.nodeId);
   const hasReferenceDrawer = Boolean(
     !isProfitPracticeSpace && s.stage !== "independent" &&
       (s.originQuestion ||
@@ -1062,8 +1000,9 @@ export default function Studio({
         {s.originQuestion && <a href={s.originQuestion.url} target="_blank" rel="noreferrer">{s.originQuestion.source==="user_pasted"?"你带来的知乎问题":"知乎原题"} · {s.originQuestion.title} ↗</a>}
         {(!s.originQuestion || (s.topic!==s.originQuestion.title && s.topic!==s.plan?.title)) && <p>{s.topic}</p>}
         {s.coverageNote && <p className="subtle">{s.coverageNote}</p>}
-        {s.continuation && <><small>{s.continuation.reason}</small><blockquote>{s.continuation.judgment}</blockquote><h2>{s.continuation.followUp}</h2></>}
+        {s.continuation && <><small>{s.continuation.reason}</small>{s.continuation.handoff && <p>{s.continuation.handoff.strategy==="general"?"这次从你的新问题开始。":s.continuation.handoff.strategy==="probe"?"你上轮讨论过这个问题。先用一笔交易核对判断。":"沿用上一课的判断，这次换一个条件来检验。"}</p>}<blockquote>{s.continuation.judgment}</blockquote><h2>{s.continuation.followUp}</h2></>}
       </div>}
+      {!["independent","submitted"].includes(s.stage) && <details className="thread-context"><summary>查看相关知乎问题</summary><RelatedQuestions key={s.id} s={s} run={run} busy={busy}/></details>}
       {(!isProfitPracticeSpace ||
         (s.stage !== "diagnostic" && s.stage !== "practice")) && (
         <div className="section-heading minimal-studio-head">
@@ -1205,6 +1144,7 @@ export default function Studio({
               >
                 重试
               </button>
+              {s.generatedContinuation && s.nodeId && <button onClick={()=>void run("reviewed_fallback",s.id)}>先按已核对的资料练习</button>}
               {onFinishToExplore && (
                 <button
                   type="button"
@@ -1288,8 +1228,8 @@ export default function Studio({
         </div>
         ))}
 
-      {s.stage === "practice" && s.guide &&
-        (isFoundation ? <FoundationPractice key={"foundation-"+s.id} s={s} run={run} busy={busy} onFinish={onFinishToExplore}/> : s.nodeId === workingCapitalNode ? <WorkingCapitalPractice key={s.id} session={s} run={run} busy={busy} onFinish={onFinishToExplore}/> : isProfitPracticeSpace ? (
+      {s.stage === "practice" && s.guide && !s.closedRound &&
+        (s.roundWork?.case ? <><ChainPractice s={s} run={run} busy={busy} onFinish={onFinishToExplore}/><SideInquiryBox sessionId={s.id} nodeId={s.nodeId} stepKind="case" configured={configured} onSideQuestion={onSideQuestion}/></> : isFoundation ? <FoundationPractice key={"foundation-"+s.id} s={s} run={run} busy={busy} onFinish={onFinishToExplore}/> : !s.generatedContinuation && s.nodeId === workingCapitalNode ? <WorkingCapitalPractice key={s.id} session={s} run={run} busy={busy} onFinish={onFinishToExplore}/> : isProfitPracticeSpace ? (
           <ProfitPracticeBeat
             session={s}
             run={run}
@@ -1410,44 +1350,14 @@ export default function Studio({
                 我想再练一次
               </button>
             )}
-            {s.turns.length > 0 && (
-              <div className="actions">
-                <button
-                  className={ready ? "" : "secondary"}
-                  disabled={busy || !!s.pending}
-                  onClick={() => void run("transfer", s.id)}
-                >
-                  {ready ? "下一步：独立应用 →" : "先独立试试 →"}
-                </button>
-              </div>
-            )}
+
           </div>
         )
       )}
 
       {s.stage === "independent" && s.task && (
         <div className="panel">
-          {isPilotNode(s.nodeId) ? (
-            <div className="challenge-boundary-banner" role="status">
-              <strong>独立检验</strong>
-              <span>
-                已收起探索过程与 AI 提示，以下由你独立判断（中性计算草稿与术语查询仍可随时使用）。
-              </span>
-            </div>
-          ) : (
-            s.mentalLens && (
-              <details className="pinned-lens">
-                <summary>查看本课结论卡 · {s.mentalLens.title}</summary>
-                <ul className="lens-checks compact">
-                  {s.mentalLens.checkpoints.map((cp, i) => (
-                    <li key={i}>
-                      <HighlightedText text={cp} />
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )
-          )}
+          <strong>独立检验</strong>
           {s.error && (
             <p role="alert" className="error">
               {s.error}
@@ -1462,7 +1372,7 @@ export default function Studio({
               lens={isProfitPracticeSpace ? null : s.mentalLens}
               personalSummary={isProfitPracticeSpace ? null : personalSummary}
               alwaysShowTools={isProfitPracticeSpace}
-              pathBFirst={isPilotNode(s.nodeId) || isFoundation}
+              pathBFirst
               run={run}
               busy={busy}
             />
@@ -1523,14 +1433,8 @@ export default function Studio({
         </div>
       )}
 
-      {!["independent","submitted"].includes(s.stage) && <RelatedQuestions key={"threads-"+s.id} s={s} run={run} busy={busy}/>}
-      {s.stage==="practice" && !isPilotNode(s.nodeId) && !isFoundation && onFinishToExplore && <button className="text-button" onClick={onFinishToExplore}>先到这里</button>}
-      {s.stage === "practice" && isPilotNode(s.nodeId) && s.judgmentHistory.length>0 && onOpenSession && <details><summary>在地图里看这次探索</summary><PersonalPathMap paths={explorationPaths} sessions={allSessions || [s]} open={onOpenSession}/></details>}
-      {(s.stage === "complete" || (s.stage==="practice" && !isPilotNode(s.nodeId) && !isFoundation)) && <>
-        <ContinueLearning session={s} run={run} busy={busy}/>
-        {onOpenSession && isPilotNode(s.nodeId) && <PersonalPathMap paths={explorationPaths} sessions={allSessions || [s]} open={onOpenSession}/>}
-        {s.originQuestion && <p><a href={s.originQuestion.url} target="_blank" rel="noreferrer">带着我的判断，回知乎回答原问题 ↗</a></p>}
-      </>}
+      {s.stage==="practice" && !s.closedRound && !s.roundWork?.case && !isPilotNode(s.nodeId) && !isFoundation && onFinishToExplore && <button className="text-button" onClick={onFinishToExplore}>先到这里</button>}
+      {["practice","complete"].includes(s.stage) && <LessonClose key={s.id} s={s} run={run} busy={busy} exit={onFinishToExplore}/>}
       {(s.stage === "submitted" || s.stage === "complete") && a && (
         <div className="panel">
           {a.assessment && quantized && (
@@ -1550,7 +1454,7 @@ export default function Studio({
               )}
 
               {(() => {
-                const draftDrawer = a.contribution.text ? <details className="finish-extra-drawer"><summary>查看之前保存的回复草稿</summary><p>{a.contribution.text}</p></details> : <a className="text-button" href="#reply-threads">整理为回复草稿</a>;
+                const draftDrawer = a.contribution.text ? <details className="finish-extra-drawer"><summary>查看之前保存的回复草稿</summary><p>{a.contribution.text}</p></details> : <button className="text-button" onClick={()=>{const d=document.querySelector<HTMLDetailsElement>("details.thread-context");if(d){d.open=true;d.scrollIntoView();}}}>整理为回复草稿</button>;
                 const originalDrawer = (
                   <details className="finish-extra-drawer">
                     <summary>查看原题与作答记录</summary>

@@ -7,7 +7,6 @@ import {
   maturityId,
   presentValue,
 } from "../../src/domains/finance/foundation-practice";
-import { ContinueLearning } from "./ExplorationPath";
 import SourceDisclosure from "./SourceDisclosure";
 import type { Run } from "./types";
 
@@ -23,7 +22,8 @@ export default function FoundationPractice({
   onFinish?: () => void;
 }) {
   const [alternate, setAlternate] = useState(s.alternateCondition);
-  const [revealed, setRevealed] = useState(false);
+  const [revealed, setRevealed] = useState(Boolean(s.roundWork?.checked));
+  const [compared, setCompared] = useState(Boolean(s.roundWork?.compared));
   const [note, setNote] = useState(s.judgmentHistory.at(-1)?.text || "");
   const task = s.guide!.practice;
   const cash = s.nodeId === maturityId;
@@ -73,11 +73,17 @@ export default function FoundationPractice({
             <input
               type="checkbox"
               checked={alternate}
-              onChange={(e) => setAlternate(e.target.checked)}
+              onChange={(e) => {
+                setAlternate(e.target.checked);
+                if (revealed) setCompared(true);
+              }}
             />{" "}
             {condition}
           </label>
         </div>
+        {revealed && !compared && (
+          <p>切换上面的条件，对照两次结果后保存判断。</p>
+        )}
         {revealed && (
           <div className="cash-result" aria-live="polite">
             <strong>{result}</strong>
@@ -98,22 +104,32 @@ export default function FoundationPractice({
               void run("record_judgment", s.id, {
                 text: note,
                 alternateCondition: alternate,
+                checked: revealed,
+                compared,
                 stageLabel: alternate ? condition : "初始条件",
               })
             }
           >
             保存我的判断
           </button>
-          {s.hasSavedJudgment && (
-            <button
-              disabled={busy}
-              className="secondary"
-              onClick={() => void run("fallback_transfer", s.id)}
-            >
-              用新情境独立检验
-            </button>
-          )}
-          <button className="text-button" onClick={onFinish}>
+          <button
+            className="text-button"
+            disabled={busy}
+            onClick={async () => {
+              if (
+                note.trim() &&
+                (await run("record_judgment", s.id, {
+                  text: note,
+                  checked: revealed,
+                  compared,
+                  alternateCondition: alternate,
+                  stageLabel: alternate ? condition : "初始条件",
+                })) === false
+              )
+                return;
+              onFinish?.();
+            }}
+          >
             先到这里
           </button>
         </div>
@@ -124,13 +140,6 @@ export default function FoundationPractice({
           </details>
         )}
       </article>
-      <ContinueLearning
-        session={s}
-        judgment={note}
-        alternateCondition={alternate}
-        run={run}
-        busy={busy}
-      />
     </section>
   );
 }

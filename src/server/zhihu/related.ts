@@ -7,6 +7,9 @@ import { tokenize } from "../retrieval/local";
 import type { Env } from "../model-config";
 import { discoverZhihuQuestions, knownLiveTitle } from "./questions";
 const focus: Record<string, { query: string; terms: RegExp }> = {
+  "FIN-BANK-LOAN":{query:"银行贷款创造存款",terms:/贷款.{0,9}(创造|派生|形成|产生).{0,8}(货币|存款)|银行.{0,5}(创造|派生).{0,7}(存款|货币)|存款.{0,4}创造|存款货币/},
+  "FIN-BANK-SETTLE":{query:"跨行转账 银行 准备金 清算",terms:/跨行.{0,8}(转账|结算|清算|支付)|银行间.{0,8}(结算|清算|支付)|准备金.{0,8}(支付|结算|清算)/},
+  "FIN-TRADE-CREDIT":{query:"应付账款 存货 经营现金流",terms:/应付.{0,8}现金流|现金流.{0,8}(存货|应付)|营运资[金本].{0,8}现金/},
   "FIN-LIQUIDITY-DUE": {
     query: "短期偿债能力",
     terms: /偿债|到期债务|还债|流动性缺口|资金链/,

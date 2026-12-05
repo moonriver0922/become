@@ -1,0 +1,244 @@
+{
+  "id": "finance-continuity",
+  "version": "2026-12-05-v1",
+  "title": "营运资本与银行账本",
+  "scope": "Source-bound cash and banking decisions.",
+  "sources": [
+    {
+      "id": "IAS7-EU",
+      "issuer": "European Union, Official Journal",
+      "title": "IAS 7 · Statement of Cash Flows, paragraph 20",
+      "url": "https://eur-lex.europa.eu/eli/reg/2023/1803/oj/eng",
+      "version": "EU-2023-1803",
+      "usage": "Original editorial paraphrase of the published standard, no verbatim reproduction.",
+      "jurisdiction": "IFRS as adopted by the EU"
+    },
+    {
+      "id": "BOE-MONEY",
+      "issuer": "Bank of England",
+      "title": "Money creation in the modern economy",
+      "url": "https://www.bankofengland.co.uk/quarterly-bulletin/2014/q1/money-creation-in-the-modern-economy",
+      "version": "2014-Q1",
+      "usage": "Original Chinese editorial explanation of the mechanism, original illustrative ledgers. No copied diagrams. Checked 2026-12-05.",
+      "jurisdiction": "UK monetary system, stylised sterling example; no Chinese clearing or regulatory convention assumed."
+    }
+  ],
+  "passages": [
+    {
+      "id": "P-TC",
+      "sourceId": "IAS7-EU",
+      "locator": "IAS 7.20(a), changes in inventories and operating payables",
+      "text": "库存增加占用经营现金。采购暂未付款时，相应增加的经营性应付账款抵消这部分调节；日后偿付时，应付减少会占用现金。简化间接法从利润减去存货和经营性应收的净增加，再加上经营性应付的净增加，其他调整设为零。",
+      "sha256": "8f5fa917b187786b7acbacbb92eb9a77ca535656e4760437a1b72f4cbd618cf4",
+      "keywords": [
+        "存货",
+        "采购",
+        "赊购",
+        "现付",
+        "现金流",
+        "供应商",
+        "账期",
+        "应付",
+        "库存",
+        "货款"
+      ]
+    },
+    {
+      "id": "P-BL",
+      "sourceId": "BOE-MONEY",
+      "locator": "pp. 16–17, Figure 1, bank lending and new deposits",
+      "text": "在英格兰银行的简化示例中，商业银行发放贷款时，资产端增加贷款，同时在负债端记入客户存款。借款人同时获得存款资产、承担贷款负债，发放瞬间的净资产没有因此增加。新增存款不能视为银行利润；实际放贷还受风险、盈利性与监管等约束。",
+      "sha256": "808edbc9947d536e81d341274b85f9db83f738df3880a90153b44d611d46f080",
+      "keywords": [
+        "商业银行",
+        "贷款",
+        "发放",
+        "授信",
+        "存款",
+        "借款人",
+        "资产负债表",
+        "净资产",
+        "货币创造"
+      ]
+    },
+    {
+      "id": "P-BS",
+      "sourceId": "BOE-MONEY",
+      "locator": "pp. 18–19, Figure 2, payment to a seller at a different bank",
+      "text": "在以央行准备金完成最终结算的简化英国例子中，付款账户和收款账户在同一家银行时，仅客户存款明细之间转移；跨行时付款行减少客户存款负债和准备金资产，收款行同时增加准备金和客户存款。单纯支付不改变银行体系存款总额，也不偿还原贷款。忽略轧差、手续费和同时发生的其他交易。",
+      "sha256": "d5a8fa68f00cbebace3a5c5f0cc9161dc042ff269634e400c8a92857118c24a3",
+      "keywords": [
+        "跨行",
+        "转账",
+        "转帐",
+        "清算",
+        "结算",
+        "准备金",
+        "同行",
+        "收款行",
+        "付款行",
+        "存款"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "FIN-TRADE-CREDIT",
+      "name": "存货采购与供应商账期",
+      "core": false,
+      "prerequisites": [],
+      "objectives": [
+        {
+          "id": "TC-O1",
+          "description": "用存货和应付的期间变化解释同样利润下采购现付与赊购的经营现金差额。"
+        },
+        {
+          "id": "TC-O2",
+          "description": "区分本期付款与以前应付款项的结清，核查应收和其他调整。"
+        }
+      ],
+      "misconceptions": [
+        "进货入库就一定使本期经营现金减少相同金额。"
+      ],
+      "query": "存货 采购 赊购 现付 现金流 供应商 账期 应付 库存 货款",
+      "rubric": {
+        "id": "TC-R",
+        "version": "1",
+        "criteria": [
+          {
+            "id": "TC-C1",
+            "description": "用存货和应付的期间变化解释同样利润下采购现付与赊购的经营现金差额。",
+            "critical": true
+          },
+          {
+            "id": "TC-C2",
+            "description": "区分本期付款与以前应付款项的结清，核查应收和其他调整。",
+            "critical": true
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "TC-O1",
+          "criterionId": "TC-C1",
+          "passageIds": [
+            "P-TC"
+          ]
+        },
+        {
+          "objectiveId": "TC-O2",
+          "criterionId": "TC-C2",
+          "passageIds": [
+            "P-TC"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "FIN-BANK-LOAN",
+      "name": "贷款怎样形成存款",
+      "core": false,
+      "prerequisites": [],
+      "objectives": [
+        {
+          "id": "BL-O1",
+          "description": "分别记录贷款行和借款人在放贷入账时对应的资产与负债。"
+        },
+        {
+          "id": "BL-O2",
+          "description": "区分存款与净财富，识别只在获批、尚未放款或归还本金时的不同结果。"
+        }
+      ],
+      "misconceptions": [
+        "放贷入账就使借款人的净资产等额增加。"
+      ],
+      "query": "商业银行 贷款 发放 授信 存款 借款人 资产负债表 净资产 货币创造",
+      "rubric": {
+        "id": "BL-R",
+        "version": "1",
+        "criteria": [
+          {
+            "id": "BL-C1",
+            "description": "分别记录贷款行和借款人在放贷入账时对应的资产与负债。",
+            "critical": true
+          },
+          {
+            "id": "BL-C2",
+            "description": "区分存款与净财富，识别只在获批、尚未放款或归还本金时的不同结果。",
+            "critical": true
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "BL-O1",
+          "criterionId": "BL-C1",
+          "passageIds": [
+            "P-BL"
+          ]
+        },
+        {
+          "objectiveId": "BL-O2",
+          "criterionId": "BL-C2",
+          "passageIds": [
+            "P-BL"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "FIN-BANK-SETTLE",
+      "name": "一笔付款怎样跨行结算",
+      "core": false,
+      "prerequisites": [
+        "FIN-BANK-LOAN"
+      ],
+      "objectives": [
+        {
+          "id": "BS-O1",
+          "description": "比较同行转账与跨行支付，在付款行和收款行分别追踪存款及准备金。"
+        },
+        {
+          "id": "BS-O2",
+          "description": "区分存款在银行间转移和还贷销账，说明体系总额及适用的简化条件。"
+        }
+      ],
+      "misconceptions": [
+        "客户付给另一家银行的商户就消灭了此前创造的存款。"
+      ],
+      "query": "跨行 转账 转帐 清算 结算 准备金 同行 收款行 付款行 存款",
+      "rubric": {
+        "id": "BS-R",
+        "version": "1",
+        "criteria": [
+          {
+            "id": "BS-C1",
+            "description": "比较同行转账与跨行支付，在付款行和收款行分别追踪存款及准备金。",
+            "critical": true
+          },
+          {
+            "id": "BS-C2",
+            "description": "区分存款在银行间转移和还贷销账，说明体系总额及适用的简化条件。",
+            "critical": true
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "BS-O1",
+          "criterionId": "BS-C1",
+          "passageIds": [
+            "P-BS"
+          ]
+        },
+        {
+          "objectiveId": "BS-O2",
+          "criterionId": "BS-C2",
+          "passageIds": [
+            "P-BS"
+          ]
+        }
+      ]
+    }
+  ]
+}

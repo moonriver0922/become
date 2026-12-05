@@ -30,6 +30,8 @@ for (const marker of [
   "Primary excerpt:",
   "FIN-PROFIT-C1",
   "DUE-C1",
+  "TC-C1",
+  "fin-bank-settle-audit-1",
   "fin-liquidity-due-1",
   "bk-lev-1",
   "Incomplete or unknown source declaration",

@@ -1,4 +1,5 @@
 "use client";
+import ConceptGraph from "./ConceptGraph";
 import { learningPaths } from "../../src/domains/finance/framework";
 import { useState } from "react";
 import type { State, Run } from "./types";
@@ -43,6 +44,8 @@ export default function FinanceAtlas({
           </button>
         )}
       </div>
+      <ConceptGraph state={state} open={open} run={run} busy={busy}/>
+      <details><summary>查看领域、目标与证据清单</summary>
       <h3>我的问题怎样连起来</h3>
       {!trails.length && (
         <p className="subtle">
@@ -230,6 +233,7 @@ export default function FinanceAtlas({
           ))}
         </details>
       )}
+      </details>
     </section>
   );
 }

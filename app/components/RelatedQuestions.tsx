@@ -164,7 +164,7 @@ export default function RelatedQuestions({
               {q.title} ↗
             </a>
             <p className="subtle">
-              {q.url === s.originQuestion?.url ? "本次探索的原帖" : q.reason}
+              {q.url === s.originQuestion?.url ? "同一问题 · 本次探索的原帖" : (s.replyQuestion?.url===q.url ? "应用机会" : /进一步|延伸|拓展/.test(q.reason||"") ? "进一步探索" : "相关原理") + (q.reason?" · "+q.reason:"")}
             </p>
           </div>
           <button

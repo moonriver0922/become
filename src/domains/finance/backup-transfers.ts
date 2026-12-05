@@ -1,3 +1,4 @@
+import chainTransfers from "./chain-transfers.json";
 import type {
   Task,
   TransferReview,
@@ -17,6 +18,7 @@ type BackupSeed = {
 };
 
 const BACKUP_SEEDS: Record<string, BackupSeed> = {
+  ...chainTransfers,
   "FIN-LIQUIDITY-DUE": {
   "title": "保证金划扣能否按时结算",
   "context": "展会承办方承诺周二支付场地保证金。",

@@ -22,6 +22,8 @@ for (const id of ["FIN-LIQUIDITY-DUE", "FIN-DISCOUNT", "FIN-DURATION"]) {
         assert.equal(session.topic, question);
         assert.equal(session.stage, "practice");
         assert.ok(session.guide?.practice.material);
+        db.command("owner","save","record_judgment",created.id,{text:"我核对过改变的条件。",checked:true,compared:true});
+        db.command("owner","close","close_round",created.id,{});
         const next = db.command("owner", "next", "continue", created.id, {
           followUp: "如何养护兰花？",
         });

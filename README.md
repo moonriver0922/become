@@ -99,3 +99,5 @@ Sources are curated/versioned in [the Finance pack](src/domains/finance/pack.jso
 ## Finance foundation pilot
 
 The private Desktop Web pilot now uses a seven-domain [objective register](docs/specs/finance-objective-register.md). The original 12 units, working-capital activity and three new decision units share one intake and continuation UI. Growth opens with question paths and objective-specific evidence. See [implementation and trial evidence](docs/tasks/2026-12-05-007-finance-foundation-and-unified-learning/log.md).
+
+The [continuous Finance pilot](docs/tasks/2026-12-05-009-continuous-finance-lessons/log.md) connects two source-backed learning chains, a three-choice lesson close, context-sensitive follow-ups and a concept map that reopens original lessons. See the [curriculum register](docs/specs/finance-objective-register.md) for assessed coverage and gaps.

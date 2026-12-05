@@ -228,7 +228,7 @@ test("SC-02 & SC-03: story cards unlock transfer without essay practice, and sca
       }),
     );
     assert.ok(studioHtml.includes("1. 现象"));
-    assert.ok(studioHtml.includes("3. 案例解剖"));
+    assert.ok(studioHtml.includes("4. 案例解剖") && studioHtml.includes("3. 小测辨析"));
     assert.ok(studioHtml.includes("5. 本课结论卡"));
     assert.ok(studioHtml.includes("kw-pill"));
     assert.equal(studioHtml.includes("PRIVATE_REFERENCE"), false);
@@ -853,9 +853,8 @@ test("SC-19..SC-20: classical TLS curve tuning prevents OpenSSL ML-KEM TUN hangs
       }),
     );
     assert.ok(html.includes("学习服务等待超时，进度已保存，请重试。"));
-    assert.ok(html.includes("重新生成新题检验"));
-    assert.ok(html.includes("换用内置新题检验（0 秒）"));
-    assert.ok(html.includes("收下结论卡，先结束本轮"));
+    assert.ok(html.includes("回看小测"));
+    assert.equal(html.includes("继续深入"),false);
   } finally {
     db.close();
   }
@@ -1034,8 +1033,8 @@ test("SC-21..SC-23: material renders before table, publicTask strips private tra
         busy: false,
       }),
     );
-    assert.ok(indHtml.includes("支撑依据"));
-    assert.ok(indHtml.includes("用自己的话写一两句理由"));
+    assert.equal(indHtml.includes("支撑依据"),false);
+    assert.ok(indHtml.includes("用你自己的话写出判断"));
     assert.equal(indHtml.includes("留空仅交选项 → 记为「已辨识」"), false);
     assert.equal(indHtml.includes('class="pinned-lens" open'), false);
     assert.equal(indHtml.includes("isTrap"), false);
@@ -2473,8 +2472,8 @@ test("UG-01..UG-04: D-032 Option A recognized vs independent split, universal tr
         onFinishToExplore: () => {},
       }),
     );
-    assert.ok(freeErrHtml.includes("收下结论卡，先结束本轮"));
-    assert.ok(freeErrHtml.includes("重新生成新题检验"));
+    assert.ok(freeErrHtml.includes("回看小测"));
+    assert.equal(freeErrHtml.includes("继续深入"),false);
     assert.equal(freeErrHtml.includes("换用内置新题检验"), false);
 
     // Explicit second retry passes previousRejection into transfer envelope and succeeds!
@@ -2975,7 +2974,8 @@ test("PS-01..PS-03: D-034 FIN-PROFIT Studio Practice Space sandbox math, honest 
     assert.ok(beat2Html.includes("给我一点提示"));
     assert.ok(beat2Html.includes("我想试个反例"));
     assert.ok(beat2Html.includes("拿判断去审知乎高赞"));
-    assert.ok(beat2Html.includes("换一个新情境，独立验一验这份判断"));
+    assert.ok(beat2Html.includes("保存这一版判断"));
+    assert.equal(beat2Html.includes("继续深入"),false);
     assert.equal(beat2Html.includes("1. 现象"), false);
     assert.equal(beat2Html.includes("5. 本课结论卡"), false);
 

@@ -69,3 +69,7 @@ Registered questions, guided activities and map history run locally. Resolving a
 ## Private finance foundation pilot
 
 Use an owner-only loopback server and a dedicated learning database, with BECOME_USAGE_DB_PATH pointing at the existing shared usage ledger. QA uses a different learning database. Open the prior Growth archive from the disclosure on the new map. A missing credential, unsupported question or expired thread lookup must leave the learning session intact. Update source versions, exact passage text hashes and objective bindings together. Inspect stage and durationMs on new model stamps and timing on routing/discovery responses.
+
+## Continuity pilot
+
+The owner preview uses loopback port 34725, an isolated production build and a separate local learning store at `.data/finance-continuity-pilot.sqlite`. Its initial data come from a read-only SQLite backup of the task 007 pilot. Both previews use the normal shared daily ledger. The previous release at 34719 retains its own store. For synthetic browser QA use a disposable database, an ephemeral invite and separate guest cookies. Pass the QA endpoint, Playwright module, Chrome executable and screenshot directory to `scripts/qa-lesson-continuity-browser.cjs` through its environment. Keep guest cookies, database copies and credentials local.

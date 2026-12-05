@@ -1,0 +1,211 @@
+[
+  {
+    "case": 1,
+    "route": "resolved",
+    "candidates": [
+      "FIN-BALANCE-WC"
+    ],
+    "mode": "model",
+    "routeMs": 2911,
+    "acceptable": true,
+    "activity": "追踪一季利润变成现金的过程",
+    "related": [
+      {
+        "title": "如何从净利润调节为经营活动现金流？",
+        "url": "https://www.zhihu.com/question/1905940826376372372",
+        "source": "verified_seed",
+        "reason": "追踪利润变成真金白银中间到底卡在哪些科目，该核查哪张表。"
+      }
+    ],
+    "relatedMs": 2704
+  },
+  {
+    "case": 2,
+    "route": "resolved",
+    "candidates": [
+      "FIN-TRADE-CREDIT"
+    ],
+    "mode": "model",
+    "routeMs": 1284,
+    "acceptable": true,
+    "activity": "同一批存货，谁先垫钱？",
+    "related": [],
+    "relatedMs": 1323
+  },
+  {
+    "case": 3,
+    "route": "resolved",
+    "candidates": [
+      "FIN-BANK-LOAN"
+    ],
+    "mode": "model",
+    "routeMs": 1321,
+    "acceptable": true,
+    "activity": "一次放款，四个记账位置",
+    "related": [
+      {
+        "title": "可以拿着欠条让借款人家人强制还钱吗？",
+        "url": "https://www.zhihu.com/question/1943076293370417521",
+        "source": "live_api",
+        "reason": "同样涉及借款、借款人"
+      },
+      {
+        "title": "信用贷款为何比抵押贷款更看重借款人还款能力？",
+        "url": "https://www.zhihu.com/question/2106342087465636592",
+        "source": "live_api",
+        "reason": "同样涉及借款、借款人"
+      },
+      {
+        "title": "借款人否认借款，我只有转账凭证可以追回钱吗？",
+        "url": "https://www.zhihu.com/question/7864754343",
+        "source": "live_api",
+        "reason": "同样涉及借款、借款人"
+      }
+    ],
+    "relatedMs": 1266
+  },
+  {
+    "case": 4,
+    "route": "resolved",
+    "candidates": [
+      "FIN-BANK-SETTLE"
+    ],
+    "mode": "model",
+    "routeMs": 1359,
+    "acceptable": true,
+    "activity": "跨行货款的两张流水",
+    "related": [
+      {
+        "title": "外贸客户说付款但是拖着就是不付款咋办？",
+        "url": "https://www.zhihu.com/question/7377402967",
+        "source": "live_api",
+        "reason": "同样涉及客户、付款"
+      }
+    ],
+    "relatedMs": 1255
+  },
+  {
+    "case": 5,
+    "route": "resolved",
+    "candidates": [
+      "FIN-BANK-SETTLE"
+    ],
+    "mode": "model",
+    "routeMs": 1307,
+    "acceptable": true,
+    "activity": "跨行货款的两张流水",
+    "related": [],
+    "relatedMs": 1246
+  },
+  {
+    "case": 6,
+    "route": "resolved",
+    "candidates": [
+      "FIN-BANK-LOAN"
+    ],
+    "mode": "model",
+    "routeMs": 1446,
+    "acceptable": true,
+    "activity": "一次放款，四个记账位置",
+    "related": [],
+    "relatedMs": 1234
+  },
+  {
+    "case": 7,
+    "route": "resolved",
+    "candidates": [
+      "FIN-DIVERSIFY"
+    ],
+    "mode": "model",
+    "routeMs": 1331,
+    "acceptable": true,
+    "activity": "买了 5 家基金公司的芯片、AI、算力 ETF，算做好分散了吗？",
+    "related": [
+      {
+        "title": "在股市中，集中投资，还是分散投资哪个更可靠？",
+        "url": "https://www.zhihu.com/question/2091545901735076277",
+        "source": "verified_seed",
+        "reason": "买了十只不同名字的基金，为什么一跌起来依然齐刷刷全绿。"
+      },
+      {
+        "title": "投资应该分散还是集中？",
+        "url": "https://www.zhihu.com/question/1966604646811406346",
+        "source": "verified_seed",
+        "reason": "拆清「买得多」和「相关性低」的区别，以及分散的真实边界。"
+      }
+    ],
+    "relatedMs": 1245
+  },
+  {
+    "case": 8,
+    "route": "resolved",
+    "candidates": [
+      "FIN-APR-IRR"
+    ],
+    "mode": "model",
+    "routeMs": 1093,
+    "acceptable": true,
+    "activity": "刷卡弹窗写着「月费率 0.5%」，一年真实利息真是 6% 吗？",
+    "related": [],
+    "relatedMs": 1264
+  },
+  {
+    "case": 9,
+    "route": "resolved",
+    "candidates": [
+      "FIN-OWNERSHIP"
+    ],
+    "mode": "model",
+    "routeMs": 1127,
+    "acceptable": true,
+    "activity": "同样买股票，6 块钱一股真的比 120 块钱便宜吗？",
+    "related": [
+      {
+        "title": "为什么市值高的公司反而股价低？",
+        "url": "https://www.zhihu.com/question/412200071",
+        "source": "verified_seed",
+        "reason": "同样花 100 块买股票，10 块钱一股真的比 100 块钱一股更便宜吗？"
+      },
+      {
+        "title": "公司市值与股价之间有什么关系？为什么有这些关系？",
+        "url": "https://www.zhihu.com/question/477347222",
+        "source": "verified_seed",
+        "reason": "拆解股价、总股本与整体市值之间的真实换算边界。"
+      }
+    ],
+    "relatedMs": 1222
+  },
+  {
+    "case": 10,
+    "route": "general",
+    "candidates": [],
+    "mode": "model",
+    "routeMs": 1072,
+    "acceptable": true,
+    "activity": "general/clarification",
+    "related": [],
+    "relatedMs": 1363
+  },
+  {
+    "case": 11,
+    "route": "general",
+    "candidates": [],
+    "mode": "model",
+    "routeMs": 1056,
+    "acceptable": true,
+    "activity": "general/clarification",
+    "related": [],
+    "relatedMs": 1230
+  },
+  {
+    "case": 12,
+    "route": "general",
+    "candidates": [],
+    "mode": "model",
+    "routeMs": 1074,
+    "acceptable": true,
+    "activity": "general/clarification",
+    "related": [],
+    "relatedMs": 1437
+  }
+]

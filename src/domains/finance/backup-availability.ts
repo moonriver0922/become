@@ -1,4 +1,5 @@
 const reviewed = new Set([
+  "FIN-TRADE-CREDIT","FIN-BANK-LOAN","FIN-BANK-SETTLE",
   "FIN-LIQUIDITY-DUE",
   "FIN-DISCOUNT",
   "FIN-DURATION",

@@ -44,3 +44,27 @@ The full concept outline also maps probability, the interrelations of the three 
 For each new objective fill in: stable ID and primary concept; observable decision; prerequisite, relation and reason; mechanism and counterexample; misconception; jurisdiction, date and assumptions; issuer, locator, permitted use and versioned passage digest; worked case, one-factor change, independent transfer criterion and matching questions. Check facts against the cited edition, test a second example and record newly excluded cases. Promote mapped material only after review. Freeze passages and criteria at attempt creation.
 
 Canonical bindings, locator, usage and SHA-256 text hashes: [original pack](../../src/domains/finance/pack.json), [working capital](../../src/domains/finance/working-capital-pack.json), [foundation pack](../../src/domains/finance/foundation-pack.json). The UI distinguishes learner-created inquiries, verified threads and approximate neighboring discussions. Original source use remains subject to the [existing policy](../references/finance/README.md).
+
+## Continuity edition, 5 December 2026
+
+The catalog contains 19 reviewed units and 49 bound objectives across seven domains. A unit ID is the join key for routing, reviewed sources, archived attempts and the map. The canonical concept home is in the finance framework. Legacy pillar, level and module IDs remain readable in historical records. An empty concept is a coverage gap.
+
+| Domain | Reviewed starting point | Next missing decision |
+| --- | --- | --- |
+| Quantitative foundations | Discount a certain cash receipt | Model uncertain cash flows and probabilities |
+| Accounting and statements | Accrual, operating cash and supplier payment timing | Reconstruct a full set of statements |
+| Money, banking and the economy | Loan origination, deposit balances and payment settlement | Explain policy-rate transmission or a particular country's clearing rules |
+| Corporate finance | Equity financing and distributions | Model incremental project cash flows and capital costs |
+| Markets and valuation | Fixed cash-flow pricing and equity valuation | Attribute an observed market move to verified inputs |
+| Portfolios and risk | Rate sensitivity and diversification | Estimate stressed correlations |
+| Household finance | Borrowing costs and purchasing power | Model household buffers, insurance or retirement with local rules |
+
+| Stable concept / unit | Observed decision and bound evidence | Source coordinate, worked boundary and transfer |
+| --- | --- | --- |
+| accrual / FIN-PROFIT | Separate revenue recognition and available cash before payday. Original frozen criteria and attempt IDs are retained. | Existing P-PROFIT / P-CASH. Compare delayed collection, prepayment or a write-off. |
+| working-capital / FIN-BALANCE-WC | WC-O1/O2 distinguish operating cash from profit and period changes from balances. | P-WC-IAS7, IAS 7.20(a). Vary receivables and inventory and account for other adjustments. A later comparison can hold collection constant and vary supplier terms. |
+| working-capital / FIN-TRADE-CREDIT | TC-O1 compares cash-paid inventory with credit purchases. TC-O2 places settlement of a prior payable in the payment period. | P-TC, IAS 7.20(a). Profit 40 less cash-paid stock 15 gives 25. The same stock on credit gives 40. Audit a two-month supplier statement as the independent task. |
+| deposits / FIN-BANK-LOAN | BL-O1 balances the lender's and borrower's two entries. BL-O2 distinguishes deposits, net wealth, undrawn limits and principal repayment. | P-BL, Bank of England 2014 Q1, Figure 1. A 10,000 loan creates an equal deposit at origination. An undrawn limit does not. Audit a disbursement and reversal. |
+| settlement / FIN-BANK-SETTLE | BS-O1 determines which reserves and customer liabilities move in same-bank and cross-bank payments. BS-O2 distinguishes relocating a deposit from extinguishing it against principal. | P-BS, Bank of England 2014 Q1, Figure 2. Follow a 6,000 payment, then change only the payee's bank. Independently reconcile two opposing payments and vary the purpose of one. |
+
+The accounting examples hold taxes, noncash adjustments and unrelated working-capital changes constant. The banking examples assume two commercial banks in a simplified sterling system, no charges or interest and immediate gross settlement when reserve transfers are illustrated. A change of bank alters settlement. A change from a payment to principal repayment alters system deposits. These are separate judgments. Source snapshots, edition, passage hashes and bindings are in the [continuity pack](../../src/domains/finance/continuity-pack.json). The supplying sources are [IAS 7.20(a)](https://eur-lex.europa.eu/eli/reg/2023/1803/oj/eng) and [Bank of England, Money creation in the modern economy](https://www.bankofengland.co.uk/quarterly-bulletin/2014/q1/money-creation-in-the-modern-economy).

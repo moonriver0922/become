@@ -54,3 +54,7 @@ The [implementation log](tasks/2026-12-05-005-continuous-exploration/log.md) rec
 ## Finance foundation release checks
 
 Run npm test and npm run typecheck in the project. Run the production build in an isolated checkout with the same installed dependencies. The build scanner checks for private path traces, rubric IDs and answer keys. Run node --import tsx scripts/qa-finance-foundation.ts for offline case evidence. The --live variant with .env.local explicitly spends the normal shared quota. Frozen questions and results are under [task 007](tasks/2026-12-05-007-finance-foundation-and-unified-learning/log.md). Personal wayfinding and actual next-day retention require human trials.
+
+## Continuity checks
+
+Task 009 tests both chains with different saved reasoning and an identical follow-up, including scope boundaries, fresh-transfer protection and historical story order. Its Chrome flow uses a disposable signed-guest database and checks that opening a particular lesson and refreshing it makes zero action requests. Run the held-out routing trial with `node --env-file=.env.local --import tsx scripts/qa-finance-foundation.ts --continuity --live`. The frozen cases, routing results and browser observations are in the [task evidence](tasks/2026-12-05-009-continuous-finance-lessons/evidence/). Human wayfinding and next-day retention are separate pilot observations.

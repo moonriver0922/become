@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Explore from "./components/Explore";
+import FrozenLesson from "./components/FrozenLesson";
 import Studio from "./components/Studio";
 import Growth from "./components/Growth";
 import Settings from "./components/Settings";
@@ -25,6 +26,21 @@ export default function Become() {
     [inviteCode, setInviteCode] = useState(""),
     [unlockBusy, setUnlockBusy] = useState(false),
     [unlockError, setUnlockError] = useState("");
+  const [archiveId,setArchiveId]=useState("");
+  const [mapOrigin,setMapOrigin]=useState("");
+  function restoreRoute(){
+    const loc=new URLSearchParams(window.location.hash.slice(1));
+    if(loc.has("lesson")){setArchiveId(loc.get("lesson") || "");setMapOrigin(loc.get("from") || "");setPage("archive");}
+    else if(loc.has("map"))setPage("growth");
+    else if(loc.has("active")){setId(loc.get("active"));setPage("studio");}
+    else setPage(loc.get("page") || "explore");
+  }
+  useEffect(()=>{restoreRoute();window.addEventListener("hashchange",restoreRoute);return()=>window.removeEventListener("hashchange",restoreRoute);},[]);
+  function navigate(target:string){window.location.hash=target==="growth"?"map=":target==="studio"&&id?"active="+encodeURIComponent(id):"page="+target;setPage(target);}
+  function openArchive(sid:string){
+    const from=new URLSearchParams(window.location.hash.slice(1)).get("map") || "";
+    window.location.hash=new URLSearchParams({lesson:sid,from}).toString();
+  }
   const controllers = useRef(new Map<string, AbortController>());
   const activeRequests = useRef(0),
     automated = useRef(new Set<string>());
@@ -137,6 +153,7 @@ export default function Become() {
         if (result.message) setMessage(result.message);
         if (result.result && ["create", "recall", "continue"].includes(action)) {
           if (action === "create") clearInterest(sessionStorage);
+          window.location.hash="active="+encodeURIComponent(result.result.id);
           setId(result.result.id);
           setPage("studio");
         }
@@ -282,7 +299,7 @@ export default function Become() {
   const session = state?.sessions.find((s) => s.id === id);
 
   useEffect(() => {
-    if (!session || session.pending || session.error || busy) return;
+    if (page!=="studio" || !session || session.pending || session.error || busy) return;
     const action =
       session.stage === "planning"
         ? "plan"
@@ -309,7 +326,7 @@ export default function Become() {
       session.id,
       action === "evaluate" ? { attemptId: session.attempts.at(-1)?.id } : {},
     );
-  }, [session, busy, run]);
+  }, [page, session, busy, run]);
 
   useEffect(() => {
     if (!busy && !state?.sessions.some((s) => s.pending)) return;
@@ -324,7 +341,7 @@ export default function Become() {
       <header>
         <button
           className="brand"
-          onClick={() => setPage("explore")}
+          onClick={() => navigate("explore")}
           aria-label="Become 首页"
         >
           become<span>↗</span>
@@ -332,21 +349,21 @@ export default function Become() {
         <nav aria-label="主导航">
           <button
             className={page === "explore" ? "selected" : ""}
-            onClick={() => setPage("explore")}
+            onClick={() => navigate("explore")}
           >
             探索
           </button>
           {id && (
             <button
               className={page === "studio" ? "selected" : ""}
-              onClick={() => setPage("studio")}
+              onClick={() => navigate("studio")}
             >
               学习中
             </button>
           )}
           <button
             className={page === "growth" ? "selected" : ""}
-            onClick={() => setPage("growth")}
+            onClick={() => navigate("growth")}
           >
             成长
           </button>
@@ -357,7 +374,7 @@ export default function Become() {
               className={
                 "settings-link " + (page === "settings" ? "selected" : "")
               }
-              onClick={() => setPage("settings")}
+              onClick={() => navigate("settings")}
             >
               {state?.config.settingsLocked ? "状态" : "设置"}
             </button>
@@ -432,15 +449,14 @@ export default function Become() {
             state={state}
             run={run}
             busy={busy}
-            open={(sid) => {
-              setId(sid);
-              setPage("studio");
-            }}
+            open={openArchive}
           />
+        ) : page==="archive" ? (
+          <FrozenLesson note={state.lessonNotes?.[archiveId]} s={state.sessions.find(s=>s.id===archiveId)} back={()=>{window.location.hash="map="+encodeURIComponent(mapOrigin);}} resume={()=>{window.location.hash="active="+encodeURIComponent(archiveId);}}/>
         ) : page === "studio" && session ? (
           <Studio
             key={session.id}
-            onOpenSession={(sid)=>{setId(sid);setPage("studio");}}
+            onOpenSession={openArchive}
             session={session}
             allSessions={state.sessions}
             explorationPaths={state.explorationPaths}
@@ -452,9 +468,9 @@ export default function Become() {
             onSideQuestion={askSideQuestion}
             onFinishToExplore={() => {
               setId(null);
-              setPage("explore");
+              navigate("explore");
             }}
-            onOpenGrowth={() => setPage("growth")}
+            onOpenGrowth={() => navigate("growth")}
             onStartNode={(nodeId) =>
               void run("create", null, { nodeId, instantStart: true })
             }
@@ -469,10 +485,9 @@ export default function Become() {
             onLiveZhihuProbe={probeZhihu}
             onLiveZhihuSearch={searchZhihu}
             openSession={(sid) => {
-              setId(sid);
-              setPage("studio");
+              window.location.hash="active="+encodeURIComponent(sid);
             }}
-            openGrowth={() => setPage("growth")}
+            openGrowth={() => navigate("growth")}
             openJudge={() => setPage("judge")}
           />
         )}
@@ -482,7 +497,7 @@ export default function Become() {
         <button
           type="button"
           className="text-button footer-judge-link"
-          onClick={() => setPage("judge")}
+          onClick={() => navigate("judge")}
         >
           评委导览
         </button>

@@ -37,3 +37,7 @@ The compact map in Studio and Growth uses labeled, keyboard-operable buttons. Se
 ## Question-led Finance practice
 
 Explore offers free text, a question URL, verified cards and two editorial paths. Cash maturity, single-payment pricing and duration each have a prediction, a reversible condition and an original decision. Related threads load separately. Practice and recap support continuing or stopping. Independent checks hide related discussions. Growth puts personal connections, prior reasoning, domain coverage and individual proof within keyboard reach. Its disclosure retains the older archive.
+
+## Closing and finding a lesson
+
+New story lessons place the mini-check before the case application. Historical editions preserve their original order. A workbench closes after a decision and a changed-condition comparison. A general lesson closes after an attempted task and feedback. Course questions for clarification remain inside the activity. The deeper follow-up form opens from the closing card. The seven-domain map shows a local concept neighborhood and a list alternative. Selecting a concept shows dated original questions and learner quotes. Selecting a row opens the saved lesson. At 390 px the history appears in a bottom sheet. Browser Back and the reader's return action restore the selected concept.

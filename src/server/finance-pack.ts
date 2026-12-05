@@ -1,3 +1,4 @@
+import continuity from "../domains/finance/continuity-pack.json";
 import foundation from "../domains/finance/foundation-pack.json";
 import workingCapital from "../domains/finance/working-capital-pack.json";
 import { questionsForConcept } from "../domains/finance/question-registry";
@@ -100,7 +101,7 @@ export function getAllFinanceNodes(): CatalogEntry[] {
     return [];
   }
 }
-const extraPacks = [workingCapital, foundation].flatMap(pack => {
+const extraPacks = [workingCapital, foundation, continuity].flatMap(pack => {
   try { return [validatePack({...pack, nodes:pack.nodes.map(n=>({...n,zhihuQuestions:questionsForConcept(n.id)}))})]; }
   catch { return []; }
 });

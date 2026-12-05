@@ -4953,3 +4953,28 @@ article.minimal-scenario-card {
 .atlas-route .route-line {font-size:1.3rem;text-align:center}
 .atlas-route>button>small {grid-column:1/-1;color:#436652}
 @media(max-width:560px){.atlas-route>button{grid-template-columns:1.6rem 1fr}.atlas-route .route-stop{grid-column:2}.atlas-route .route-line{grid-column:1;grid-row:1/3;transform:rotate(90deg)}}
+
+/* Stable neighborhood coordinates keep repeat visits recognizable. */
+.graph-spaces{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:1.5rem;align-items:center}
+.domain-wheel,.graph-field{position:relative;min-width:0}
+.domain-wheel{height:255px}
+.domain-wheel svg,.graph-field svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.domain-wheel line,.catalog-line{stroke:#c4c6bf;stroke-dasharray:3 3}
+.walked-line,.proved-line{stroke:#376c61;stroke-width:2}.proved-line{stroke-width:4}
+.wheel-center,.wheel-button,.concept-button{position:absolute;transform:translate(-50%,-50%);text-align:center}
+.wheel-center{top:50%;left:50%}
+.concept-graph button.wheel-button,.concept-graph button.concept-button{font-size:.84rem;padding:.4rem .45rem;line-height:1.25;border:1px solid #c6cdc4;background:#f7f7f1;color:#394c46;border-radius:.65rem;min-height:44px;max-width:44%}
+.concept-graph button[aria-pressed=true],.concept-graph button.visited{border:2px solid #487568;background:#e6eee6}
+.concept-button small,.lesson-record small,.lesson-record span{display:block}
+.edge-button{font-size:.82rem;margin:.25rem}
+.node-record,.round-receipt,.frozen-lesson{border:1px solid #abbcb0;background:#fafbf6;padding:1.3rem;border-radius:.8rem}
+.node-record{position:relative;margin-block:.8rem;max-height:65vh;overflow:auto}.node-dismiss{float:right}
+button.lesson-record{display:block;text-align:left;width:100%;background:transparent;color:inherit;border:0;border-bottom:1px solid #cfd6ce;padding:.8rem;white-space:normal}
+.lesson-record b{font-size:.85rem;color:#42695c}.lesson-record span{overflow-wrap:anywhere}
+.chain-practice fieldset{border:0;padding:0}.chain-practice legend{font-weight:650;padding-block:.6rem}
+.thread-context{margin:.25rem 0 1rem}.round-receipt blockquote,.frozen-lesson blockquote{border-left:3px solid #8fa99c;padding-left:1rem;margin-left:.2rem}
+@media(max-width:700px){.graph-spaces{grid-template-columns:minmax(0,1fr);gap:0}.domain-wheel{height:225px}.graph-neighborhood{min-width:0}.node-record{position:fixed;bottom:0;inset-inline:.45rem;z-index:12;background:#fafbf6;box-shadow:0 -5px 30px #22382b26}.concept-button{max-width:46%}.wheel-button{max-width:28%!important}.round-receipt .actions{flex-wrap:wrap}}
+.concept-graph button.wheel-button{width:25%;max-width:98px;text-wrap:balance}
+.node-record:focus{outline:1px solid #739481;outline-offset:2px}
+.concept-graph .edge-button{background:transparent;color:#375c4c;border:1px solid #a8bcac;padding:.45rem .7rem;min-height:40px}
+@media(max-width:700px){.domain-wheel{height:245px}.concept-graph button.wheel-button{width:25%;font-size:.79rem}}

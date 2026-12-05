@@ -4,7 +4,6 @@ import type { PublicSession } from "../../src/domain/general";
 import { operatingCash } from "../../src/domain/continuous-exploration";
 import type { Run } from "./types";
 import HighlightedText from "./HighlightedText";
-import { ContinueLearning } from "./ExplorationPath";
 import SourceDisclosure from "./SourceDisclosure";
 
 export default function WorkingCapitalPractice({
@@ -24,8 +23,9 @@ export default function WorkingCapitalPractice({
   const [inventory, setInventory] = useState(
     s.workingCapitalInputs?.inventory ?? 10,
   );
+  const [compared, setCompared] = useState(Boolean(s.roundWork?.compared));
   const [prediction, setPrediction] = useState("");
-  const [revealed, reveal] = useState(Boolean(s.workingCapitalInputs));
+  const [revealed, reveal] = useState(Boolean(s.roundWork?.checked));
   const [judgment, setJudgment] = useState(
     s.judgmentHistory.at(-1)?.text || "",
   );
@@ -36,14 +36,12 @@ export default function WorkingCapitalPractice({
       text: judgment,
       stageLabel: "季度现金调节",
       workingCapitalInputs: inputs,
+      checked: revealed,
+      compared,
     });
   async function stop() {
     if (judgment.trim() && (await save()) === false) return;
     onFinish?.();
-  }
-  async function challenge() {
-    if (judgment.trim() && (await save()) === false) return;
-    await run(s.error ? "fallback_transfer" : "transfer", s.id);
   }
   return (
     <>
@@ -78,7 +76,10 @@ export default function WorkingCapitalPractice({
                     max={60}
                     step={5}
                     value={value}
-                    onChange={(e) => set(Number(e.target.value))}
+                    onChange={(e) => {
+                      set(Number(e.target.value));
+                      if (revealed) setCompared(true);
+                    }}
                   />
                   <output>{value}</output>
                 </td>
@@ -113,6 +114,7 @@ export default function WorkingCapitalPractice({
             </button>
           </div>
         )}
+        {revealed && !compared && <p>再移动一次滑杆，对照改变条件后的结果。</p>}
         <label>
           哪一项让现金与利润错开了？
           <textarea
@@ -129,15 +131,6 @@ export default function WorkingCapitalPractice({
           >
             保存这一版判断
           </button>
-          {s.judgmentHistory.length > 0 && (
-            <button
-              className="secondary"
-              disabled={busy}
-              onClick={() => void challenge()}
-            >
-              {s.error ? "用内置新情境检验" : "用新情境独立检验"}
-            </button>
-          )}
         </div>
         {onFinish && (
           <button
@@ -151,13 +144,6 @@ export default function WorkingCapitalPractice({
         {s.error && <p role="status">{s.error}</p>}
         <SourceDisclosure sources={s.sources} />
       </section>
-      <ContinueLearning
-        session={s}
-        judgment={judgment}
-        inputs={inputs}
-        run={run}
-        busy={busy}
-      />
     </>
   );
 }

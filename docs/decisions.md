@@ -348,3 +348,7 @@ On December 5, 2026 the owner approved the proposed private pilot with “可以
 ## D-039. Finance foundation and unified learning roadmap
 
 The owner approved the [seven-domain foundation and unified learning roadmap](plans/finance-foundation-and-unified-learning.md) in chat. Use the two stated paths for the first release, preserve general exploration, and require exact evidence per objective. Trial outcomes and runtime acceptance remain distinct from this decision.
+
+## D-040. Two linked Finance chains, explicit close and session-aware map
+
+On 5 December 2026 the owner approved the task 008 roadmap and requested implementation in task 009. Finance depth comes first. A deeper question is an exit from the closing view. The next case must consume the previous judgment and the map must identify the exact historical lesson. The first chains cover operating cash and supplier terms, and bank lending and settlement. A guided visit, a saved card and an independently evidenced objective retain distinct meanings. [Implementation and evidence](tasks/2026-12-05-009-continuous-finance-lessons/log.md).

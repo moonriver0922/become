@@ -42,7 +42,7 @@ export function ContinueLearning({
     s.attempts.at(-1)?.learnerProse ||
     s.judgmentHistory.at(-1)?.text ||
     s.diagnosis;
-  const suggestion = (node && pathPrompts[node]) || (isPilotNode(node) ? nextInvestigation(node,prior,"").followUp : "如果改变一个关键条件，我刚才的判断还成立吗？");
+  const suggestion = s.closedRound?.suggested || (node && pathPrompts[node]) || (isPilotNode(node) ? nextInvestigation(node,prior,"").followUp : "如果改变一个关键条件，我刚才的判断还成立吗？");
   async function proceed(res:IntakeChoice,nodeId?:string) {
     await run("continue",s.id,{routeConfirmed:true,routeNode:nodeId,intakeObjectives:res.objectiveIds,coverageNote:res.coverageNote,alternateCondition,followUp:res.title,judgment:prior,questionUrl:res.url,questionTitle:res.threadTitle,...(clue?{clue}:{}),...(inputs?{workingCapitalInputs:inputs}:{})});
   }
@@ -75,7 +75,7 @@ export function ContinueLearning({
         placeholder={suggestion}
         onChange={(e) => {setChoice(null);setQuestion(e.target.value);}}
       />
-      <button disabled={busy || loading}>{loading?"正在定位问题…":"继续深入"}</button>
+      <button disabled={busy || loading}>{loading?"正在定位问题…":"带着这个问题继续"}</button>
       {error && <p role="alert">{error}</p>}
       {choice && <div><p>你想先弄清哪一面？</p>{choice.candidates.map(id=><button type="button" key={id} disabled={busy} onClick={()=>void proceed(choice,id)}>{choice.labels?.[id] || id}</button>)}<button type="button" onClick={()=>void proceed(choice)}>按原问题自由探索</button></div>}
     </form>

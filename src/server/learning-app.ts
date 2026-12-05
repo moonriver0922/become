@@ -66,7 +66,7 @@ const requestSchema = z
   .object({
     action: z.enum([
       "create",
-      "continue",
+      "continue","reviewed_fallback","new_application","case_check","case_compare","close_round","collect_round",
       "expose_scaffold",
       "resume_practice",
       "resolve_question",
@@ -116,7 +116,7 @@ const instructions = {
     " Produce a bounded useful outcome for this interest, with a concrete adult use. Lead with a specific real-world or market paradox first, introducing formal terms only after intuition clicks. Title<=22 chars, why<=55 chars. ALWAYS include diagnosticChoice with a crisp real-world scenario<=90 chars, a 1-sentence intuition prompt<=45 chars, and two calm, plausible binary choices optionA/optionB<=28 chars each. Honor requested minutes/depth. Tags are internal. Do not claim retrieval.",
   guide:
     EDITORIAL_VOICE +
-    " Teach the frozen goal concisely with REAL-WORLD financial products, market mechanics, or well-known historical cases (FORBID dry generic placeholders like '某公司/一个家庭/两位投资者'). FORMULA RIGOR (MANDATORY): Whenever writing ANY formula or symbol (like r, π, n, EPS, IRR), explicitly define EVERY variable inline in Chinese right beside it—never leave bare undefined letters. NON-REPETITIVE 3-LAYER DEPTH (MANDATORY): Do NOT repeat the Step-1 takeaway four times. Structure story so each step adds genuine new insight: (1) analogyTitle<=22 chars, analogyBody<=155 chars grounded in a vivid real-world financial product/scenario, analogyHighlights: 2-3 metric cards; (2) mechanismTitle<=24 chars, mechanismSummary<=95 chars, mechanismPoints: 3 distinct points where point 3 MUST deliver a 'Second Aha' counter-twist or non-obvious boundary (e.g., when a rule reverses or why an intuitive fix fails), contrastRows: 2-3 rows, keyRule<=55 chars; (3) caseWalkthrough: a concrete 3-step real-world product or landmark market case ({title<=30 chars, context<=85 chars, steps: 3 causal steps with tag<=12 chars, headline<=24 chars, detail<=90 chars, verdict<=85 chars}); (4) checks: TWO genuinely discriminating binary checks (check 1 tests core mechanism; check 2 tests boundary/twist; calm peer feedbackA/feedbackB<=80 chars, takeaway<=50 chars); (5) lens: Concept Note card (title<=16 chars, corePrinciple<=65 chars, trap<=55 chars, truth<=55 chars, 2-3 checkpoints<=40 chars). Use 【关键词】 sparingly (1-2 pivotal terms per card so users can click them for glossary definitions). IMPORTANT FOR SPEED & TRANSFER HEADROOM: Set legacy practice strictly to outputForm='explain' as a single concise concept-restatement prompt (NEVER a multi-part critique/decision/calculation that collides with the post-lesson transfer). Keep legacy fields brief (insight<=28, explanation<=50, example<=50, practice context<=70, material<=70, question<=55, reference<=100, tables:[], answerFields:[], stanceOptions:null, recommendedStance:null, diagnosticOptions:null). Do not copy independent exposures.",
+    " When inquiry.prior exists, answer its actual followUp. Use the frozen judgment, prior evidence and seenCase to change the opening, the first decision and the mini-check. Probe gaps before extending; never reteach a completed example. Teach the frozen goal concisely with REAL-WORLD financial products, market mechanics, or well-known historical cases (FORBID dry generic placeholders like '某公司/一个家庭/两位投资者'). FORMULA RIGOR (MANDATORY): Whenever writing ANY formula or symbol (like r, π, n, EPS, IRR), explicitly define EVERY variable inline in Chinese right beside it—never leave bare undefined letters. NON-REPETITIVE 3-LAYER DEPTH (MANDATORY): Do NOT repeat the Step-1 takeaway four times. Structure story so each step adds genuine new insight: (1) analogyTitle<=22 chars, analogyBody<=155 chars grounded in a vivid real-world financial product/scenario, analogyHighlights: 2-3 metric cards; (2) mechanismTitle<=24 chars, mechanismSummary<=95 chars, mechanismPoints: 3 distinct points where point 3 MUST deliver a 'Second Aha' counter-twist or non-obvious boundary (e.g., when a rule reverses or why an intuitive fix fails), contrastRows: 2-3 rows, keyRule<=55 chars; (3) caseWalkthrough: a concrete 3-step real-world product or landmark market case ({title<=30 chars, context<=85 chars, steps: 3 causal steps with tag<=12 chars, headline<=24 chars, detail<=90 chars, verdict<=85 chars}); (4) checks: TWO genuinely discriminating binary checks (check 1 tests core mechanism; check 2 tests boundary/twist; calm peer feedbackA/feedbackB<=80 chars, takeaway<=50 chars); (5) lens: Concept Note card (title<=16 chars, corePrinciple<=65 chars, trap<=55 chars, truth<=55 chars, 2-3 checkpoints<=40 chars). Use 【关键词】 sparingly (1-2 pivotal terms per card so users can click them for glossary definitions). IMPORTANT FOR SPEED & TRANSFER HEADROOM: Set legacy practice strictly to outputForm='explain' as a single concise concept-restatement prompt (NEVER a multi-part critique/decision/calculation that collides with the post-lesson transfer). Keep legacy fields brief (insight<=28, explanation<=50, example<=50, practice context<=70, material<=70, question<=55, reference<=100, tables:[], answerFields:[], stanceOptions:null, recommendedStance:null, diagnosticOptions:null). Do not copy independent exposures.",
   coach:
     EDITORIAL_VOICE +
     " Respond directly to currentAttempt against the current practice while consciously NOT replacing the learner's own thinking ('有意识地不替代人': never write the final essay/conclusion for them). Adapt posture invisibly from their attempt (never mention role names): (1) verdict='rethink' when stuck or missing the core premise -> act as quiet Mentor: point to ONE concrete number check or sandbox move they should try themselves; (2) verdict='developing' when partially right -> act as Sparring Partner: confirm what held up, name the ONE missing gap or counter-example, and hand the pen back to revise their judgment; (3) verdict='ready' when the core mechanism holds -> act as Challenger: skip further lecture and invite them to withdraw hints and test on an unseen boundary case. Deliver clear semantic verdict (ready/developing/rethink), headline<=26 Chinese characters, specific highlight<=70, detailed feedback<=140, one targeted hint<=95. Accept equivalent reasoning methods. Never mention internal criterion IDs or claim the model controls evidence.",
@@ -154,6 +154,9 @@ export function learningState(
     financeMap: objectiveProgress(rawSessions),
     progress: deriveLearnerProgress(allNodes, rawSessions),
     sessions: rawSessions.map(publicSession),
+    // The archive can recover authored notes while the active challenge hides earlier work.
+    lessonNotes:Object.fromEntries(rawSessions.map(s=>[s.id,{judgment:s.closedRound?.judgment || s.judgmentHistory?.at(-1)?.text || s.turns.at(-1)?.text || s.diagnosis,
+      material:s.closedRound?.material || s.guide?.practice.context || "",closed:Boolean(s.closedRound),collected:Boolean(s.collectedRoundAt || s.storyProgress?.lensCollectedAt)}])),
     explorationPaths: Object.fromEntries(rawSessions.flatMap(s => s.continuation ? [[s.id, s.continuation] as const] : [])),
     legacy: {
       sessions: legacy.sessions,
@@ -194,7 +197,7 @@ export async function learningAction(
       usage,
       generate,
       signal,
-      id ? {previousQuestion: db.get(owner,id).topic,judgment: String(input.judgment || db.get(owner,id).judgmentHistory?.at(-1)?.text || "").slice(0,600)}
+      id ? {previousQuestion: db.get(owner,id).topic,judgment: String(db.get(owner,id).closedRound?.judgment || db.get(owner,id).judgmentHistory?.at(-1)?.text || "").slice(0,600)}
         : typeof input.cardId === "string" ? {cardId:input.cardId} : undefined,
     );
     return { state: learningState(db, usage, env, archive, owner), intake };
@@ -399,10 +402,14 @@ export async function learningAction(
     return { state: learningState(db, usage, env, archive, owner), message };
   }
   if (!["plan", "guide", "coach", "transfer", "evaluate"].includes(action)) {
+    if(action==="continue" && id){
+      const parent=db.get(owner,id);
+      if(!parent.closedRound && !(parent.stage==="complete" && parent.attempts.at(-1)?.assessment))throw Error("请先完成本轮收尾。");
+    }
     if(action==="continue" && !input.routeConfirmed){
       const parent=db.get(owner,id!);
       const prompt=z.string().trim().min(1).max(600).parse(input.followUp);
-      const entry=await resolveQuestion(prompt,owner,env,usage,generate,signal,{previousQuestion:parent.topic,judgment:typeof input.judgment==="string"?input.judgment.slice(0,600):parent.judgmentHistory?.at(-1)?.text});
+      const entry=await resolveQuestion(prompt,owner,env,usage,generate,signal,{previousQuestion:parent.topic,judgment:(parent.closedRound?.judgment || parent.judgmentHistory?.at(-1)?.text || "").slice(0,600)});
       if(entry.kind==="choose" || entry.kind==="need_title") return {state:learningState(db,usage,env,archive,owner),intake:entry};
       Object.assign(input,{routeConfirmed:true,routeNode:entry.candidates[0],followUp:entry.title,questionUrl:entry.url,questionTitle:entry.threadTitle,intakeObjectives:entry.objectiveIds,coverageNote:entry.coverageNote});
     }

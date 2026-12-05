@@ -424,7 +424,13 @@ export type JudgmentRevision = {
   text: string;
   at: number;
 };
+import { closeReady,receipt } from "./lesson-round";
 export type Session = {
+  generatedContinuation?:boolean;
+  lessonEdition?:number;
+  roundWork?:import("./lesson-round").RoundWork;
+  closedRound?:import("./lesson-round").LessonReceipt;
+  collectedRoundAt?:number;
   alternateCondition?:boolean;
   replyQuestion?: ZhihuLink | null;
   replyDrafts?: Record<string,string>;
@@ -520,7 +526,7 @@ export function publicTask(task: Task, sourceBacked = false) {
 }
 export function canStartTransfer(s: Session) {
   return (
-    s.turns.length > 0 ||
+    Boolean(s.closedRound) || s.turns.length > 0 ||
     !!s.storyProgress?.completedAt ||
     (s.judgmentHistory?.length || 0) > 0
   );
@@ -780,6 +786,7 @@ function verifiedConnectionQuote(s: Session) {
   return null;
 }
 export function publicSession(s: Session) {
+  const visible=["practice","complete"].includes(s.stage);
   const currentGrounding = ["submitted", "complete"].includes(s.stage)
     ? s.attempts.at(-1)?.task.grounding
     : s.stage === "independent"
@@ -788,6 +795,12 @@ export function publicSession(s: Session) {
         ? { ...s.grounding, declaredSourceIds: s.guideSourceIds }
         : undefined;
   return {
+    generatedContinuation:Boolean(s.generatedContinuation),
+    lessonEdition:s.lessonEdition || 0,
+    closeReady:closeReady(s),
+    closedRound:visible ? (s.stage==="complete" && closeReady(s)?receipt(s,s.attempts.at(-1)!.createdAt):s.closedRound || null):null,
+    roundWork:visible ? s.roundWork || null:null,
+    collectedRoundAt:s.collectedRoundAt || null,
     alternateCondition: s.stage==="practice" && Boolean(s.alternateCondition),
     savedReplyTargets: s.stage==="independent" ? [] : Object.values(s.replyTargets || {}),
     replyQuestion: s.stage==="independent" ? null : s.replyQuestion || null,
@@ -805,7 +818,7 @@ export function publicSession(s: Session) {
     originQuestion: s.originQuestion || null,
     targetQuestion: s.targetQuestion || null,
     storyProgress: s.storyProgress || null,
-    mentalLens: s.guide?.story?.lens || null,
+    mentalLens: s.stage==="independent" && s.task?.id!==s.exposedTaskId ? null : s.guide?.story?.lens || null,
     id: s.id,
     topic: s.topic,
     preferences: s.preferences,

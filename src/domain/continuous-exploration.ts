@@ -4,6 +4,7 @@ export const connectionCriterion = "WC-CASH-LINK";
 export type PilotNode = typeof profitNode | typeof workingCapitalNode;
 export type Activity = "credit_90d" | "default_200" | "reconcile" | "general" | "objective";
 export type Continuation = {
+  handoff?:ReturnType<typeof import("./lesson-round").handoff>;
   fromId: string;
   revisionId: string | null;
   judgment: string;

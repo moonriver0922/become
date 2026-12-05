@@ -1,0 +1,26 @@
+{
+  "source": "active=69f8aaca-671e-4b88-be26-be24e741b95d",
+  "child": [
+    "同一批存货，谁先垫钱？",
+    "本月经营现金净流入多少？"
+  ],
+  "independent": true,
+  "archivePostCalls": 0,
+  "mobileWidth": 390,
+  "resumedDraft": true,
+  "bank": [
+    [
+      "跨行货款的两张流水",
+      "这一笔支付结清后，两行合计的客户存款怎样变？",
+      "http://127.0.0.1:34724/#active=dcc7b56d-1da7-4512-9bc7-17f09fe9320a"
+    ],
+    [
+      "客户能把准备金转给商家吗？",
+      "商家收到的 300 英镑记在哪个账户？",
+      "http://127.0.0.1:34724/#active=8db0a374-ef48-47e7-9b80-32de58b06e5a"
+    ]
+  ],
+  "separateGuest": true,
+  "deletedRecordRecovery": true,
+  "browserErrors": []
+}

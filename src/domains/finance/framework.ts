@@ -18,7 +18,13 @@ export const financeDomains = [
     id: "accounts",
     name: "会计与报表分析",
     concepts: [
-      concept("accrual", "权责发生与经营现金", "FIN-PROFIT", "FIN-BALANCE-WC"),
+      concept("accrual", "权责发生与回款", "FIN-PROFIT"),
+      concept(
+        "working-capital",
+        "营运资本",
+        "FIN-BALANCE-WC",
+        "FIN-TRADE-CREDIT",
+      ),
       concept("liquidity", "到期偿付能力", "FIN-LIQUIDITY-DUE"),
       concept("earnings", "利润口径", "FIN-EPS"),
       concept("statements", "三张报表的勾稽"),
@@ -29,7 +35,9 @@ export const financeDomains = [
     name: "货币、银行与经济",
     concepts: [
       concept("exchange", "利差与汇率", "FIN-FX-CARRY"),
-      concept("transmission", "银行创造货币与政策传导"),
+      concept("deposits", "贷款与存款", "FIN-BANK-LOAN"),
+      concept("settlement", "支付与银行间结算", "FIN-BANK-SETTLE"),
+      concept("transmission", "货币政策传导"),
     ],
   },
   {
@@ -72,8 +80,12 @@ export const financeDomains = [
   },
 ];
 export const pathPrompts: Record<string, string> = {
-  "FIN-PROFIT": "一笔欠款周一到账，周五到期的债务付得出吗？",
-  "FIN-BALANCE-WC": "经营现金增加，能否保证周五有钱还债？",
+  "FIN-PROFIT": "如果客户都按时付款，库存增加为什么还会占用现金？",
+  "FIN-BALANCE-WC": "同样一批库存改为供应商赊购，会怎样改变经营现金？",
+  "FIN-TRADE-CREDIT": "到了下月归还供应商旧欠款，经营现金如何变化？",
+  "FIN-BANK-LOAN":
+    "如果借款人把这笔钱付给另一家银行的商户，两家银行的账怎样变？",
+  "FIN-BANK-SETTLE": "归还贷款本金和跨行支付，哪一种会减少体系存款？",
   "FIN-LIQUIDITY-DUE": "如果利润不变，增加存货会怎样影响经营现金？",
   "FIN-DISCOUNT": "固定票息的债券，市场收益率改变后，价格为什么会动？",
   "FIN-BOND-RATE": "同样的利率变化，为什么长短债的价格敏感度不同？",
@@ -81,6 +93,41 @@ export const pathPrompts: Record<string, string> = {
 };
 
 export const learningPaths = [
+  {
+    title: "从利润到经营现金",
+    steps: [
+      {
+        id: "FIN-PROFIT",
+        label: "确认收入",
+        question: "卖出货物确认了利润，工资为什么仍然可能发不出？",
+      },
+      {
+        id: "FIN-BALANCE-WC",
+        label: "应收与库存",
+        question: "本期利润怎样调成经营现金？",
+      },
+      {
+        id: "FIN-TRADE-CREDIT",
+        label: "供应商账期",
+        question: "库存相同，现金采购和供应商赊购对经营现金有什么影响？",
+      },
+    ],
+  },
+  {
+    title: "从一笔贷款到跨行付款",
+    steps: [
+      {
+        id: "FIN-BANK-LOAN",
+        label: "贷款与存款",
+        question: "贷款入账时，银行和借款人各自的资产负债表怎样变化？",
+      },
+      {
+        id: "FIN-BANK-SETTLE",
+        label: "同行与跨行",
+        question: "客户向另一家银行的供应商付款后，新增存款去了哪里？",
+      },
+    ],
+  },
   {
     title: "从盈利到按时还债",
     steps: [
@@ -117,3 +164,19 @@ export const learningPaths = [
     ],
   },
 ];
+
+export function coordinateForUnit(unitId?: string | null) {
+  for (const domain of financeDomains) {
+    const concept = domain.concepts.find(
+      (c) => unitId && c.units.includes(unitId),
+    );
+    if (concept)
+      return {
+        domainId: domain.id,
+        domain: domain.name,
+        conceptId: concept.id,
+        concept: concept.title,
+      };
+  }
+  return null;
+}

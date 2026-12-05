@@ -15,7 +15,7 @@ async function main() {
     throw Error("Live evaluation requires a configured model.");
   const cases = JSON.parse(
     readFileSync(
-      "docs/tasks/2026-12-05-007-finance-foundation-and-unified-learning/evidence/blind-cases.json",
+      process.argv.includes("--continuity") ? "docs/tasks/2026-12-05-009-continuous-finance-lessons/evidence/blind-cases.json" : "docs/tasks/2026-12-05-007-finance-foundation-and-unified-learning/evidence/blind-cases.json",
       "utf8",
     ),
   ) as { question: string; acceptable: string[] }[];
@@ -53,7 +53,7 @@ async function main() {
         candidates: route.candidates,
         mode: route.timing?.mode,
         routeMs,
-        acceptable: c.acceptable.includes(nodeId || route.kind),
+        acceptable: c.acceptable.includes(nodeId || route.kind) || (route.kind==="choose" && route.candidates.length===2 && route.candidates.every(id=>c.acceptable.includes(id))),
         activity:
           s.guide?.practice.title || s.plan?.title || "general/clarification",
         related: related.items.map((q) => ({

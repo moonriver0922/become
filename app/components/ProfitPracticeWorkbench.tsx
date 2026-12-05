@@ -1,5 +1,4 @@
 "use client";
-import { ContinueLearning } from "./ExplorationPath";
 import type { AnswerClue } from "../../src/domain/continuous-exploration";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -14,7 +13,6 @@ import {
 import { buildCognitiveDiary } from "../../src/domain/learner-model";
 import { practiceSignal } from "../../src/domain/practice-feedback";
 import { scoreAssessment } from "../../src/domain/assessment-feedback";
-import { hasBackupTransfer } from "../../src/domains/finance/backup-availability";
 import {
   PROFIT_CANONICAL_GROUNDING,
   RELATION_LABELS,
@@ -345,7 +343,6 @@ export function ProfitPracticeBeat({
   const [debate, setDebate] = useState<ZhihuAnswerSummaryResult | null>(null);
   const [debateLoading, setDebateLoading] = useState(false);
   const [localHintNote, setLocalHintNote] = useState("");
-  const [advancing, setAdvancing] = useState(false);
   const recordedModesRef = useRef<Set<string>>(new Set(s.exploredModes || []));
 
   const sandbox = simulateProfitSandbox(collectedWan, mode);
@@ -506,41 +503,6 @@ export function ProfitPracticeBeat({
       if (saved === false) return;
     }
     onFinishToExplore?.();
-  }
-
-  async function startChallenge(useBackup = false) {
-    if (busy || advancing || !s.practiceId) return;
-    setAdvancing(true);
-    try {
-      const cleanDraft = judgment.trim();
-      const saved = await run("record_judgment", s.id, {
-        ...(cleanDraft
-          ? {
-              ...(clue ? {clue}:{}),
-              text: cleanDraft,
-              stageLabel: showZhihu
-                ? "对照知乎讨论后"
-                : MODE_STAGE_LABEL[mode],
-            }
-          : {}),
-        exploredMode: `${mode}:${sandbox.collectedWan}万`,
-      });
-      if (saved === false) return;
-      if (s.turns.length === 0) {
-        const recordText = cleanDraft
-          ? `当前推演：${profitSandboxSummary(sandbox)}\n\n${cleanDraft}`
-          : `当前推演：${profitSandboxSummary(sandbox)}`;
-        const practiced = await run("practice", s.id, {
-          practiceId: s.practiceId,
-          text: recordText,
-          skipCoach: true,
-        });
-        if (practiced === false) return;
-      }
-      await run(useBackup ? "fallback_transfer" : "transfer", s.id);
-    } finally {
-      setAdvancing(false);
-    }
   }
 
   const cashTone =
@@ -786,7 +748,7 @@ export function ProfitPracticeBeat({
             <button
               type="button"
               className="secondary"
-              disabled={busy || voiceBusy || advancing}
+              disabled={busy || voiceBusy}
               onClick={() => void askBecomeHint()}
             >
               给我一点提示
@@ -794,7 +756,7 @@ export function ProfitPracticeBeat({
             <button
               type="button"
               className="secondary"
-              disabled={busy || advancing}
+              disabled={busy}
               onClick={cycleCounterExample}
             >
               {mode === "credit_90d"
@@ -914,7 +876,7 @@ export function ProfitPracticeBeat({
           <div className="workbench-artifact-actions">
             <div className="workbench-left-tools">
               <VoiceInput
-                disabled={busy || advancing}
+                disabled={busy}
                 onActiveChange={setVoiceBusy}
                 onText={(spoken) => {
                   const next = [judgment.trimEnd(), spoken]
@@ -928,40 +890,20 @@ export function ProfitPracticeBeat({
               <button
                 type="button"
                 className="secondary"
-                disabled={busy || advancing || !judgment.trim()}
+                disabled={busy || !judgment.trim()}
                 onClick={() => void saveJudgmentRevision()}
               >
                 保存这一版判断
               </button>
             </div>
-            <div className="workbench-submit-group">
-              {s.error && hasBackupTransfer(s.nodeId) && (
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy || advancing}
-                  onClick={() => void startChallenge(true)}
-                >
-                  换用内置新情境检验（0 秒）
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={busy || voiceBusy || advancing}
-                onClick={() => void startChallenge(false)}
-              >
-                {s.error
-                  ? "重新生成新情境检验 →"
-                  : "换一个新情境，独立验一验这份判断 →"}
-              </button>
-            </div>
+
           </div>
           {onFinishToExplore && (
             <div className="workbench-quiet-exit">
               <button
                 type="button"
                 className="text-button"
-                disabled={busy || advancing}
+                disabled={busy}
                 onClick={() => void saveAndExitCalmly()}
               >
                 先保留这份判断，改天继续
@@ -970,7 +912,7 @@ export function ProfitPracticeBeat({
           )}
         </div>
       </section>
-      <ContinueLearning session={s} run={run} busy={busy} judgment={judgment} clue={clue}/>
+
     </div>
   );
 }

@@ -31,6 +31,7 @@ export default function Growth({
   open: (id: string) => void;
   busy: boolean;
 }) {
+  const cards=Object.values(state.lessonNotes || {}).filter(n=>n.collected).length;
   const evidence = state.sessions.flatMap((s) => s.evidence);
   const progress = state.progress;
   const independentCount = evidence.filter(
@@ -43,7 +44,7 @@ export default function Growth({
       <div className="section-heading">
         <h1>我的成长</h1>
         <span className="pill">
-          {progress?.stats.lenses || 0} 张本课结论卡 · {independentCount} 次已通过检验 ·{" "}
+          {Math.max(cards,progress?.stats.lenses || 0)} 张本课结论卡 · {independentCount} 次已通过检验 ·{" "}
           {retainedCount} 次隔日稳固
         </span>
       </div>
