@@ -2,7 +2,7 @@
 
 - Task ID: `2026-12-05-001-finance-knowledge-taxonomy-and-grounding`
 - Created: 2026-12-05 (UTC+8)
-- Spec version: `v1` (Phase 1 Blueprint authorized; Phase 2 runtime implementation gated pending owner sign-off on the blueprint)
+- Spec version: `v2` (`docs/specs/finance-knowledge-taxonomy.md` revised to `v1.1` on 2026-12-05 14:35 UTC+8 incorporating verified OpenStax chapter/license/LLM-restriction fixes, PRC《企业会计准则第31号——现金流量表》+ 3-Statement Delta model + 5 accounting corrections, 3 typed knowledge relations, on-demand Phenomenon/Mechanism/Theory access, and 4-layer Zhihu-first bidirectional mapping; Phase 2 runtime coding remains gated on owner sign-off)
 - Request source: Owner experiential feedback on `79b7589` (*"不学教材，但体验缺少体系感，背后缺少规范化的东西"*), reviewer `86/100` code audit, and owner instruction (`"好，可以"`, 2026-12-05 13:23 UTC+8)
 - Authorization: Owner explicitly approved Phase 1 (authoritative source audit, `D-036` archival, and Finance Top-Down Taxonomy Blueprint in `docs/specs/finance-knowledge-taxonomy.md` scoped to Finance first) before modifying runtime application code.
 - [Plan](plan.md) · [Execution log](log.md) · [Taxonomy Blueprint](../../specs/finance-knowledge-taxonomy.md) · Task index: `docs/tasks/README.md`
@@ -64,3 +64,4 @@ This task first audits all existing sources and establishes a rigorous, legally 
 | Version / date | Before-and-after difference and reason | Authorization / confirmation source |
 | --- | --- | --- |
 | v1 / 2026-12-05 | Initial Phase 1 Blueprint & `D-036` archival specification | Owner explicit sign-off (`"好，可以"`, 2026-12-05 13:23 UTC+8) |
+| v2 / 2026-12-05 | Revised Blueprint to `v1.1`: fixed verified OpenStax chapter numbers (`Ch.11/12/15/16/17/18/19`) & `CC BY-NC-SA 4.0` + no-LLM ingestion rule; added PRC《第 31 号——现金流量表》, 3-Statement Incremental Delta & 5 precision fixes; added 3 typed knowledge relations (`prerequisite`/`extension`/`application`) & Pillar 01 continuous problem-network depth; elevated 4-layer Zhihu × Knowledge bidirectional loop & Zhihu-first Explore gravity | Owner shared `d68528c` review ("建议先修订为 v1.1，再进入 Phase 2") + Zhihu-alignment guardrail (`"我们这样是不是和知乎又有点偏了？"`, 2026-12-05 14:31 UTC+8) |

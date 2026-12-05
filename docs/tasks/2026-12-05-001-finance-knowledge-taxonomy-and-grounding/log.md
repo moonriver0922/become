@@ -42,3 +42,35 @@
 - Next step: Owner reviews `docs/specs/finance-knowledge-taxonomy.md`, confirms or adjusts the 4-pillar/16-module structure and `FIN-PROFIT` Grounding Card exemplar, and authorizes Phase 2 (`Module A + Module B` vs. lighter subset).
 - Index status at run end: `awaiting_acceptance` (Phase 1 Blueprint review).
 - User acceptance: pending.
+
+## R002 — Blueprint `v1.1` Verification Corrections & Zhihu × Knowledge Bidirectional Convergence
+
+### Start and context
+
+- Time: 2026-12-05 14:31 HKT
+- Executor: Antigravity (AI)
+- Goal and authorization: Address all factual, licensing, accounting-precision, and Zhihu-gravity refinements raised on `d68528c` (`"建议先修订为 v1.1，再进入 Phase 2"` + owner's guardrail `"我们这样是不是和知乎又有点偏了？"`) in documentation only before Phase 2 coding.
+- Spec baseline: bumped `v1` -> `v2` (Blueprint `v1` -> `v1.1`).
+
+### Execution and changes
+
+| Step / checkpoint | Actual operation, result, and evidence | Files / decisions / issues |
+| --- | --- | --- |
+| 1. Independent primary-source verification | Verified on `openstax.org`: *Principles of Finance* exact chapters (`Ch.11` Stock Valuation & Dividends, `Ch.12` U.S. Markets & Historical Returns, `Ch.15` Investing / Risk-Return / CAPM, `Ch.16` Capital Budgeting NPV/IRR, `Ch.17` Capital Structure, `Ch.18` Financial Forecasting, `Ch.19` Working Capital); verified *Principles of Economics 3e* & *Principles of Finance* BOTH carry `CC BY-NC-SA 4.0` AND explicit no-LLM/GenAI ingestion prohibition without prior written permission; verified PRC MOF《企业会计准则第 31 号——现金流量表》definitions of 现金, 现金等价物, and 现金流量. | Web verification |
+| 2. Revise Blueprint to `v1.1` | Rewrote `docs/specs/finance-knowledge-taxonomy.md` to `v1.1`: locked no-LLM ingestion rule on OpenStax (human bibliography pointers only), added 3-Statement Incremental Delta model +《企业会计准则第 31 号》+ all 5 accounting-precision corrections, added 3 typed knowledge relations (`prerequisite`/`extension`/`application`), honestly scoped the 12 active nodes as v1 coverage with Pillar 01 (`企业与财务`) continuous problem network as deep target, switched Studio theory access to on-demand post-Beat-1 `现象/机制/理论` (distinct from personal Cognitive Diary), and centered the 4-layer Zhihu × Knowledge bidirectional loop + Zhihu-first Explore homepage. | `docs/specs/finance-knowledge-taxonomy.md` |
+| 3. Update records & index | Appended Round 6 to `docs/reviews/studio-paradigm-reset-discussion-2026-12-04.md`, appended `v1.1` addendum to `D-036` in `docs/decisions.md`, bumped `spec.md` (`v2`) & `plan.md`, and updated `docs/tasks/README.md`. | `docs/reviews/...`, `docs/decisions.md`, `docs/tasks/...` |
+
+### Verification evidence
+
+| Criterion / check | Actual command or operation | Actual result, evidence, and limitations |
+| --- | --- | --- |
+| Primary-source corrections | 4 `search_web` checks against `openstax.org` & PRC MOF《第 31 号》 | Passed: every chapter coordinate, license restriction, and statutory definition directly verified. |
+| Docs-only boundary & privacy | `git status -s` & secret regex scan | Passed: strictly `docs/` files modified; zero runtime code/test/DB edits; zero secrets. Runtime tests unchanged from verified `79b7589` (`126/126`). |
+
+### Handoff and run end
+
+- End time: 2026-12-05 14:37 HKT
+- Completed: Audited `v1.1` Blueprint (`docs/specs/finance-knowledge-taxonomy.md`), Round 6 archive, `D-036` v1.1 addendum, updated Phase 2 P0/P1 roadmap; committed and non-force pushed to `origin/v2/self-complete-ux`.
+- Next step: Owner confirms `v1.1` Blueprint and authorizes Phase 2 (`P0` 4 audit fixes + typed taxonomy graph + `P1` Zhihu-first Explore & `FIN-PROFIT` 3-Statement / on-demand Theory / typed Zhihu migration).
+- Index status at run end: `awaiting_acceptance` (`v1.1` Blueprint sign-off).
+- User acceptance: pending.

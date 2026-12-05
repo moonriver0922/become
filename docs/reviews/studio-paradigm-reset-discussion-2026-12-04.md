@@ -111,3 +111,12 @@ We had previously conflated **how knowledge is organized** with **how learners n
 - **Growth System**: Continuous Living Artifact (`judgmentHistory`) + honest independent/retention evidence.
 
 Owner approved first completing the authoritative source audit and Finance Top-Down Taxonomy Blueprint ([docs/specs/finance-knowledge-taxonomy.md](../specs/finance-knowledge-taxonomy.md)) before starting Phase 2 runtime implementation (`"好，可以"`, 2026-12-05 13:23 UTC+8).
+
+---
+
+## 7. Round 6 Addendum (2026-12-05): `d68528c` Blueprint Audit & Zhihu × Knowledge Synthesis (`v1.1`)
+
+An independent review of `d68528c` (`docs/specs/finance-knowledge-taxonomy.md` v1) combined with the owner's critical guardrail question (*"我们这样是不是和知乎又有点偏了？"*) produced three decisive refinements locked in **`v1.1`**:
+1. **Verified Reference & Legal Corrections**: Corrected OpenStax *Principles of Finance* chapter coordinates (`Ch.11` Stock/Dividends, `Ch.12` Markets/Returns, `Ch.15` Risk/Return/CAPM, `Ch.16` Capital Budgeting, `Ch.17` Capital Structure, `Ch.18` Forecasting, `Ch.19` Working Capital); corrected OpenStax *Economics 3e* license to `CC BY-NC-SA 4.0` and enforced OpenStax's explicit **no-LLM/GenAI ingestion** restriction (strictly human bibliography coordinates only, zero RAG/prompt ingestion); added PRC MOF《企业会计准则第 31 号——现金流量表》and fixed 5 accounting-precision statements alongside a live **3-Statement Incremental Delta** model.
+2. **Typed Knowledge Graph & Pillar 01 Depth Over 16-Module Breadth**: Disclaimed the 12 existing runtime nodes as v1 MVP coverage rather than a complete Finance syllabus; introduced 3 explicit relation types (`prerequisite` 前置知识, `extension` 原理延伸, `application` 跨场景应用); focused near-term depth on making **Pillar 01（企业与财务）** a continuous problem-driven exploration network; made `现象 · 机制 · 理论` mutually accessible on demand *after* Beat 1 raw intuition (cleanly separated from the personal Cognitive Diary).
+3. **Zhihu Returned to Center of Gravity (4-Layer Bidirectional Loop)**: Crystallized Become's complete positioning — *"从知乎的一个问题出发，建立属于自己的知识体系：用教材的严谨性组织知识，用知乎的鲜活性激发探索，用 AI 的适应性帮助人成长"* — elevating Zhihu from an optional drawer into a 4-layer loop (`发现问题 -> 定位知识 -> 实践与辨析 -> 能力迁移`) and keeping real Zhihu questions as the primary Explore hero with the 4-pillar knowledge skeleton as an expandable orientation map.
