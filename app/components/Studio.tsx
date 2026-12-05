@@ -632,6 +632,7 @@ function ScaffoldedIndependent({
   lens,
   personalSummary,
   alwaysShowTools = false,
+  pathBFirst = false,
   run,
   busy,
 }: {
@@ -640,6 +641,7 @@ function ScaffoldedIndependent({
   lens: MentalLens | null;
   personalSummary?: string | null;
   alwaysShowTools?: boolean;
+  pathBFirst?: boolean;
   run: Run;
   busy: boolean;
 }) {
@@ -710,11 +712,8 @@ function ScaffoldedIndependent({
     });
   }
 
-  return (
-    <form className="scaffolded-form" onSubmit={handleSubmit}>
-      {personalSummary && (
-        <p className="personal-calc-carry">你刚才的测算：{personalSummary}</p>
-      )}
+  const structuredScaffold = (
+    <>
       {stances.length > 0 && (
         <div className="scaffold-step">
           <div className="scaffold-step-head">
@@ -801,76 +800,136 @@ function ScaffoldedIndependent({
           </div>
         )
       )}
+    </>
+  );
 
-      {(alwaysShowTools || hasNumericalMaterial(task)) && (
-        <details className="scratchpad" open={alwaysShowTools}>
-          <summary>中性计算草稿</summary>
-          <div className="inline">
-            <input
-              aria-label="计算草稿算式"
-              value={expression}
-              maxLength={200}
-              onChange={(e) => setExpression(e.target.value)}
-              placeholder="输入算式，支持括号和四则运算"
-            />
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                try {
-                  setCalcResult(String(calculate(expression)));
-                } catch (err) {
-                  setCalcResult(
-                    err instanceof Error ? err.message : "请检查算式。",
-                  );
-                }
-              }}
-            >
-              计算
-            </button>
-          </div>
-          {calcResult && (
-            <output className="calculation-result" aria-live="polite">
-              {calcResult}
-            </output>
-          )}
-        </details>
+  const scratchpadBlock = (alwaysShowTools || hasNumericalMaterial(task)) && (
+    <details className="scratchpad" open={alwaysShowTools}>
+      <summary>中性计算草稿</summary>
+      <div className="inline">
+        <input
+          aria-label="计算草稿算式"
+          value={expression}
+          maxLength={200}
+          onChange={(e) => setExpression(e.target.value)}
+          placeholder="输入算式，支持括号和四则运算"
+        />
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            try {
+              setCalcResult(String(calculate(expression)));
+            } catch (err) {
+              setCalcResult(
+                err instanceof Error ? err.message : "请检查算式。",
+              );
+            }
+          }}
+        >
+          计算
+        </button>
+      </div>
+      {calcResult && (
+        <output className="calculation-result" aria-live="polite">
+          {calcResult}
+        </output>
+      )}
+    </details>
+  );
+
+  return (
+    <form className="scaffolded-form" onSubmit={handleSubmit}>
+      {personalSummary && (
+        <p className="personal-calc-carry">你刚才的测算：{personalSummary}</p>
       )}
 
-      <div className="scaffold-step">
-        <div className="scaffold-step-head">
-          <span className="step-num">
-            {stances.length > 0 && (hasDiagnosticBoard || (lens && lens.checkpoints.length > 0))
-              ? "3"
-              : "2"}
-          </span>
-          <strong>用自己的话写一两句理由</strong>
-          <span className="subtle-inline">选填</span>
-        </div>
-        <div className="optional-prose-inner">
-          <label className="sr-only" htmlFor="scaffold-prose">
-            补充自己的理由（选填）
-          </label>
-          <textarea
-            id="scaffold-prose"
-            rows={2}
-            maxLength={8000}
-            value={prose}
-            onChange={(e) => setProse(e.target.value)}
-            placeholder="为什么这么判断？"
-          />
-          <VoiceInput
-            disabled={busy}
-            onActiveChange={setVoiceBusy}
-            onText={(text) => {
-              const next = [prose.trimEnd(), text].filter(Boolean).join("\n");
-              if (next.length > 8000) return false;
-              setProse(next);
-              return true;
-            }}
-          />
-        </div>
-      </div>
+      {pathBFirst ? (
+        <>
+          <div className="scaffold-step path-b-primary">
+            <div className="scaffold-step-head">
+              <strong>用你自己的话写出判断与核验项</strong>
+            </div>
+            <div className="optional-prose-inner">
+              <label className="sr-only" htmlFor="scaffold-prose">
+                写出你的独立判断
+              </label>
+              <textarea
+                id="scaffold-prose"
+                rows={4}
+                maxLength={8000}
+                value={prose}
+                onChange={(e) => setProse(e.target.value)}
+                placeholder="直接说说你的判断：这条说法站得住吗？核心机制是什么，拍板前还需要核查哪张表或哪项数据？"
+              />
+              <VoiceInput
+                disabled={busy}
+                onActiveChange={setVoiceBusy}
+                onText={(text) => {
+                  const next = [prose.trimEnd(), text].filter(Boolean).join("\n");
+                  if (next.length > 8000) return false;
+                  setProse(next);
+                  return true;
+                }}
+              />
+            </div>
+          </div>
+
+          {(stances.length > 0 || hasDiagnosticBoard) && (
+            <details className="path-a-scaffold">
+              <summary>暂时没头绪？展开几个争议观点帮我找切入点</summary>
+              <div className="path-a-scaffold-body">
+                <p className="subtle">
+                  你可以借下面的观点理顺切入点；若只勾选选项而不写自己的理由，系统会如实记为「已辨识」。
+                </p>
+                {structuredScaffold}
+              </div>
+            </details>
+          )}
+
+          {scratchpadBlock}
+        </>
+      ) : (
+        <>
+          {structuredScaffold}
+          {scratchpadBlock}
+          <div className="scaffold-step">
+            <div className="scaffold-step-head">
+              <span className="step-num">
+                {stances.length > 0 &&
+                (hasDiagnosticBoard || (lens && lens.checkpoints.length > 0))
+                  ? "3"
+                  : "2"}
+              </span>
+              <strong>用自己的话写一两句理由</strong>
+              <span className="subtle-inline">选填</span>
+            </div>
+            <div className="optional-prose-inner">
+              <label className="sr-only" htmlFor="scaffold-prose">
+                补充自己的理由（选填）
+              </label>
+              <textarea
+                id="scaffold-prose"
+                rows={2}
+                maxLength={8000}
+                value={prose}
+                onChange={(e) => setProse(e.target.value)}
+                placeholder="为什么这么判断？"
+              />
+              <VoiceInput
+                disabled={busy}
+                onActiveChange={setVoiceBusy}
+                onText={(text) => {
+                  const next = [prose.trimEnd(), text].filter(Boolean).join("\n");
+                  if (next.length > 8000) return false;
+                  setProse(next);
+                  return true;
+                }}
+              />
+            </div>
+          </div>
+        </>
+      )}
 
       <div className="actions">
         <button disabled={!canSubmit}>提交</button>
@@ -881,6 +940,7 @@ function ScaffoldedIndependent({
 
 export default function Studio({
   session: s,
+  allSessions,
   progress,
   run,
   busy,
@@ -892,6 +952,7 @@ export default function Studio({
   onStartNode,
 }: {
   session: PublicSession;
+  allSessions?: PublicSession[];
   progress?: LearnerProgressSummary;
   run: Run;
   busy: boolean;
@@ -1379,6 +1440,7 @@ export default function Studio({
               lens={isProfitPracticeSpace ? null : s.mentalLens}
               personalSummary={isProfitPracticeSpace ? null : personalSummary}
               alwaysShowTools={isProfitPracticeSpace}
+              pathBFirst={isProfitPracticeSpace}
               run={run}
               busy={busy}
             />
@@ -1442,17 +1504,19 @@ export default function Studio({
         <div className="panel">
           {a.assessment && quantized && (
             <>
-              <AssessmentResult
-                quantized={quantized}
-                eligible={a.assessment.eligible}
-                recognized={
-                  a.assessment.verdict === "pass" &&
-                  !a.assessment.eligible &&
-                  !a.assisted
-                }
-                nextAction={a.assessment.nextAction}
-                expression={a.assessment.expression}
-              />
+              {!isProfitPracticeSpace && (
+                <AssessmentResult
+                  quantized={quantized}
+                  eligible={a.assessment.eligible}
+                  recognized={
+                    a.assessment.verdict === "pass" &&
+                    !a.assessment.eligible &&
+                    !a.assisted
+                  }
+                  nextAction={a.assessment.nextAction}
+                  expression={a.assessment.expression}
+                />
+              )}
 
               {(() => {
                 const draftDrawer = (
@@ -1531,13 +1595,16 @@ export default function Studio({
                   return (
                     <ProfitFinishDiaryBeat
                       session={s}
+                      allSessions={allSessions}
+                      attempt={a}
                       busy={busy}
+                      configured={configured}
                       run={run}
+                      onSideQuestion={onSideQuestion}
                       onFinishToExplore={onFinishToExplore}
                       onOpenGrowth={onOpenGrowth}
                       onStartNode={onStartNode}
                       draftDrawer={draftDrawer}
-                      originalDrawer={originalDrawer}
                     />
                   );
                 }

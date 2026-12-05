@@ -344,6 +344,7 @@ export default function Become() {
         ) : page === "studio" && session ? (
           <Studio
             session={session}
+            allSessions={state.sessions}
             progress={state.progress}
             run={run}
             busy={busy || !!session.pending}

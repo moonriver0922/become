@@ -413,12 +413,20 @@ export type PracticeTurn = {
   response: Coaching | null;
   at: number;
 };
+export type JudgmentRevision = {
+  id: string;
+  stageLabel: string;
+  text: string;
+  at: number;
+};
 export type Session = {
   grounding?: Grounding;
   guideSourceIds?: string[];
   originQuestion?: ZhihuLink | null;
   targetQuestion?: ZhihuLink | null;
   storyProgress?: StoryProgress | null;
+  judgmentHistory?: JudgmentRevision[];
+  exploredModes?: string[];
   id: string;
   topic: string;
   preferences: Preferences;
@@ -495,7 +503,11 @@ export function publicTask(task: Task, sourceBacked = false) {
   };
 }
 export function canStartTransfer(s: Session) {
-  return s.turns.length > 0 || !!s.storyProgress?.completedAt;
+  return (
+    s.turns.length > 0 ||
+    !!s.storyProgress?.completedAt ||
+    (s.judgmentHistory?.length || 0) > 0
+  );
 }
 const normalized = (s: string) =>
   s
@@ -761,6 +773,9 @@ export function publicSession(s: Session) {
         : null,
     practiceId: s.practiceId,
     turns: s.stage === "independent" ? [] : s.turns,
+    judgmentHistory:
+      s.stage === "independent" ? [] : s.judgmentHistory || [],
+    exploredModes: s.exploredModes || [],
     task: s.task
       ? {
           id: s.task.id,
@@ -778,6 +793,18 @@ export function publicSession(s: Session) {
         id: a.task.id,
         ...publicTask(a.task.data, !!s.grounding || !!a.task.grounding),
       },
+      // Only expose in-place option review metadata AFTER assessment is frozen and committed (never during independent)
+      reviewBoard: a.assessment
+        ? {
+            recommendedStance: a.task.data.recommendedStance || null,
+            options: (a.task.data.diagnosticOptions || []).map((o) => ({
+              id: o.id,
+              text: o.text,
+              isTrap: o.isTrap,
+              why: o.why,
+            })),
+          }
+        : null,
       assisted: a.assisted,
       createdAt: a.createdAt,
       rubricVersion: a.rubricVersion,

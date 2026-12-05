@@ -318,6 +318,20 @@ export class LearningStore {
           s.diagnosis = content.parse(input.text);
           s.draft = "";
           s.draftState = null;
+          if (s.grounding?.node.id === "FIN-PROFIT") {
+            s.exploredModes = [];
+            s.judgmentHistory =
+              s.diagnosis !== "先让我动手试一下"
+                ? [
+                    {
+                      id: uid(),
+                      stageLabel: "第一次尝试",
+                      text: s.diagnosis,
+                      at: this.now(),
+                    },
+                  ]
+                : [];
+          }
           const instant =
             input.instantGuide === true && s.grounding
               ? instantGuideForNode(s.grounding.node.id, s.diagnosis)
@@ -381,6 +395,37 @@ export class LearningStore {
             lensCollectedAt:
               current.lensCollectedAt || (collectLens ? this.now() : null),
           };
+        } else if (action === "record_judgment") {
+          if (s.stage !== "practice" && s.stage !== "complete") {
+            throw Error("当前阶段不支持记录判断演变。");
+          }
+          if (typeof input.exploredMode === "string" && input.exploredMode.trim()) {
+            const m = input.exploredMode.trim().slice(0, 80);
+            const prevModes = s.exploredModes || [];
+            if (!prevModes.includes(m)) {
+              s.exploredModes = [...prevModes, m].slice(-12);
+            }
+          }
+          if (typeof input.text === "string" && input.text.trim()) {
+            const cleanText = content.parse(input.text);
+            const stageLabel =
+              typeof input.stageLabel === "string" && input.stageLabel.trim()
+                ? input.stageLabel.trim().slice(0, 40)
+                : "探索修订";
+            const history = s.judgmentHistory || [];
+            const last = history.at(-1);
+            if (!last || last.text !== cleanText) {
+              s.judgmentHistory = [
+                ...history,
+                {
+                  id: uid(),
+                  stageLabel,
+                  text: cleanText,
+                  at: this.now(),
+                },
+              ].slice(-16);
+            }
+          }
         } else if (action === "practice") {
           if (
             s.stage !== "practice" ||
@@ -395,6 +440,33 @@ export class LearningStore {
             response: null,
             at: this.now(),
           });
+          if (typeof input.exploredMode === "string" && input.exploredMode.trim()) {
+            const m = input.exploredMode.trim().slice(0, 80);
+            const prevModes = s.exploredModes || [];
+            if (!prevModes.includes(m)) {
+              s.exploredModes = [...prevModes, m].slice(-12);
+            }
+          }
+          if (typeof input.judgmentText === "string" && input.judgmentText.trim()) {
+            const cleanJudgment = content.parse(input.judgmentText);
+            const stageLabel =
+              typeof input.stageLabel === "string" && input.stageLabel.trim()
+                ? input.stageLabel.trim().slice(0, 40)
+                : "推演更新";
+            const history = s.judgmentHistory || [];
+            const last = history.at(-1);
+            if (!last || last.text !== cleanJudgment) {
+              s.judgmentHistory = [
+                ...history,
+                {
+                  id: uid(),
+                  stageLabel,
+                  text: cleanJudgment,
+                  at: this.now(),
+                },
+              ].slice(-16);
+            }
+          }
           s.draft = "";
           s.draftState = null;
           result.turnId = turnId;

@@ -63,6 +63,7 @@ const requestSchema = z
       "diagnose",
       "refresh_guide",
       "story",
+      "record_judgment",
       "practice",
       "help",
       "submit",
@@ -115,7 +116,7 @@ const instructions = {
     " Evaluate ONLY originalOutput (the learner's own written or transcribed reasoning STRING) against frozenTask criteria/reference and the requested outputForm. Never grade supplied material, earlier practice, or pre-selected UI stance labels alone. Each criterion must quote an EXACT substring from originalOutput (no rephrasing); empty quote means no support, never met. Incorrect assertion => needs_work; insufficient or ambiguous => undetermined. Return EVERY criterion exactly once. Write direct, restrained Chinese feedback<=70 chars each (at most 1 【关键词】 highlight when helpful) and nextAction<=75 chars. Do not grant evidence; the program decides.",
   side_question:
     EDITORIAL_VOICE +
-    " Answer the learner's spontaneous mid-lesson counter-question or edge-case challenge directly like a sharp peer across a coffee table. Return: (1) answer<=240 Chinese chars addressing their exact counter-example head-on with concrete numbers or real-world mechanics, then stating the exact boundary condition (you may wrap 1-2 pivotal terms in 【关键词】 for interactive glossary popovers); (2) takeaway<=65 chars: one crisp sentence to carry forward. Never scold, never lecture, never reveal test keys, and never claim to grant evidence.",
+    " Answer the learner's spontaneous counter-question, edge-case challenge, or post-assessment '我不理解，为什么？' doubt directly like a sharp, patient peer across a coffee table ('有意识地不替代人': guide them to see the flaw through a concrete numerical counter-case rather than reciting a dry exam answer key). Return: (1) answer<=240 Chinese chars addressing their exact disputed point head-on with a concrete scenario or numbers, ending with one brief reflection question if stepKind==='review_inquiry' (you may wrap 1-2 pivotal terms in 【关键词】 for interactive glossary popovers); (2) takeaway<=65 chars: one crisp principle to carry forward. Never scold, never lecture, never reveal unseen test keys, and never claim to alter scores or grant evidence.",
 };
 export function learningState(
   db: LearningStore,
@@ -208,6 +209,8 @@ export async function learningAction(
       getAllFinanceNodes(),
       db.list(OWNER),
     ).levelProfile.current;
+    const latestAttempt =
+      current.stage === "complete" ? current.attempts.at(-1) : null;
     const safeEnvelope = {
       topic: current.topic,
       goal: current.plan?.goal || current.topic,
@@ -220,6 +223,17 @@ export async function learningAction(
             caseTitle: current.guide.story.caseWalkthrough?.title || null,
           }
         : { insight: current.guide?.insight || null },
+      ...(latestAttempt
+        ? {
+            reviewedCase: {
+              title: latestAttempt.task.data.title,
+              context: latestAttempt.task.data.context,
+              material: latestAttempt.task.data.material,
+              question: latestAttempt.task.data.question,
+              learnerSubmitted: latestAttempt.learnerProse || latestAttempt.text,
+            },
+          }
+        : {}),
       learnerQuestion: question,
     };
     let sideAnswer: (SideAnswer & { question: string }) | undefined;
@@ -382,7 +396,24 @@ export async function learningAction(
             availableResources: session.grounding?.resources || [],
             curriculum: session.grounding?.node || null,
             goal: session.plan,
-            practice: session.guide?.practice,
+            practice:
+              session.grounding?.node.id === "FIN-PROFIT"
+                ? {
+                    title: "周五发薪前的经营判断",
+                    context:
+                      "公司刚交付 1,000 万订单（90 天账期）、已付成本 600 万，周五需要发员工工资。",
+                    question:
+                      "找出公司当前面临的真正卡点，并说明在拍板前还需要核查哪些信息。",
+                    outputForm: "decide",
+                  }
+                : session.guide?.practice,
+            practiceArtifacts: {
+              judgmentHistory: (session.judgmentHistory || []).map((j) => ({
+                stageLabel: j.stageLabel,
+                text: j.text,
+              })),
+              exploredModes: session.exploredModes || [],
+            },
             currentAttempt: session.turns.find((t) => t.id === input.turnId)
               ?.text,
             priorAttempts: session.turns.filter((t) => t.response),
@@ -449,13 +480,27 @@ export async function learningAction(
         originUrl: session.originQuestion?.url,
         exposedUrls,
       });
-      const storyContext = session.guide?.story
+      const isProfitPracticeSpace =
+        session.grounding?.node.id === "FIN-PROFIT" &&
+        ((session.exploredModes?.length || 0) > 0 ||
+          (session.judgmentHistory?.length || 0) > 0);
+      const storyContext =
+        !isProfitPracticeSpace && session.guide?.story
+          ? {
+              analogyTitle: session.guide.story.analogyTitle,
+              caseTitle: session.guide.story.caseWalkthrough?.title || null,
+              checkScenarios: session.guide.story.checks.map((c) =>
+                c.scenario.slice(0, 90),
+              ),
+            }
+          : null;
+      const exploredSandbox = isProfitPracticeSpace
         ? {
-            analogyTitle: session.guide.story.analogyTitle,
-            caseTitle: session.guide.story.caseWalkthrough?.title || null,
-            checkScenarios: session.guide.story.checks.map((c) =>
-              c.scenario.slice(0, 90),
-            ),
+            exploredModes: session.exploredModes || [],
+            judgmentEvolution: (session.judgmentHistory || []).map((j) => ({
+              stageLabel: j.stageLabel,
+              text: j.text,
+            })),
           }
         : null;
       const previousRejection = previousTransferError
@@ -482,6 +527,7 @@ export async function learningAction(
           preferences: session.preferences,
           practicedTask: origin,
           storyContext,
+          exploredSandbox,
           previousRejection,
           learnerPractice: session.turns,
           exposureHistory: learningEnvelope.exposureHistory,
@@ -520,6 +566,7 @@ export async function learningAction(
           curriculum: used?.node || null,
           practice: db.transferOrigin(OWNER, session),
           storyContext,
+          exploredSandbox,
           exposureHistory: learningEnvelope.exposureHistory,
           candidate,
           requiredForm,

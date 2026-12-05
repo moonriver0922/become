@@ -39,6 +39,7 @@ import {
   deriveLearnerProgress,
 } from "../src/domain/learner-model";
 import {
+  detectProfitIntuitionPosture,
   profitSandboxSummary,
   simulateProfitSandbox,
 } from "../src/domain/profit-sandbox";
@@ -2966,8 +2967,8 @@ test("PS-01..PS-03: D-034 FIN-PROFIT Studio Practice Space sandbox math, honest 
     assert.ok(beat2Html.includes("本笔业务净现金流"));
     assert.ok(beat2Html.includes("给我一点提示"));
     assert.ok(beat2Html.includes("我想试个反例"));
-    assert.ok(beat2Html.includes("看看知乎怎么吵"));
-    assert.ok(beat2Html.includes("去独立检验我的判断"));
+    assert.ok(beat2Html.includes("拿判断去审知乎高赞"));
+    assert.ok(beat2Html.includes("换一个新情境，独立验一验这份判断"));
     assert.equal(beat2Html.includes("1. 现象"), false);
     assert.equal(beat2Html.includes("5. 本课结论卡"), false);
 
@@ -3076,6 +3077,220 @@ test("PS-01..PS-03: D-034 FIN-PROFIT Studio Practice Space sandbox math, honest 
     assert.equal(mockVerified.steps[2].status, "verified");
     assert.ok(mockVerified.steps[2].text.includes("经营活动现金流"));
     assert.equal(mockVerified.steps[3].status, "verified");
+  } finally {
+    db.close();
+    usage.close();
+  }
+});
+
+test("PS-04..PS-06: D-035 unified Living Artifact spine, real starting path divergence, cross-session diary, Path-B-first Challenge, and in-place green/red review with inline 'why?' inquiry", async () => {
+  // PS-05a: Deterministic intuition posture classification
+  assert.equal(
+    detectProfitIntuitionPosture("账上赚了 400 万，发工资应该不难吧"),
+    "cash_blind",
+  );
+  assert.equal(
+    detectProfitIntuitionPosture("账面利润多了 400 万，但现金已经先少了 600 万"),
+    "lag_aware",
+  );
+  assert.equal(detectProfitIntuitionPosture("先让我动手试一下"), "open");
+
+  const db = new LearningStore(":memory:");
+  const usage = new Store(":memory:");
+  const env = { ...process.env, OPENAI_API_KEY: "test-key" };
+  const neverGen = async () => {
+    throw new Error("should not call LLM during deterministic test");
+  };
+  try {
+    // PS-05b: Experienced / lag-aware learner genuinely takes a DIFFERENT Beat 2 path (skips basic 0-collection slider!)
+    const expCreated = db.command("local", "ps4-exp-c", "create", null, {
+      nodeId: "FIN-PROFIT",
+      instantStart: true,
+    });
+    db.command("local", "ps4-exp-d", "diagnose", expCreated.id, {
+      text: "账面利润多了 400 万，但现金已经先少了 600 万",
+      instantGuide: true,
+    });
+    // Untouched FIN-PROFIT Practice Space session must NOT prematurely claim "guided" purely from hidden s.guide
+    const progUntouched = deriveLearnerProgress(
+      getAllFinanceNodes(),
+      db.list("local"),
+    );
+    assert.equal(
+      progUntouched.nodes.find((n) => n.id === "FIN-PROFIT")!.status,
+      "unseen",
+    );
+
+    const lagAwareBeat2 = renderToStaticMarkup(
+      createElement(Studio, {
+        session: publicSession(db.get("local", expCreated.id)),
+        run: async () => {},
+        busy: false,
+      }),
+    );
+    assert.ok(lagAwareBeat2.includes("反例：客户违约仅回款 200 万"));
+    assert.ok(lagAwareBeat2.includes("现实讨论场"));
+    assert.equal(lagAwareBeat2.includes("profit-collected-slider"), false);
+
+    // PS-04a: Living Artifact (judgmentHistory + exploredModes) survives transfer clearing s.draft!
+    db.command("local", "ps4-rec-1", "record_judgment", expCreated.id, {
+      text: "面对违约反例后，我意识到应收账款还存在坏账风险，拍板前必须核查账龄、坏账准备和现有银行现金。",
+      stageLabel: "面对坏账反例后",
+      exploredMode: "default_200",
+    });
+    const progEngaged = deriveLearnerProgress(
+      getAllFinanceNodes(),
+      db.list("local"),
+    );
+    assert.equal(
+      progEngaged.nodes.find((n) => n.id === "FIN-PROFIT")!.status,
+      "guided",
+    );
+
+    // Trigger transfer (which clears s.draft = "") and verify judgmentHistory survives cleanly!
+    db.command("local", "ps4-fb", "fallback_transfer", expCreated.id, {});
+    const inChallenge = db.get("local", expCreated.id);
+    assert.equal(inChallenge.stage, "independent");
+    assert.equal(inChallenge.draft, "");
+    assert.equal(inChallenge.judgmentHistory?.length, 2);
+    assert.ok(
+      inChallenge.judgmentHistory![1]!.text.includes("坏账准备和现有银行现金"),
+    );
+    assert.deepEqual(inChallenge.exploredModes, ["default_200"]);
+
+    // Anti-cheat check: publicSession hides judgmentHistory during stage === "independent"
+    const pubInd = publicSession(inChallenge);
+    assert.deepEqual(pubInd.judgmentHistory, []);
+
+    // PS-06a: Beat 3 renders Path-B-first (direct prose area + collapsed Path A scaffold)
+    const beat3PathB = renderToStaticMarkup(
+      createElement(Studio, {
+        session: pubInd,
+        run: async () => {},
+        busy: false,
+      }),
+    );
+    assert.ok(beat3PathB.includes("用你自己的话写出判断与核验项"));
+    assert.ok(beat3PathB.includes("暂时没头绪？展开几个争议观点帮我找切入点"));
+    assert.ok(beat3PathB.includes("中性计算草稿"));
+
+    // Submit structured choice picking 1 trap -> verify in-place green/red review & "我不理解，为什么？"
+    const taskSnap = inChallenge.task!;
+    const wrongStance = taskSnap.data.stanceOptions!.find(
+      (st) => st !== taskSnap.data.recommendedStance,
+    )!;
+    const trapOpt = taskSnap.data.diagnosticOptions!.find((o) => o.isTrap)!;
+    const truthOpt = taskSnap.data.diagnosticOptions!.find((o) => !o.isTrap)!;
+    const subRes = await learningAction(
+      {
+        action: "submit",
+        id: expCreated.id,
+        operationId: "ps4-sub",
+        input: {
+          taskId: taskSnap.id,
+          text: `${wrongStance}\n\n${trapOpt.text}；${truthOpt.text}`,
+          stance: wrongStance,
+          selectedOptionIds: [trapOpt.id, truthOpt.id],
+          selectedCheckpoints: [trapOpt.text, truthOpt.text],
+          learnerProse: "",
+        },
+      },
+      db,
+      usage,
+      env,
+      neverGen,
+    );
+    await learningAction(
+      {
+        action: "evaluate",
+        id: expCreated.id,
+        operationId: "ps4-eval",
+        input: { attemptId: subRes.result!.attemptId },
+      },
+      db,
+      usage,
+      env,
+      neverGen,
+    );
+
+    const completed = db.get("local", expCreated.id);
+    const pubComplete = publicSession(completed);
+    // judgmentHistory survived transfer and surfaces in Cognitive Diary line 2!
+    const diaryAfter = buildCognitiveDiary(pubComplete, [pubComplete]);
+    assert.ok(diaryAfter.steps[1].text.includes("坏账准备和现有银行现金"));
+
+    // PS-06b: In-place green/red option review renders exact options & "我不理解，为什么？" (no jumping score-dial!)
+    const beat4Html = renderToStaticMarkup(
+      createElement(Studio, {
+        session: pubComplete,
+        allSessions: [pubComplete],
+        run: async () => {},
+        busy: false,
+        onSideQuestion: async () => ({
+          sideAnswer: {
+            question: "why",
+            answer: "具体数字反例",
+            takeaway: "核心提醒",
+          },
+        }),
+      }),
+    );
+    assert.ok(beat4Html.includes("原选项逐条对照"));
+    assert.ok(beat4Html.includes("已选 · 站得住"));
+    assert.ok(beat4Html.includes("已选 · 混淆项"));
+    assert.ok(beat4Html.includes("漏看了这条关键依据"));
+    assert.ok(beat4Html.includes("我不理解，为什么？"));
+    assert.ok(beat4Html.includes("查看完整判断轨迹"));
+    assert.equal(beat4Html.includes("score-ratio-dial"), false);
+
+    // PS-06c: Post-assessment side_question ("review_inquiry") succeeds on complete stage without mutating frozen attempt
+    let inquiryCalls = 0;
+    const inquiryGen: Generator = async () => {
+      inquiryCalls++;
+      return {
+        value: {
+          answer: "假如应收账款 1,000 万三个月后才到账，明天发工资能用它付吗？",
+          takeaway: "应收账款不是现钱，必须核查账龄与坏账风险。",
+        },
+        stamp: {
+          model: "test-model",
+          effort: "low",
+          promptVersion: "v-test",
+          at: Date.now(),
+        },
+      };
+    };
+    const inqRes = await learningAction(
+      {
+        action: "side_question",
+        id: expCreated.id,
+        operationId: "ps4-why",
+        input: {
+          question: "为什么这条混淆项不对？",
+          stepKind: "review_inquiry",
+        },
+      },
+      db,
+      usage,
+      env,
+      inquiryGen,
+    );
+    assert.equal(inquiryCalls, 1);
+    assert.ok(inqRes.sideAnswer?.answer.includes("1,000 万"));
+    assert.equal(db.get("local", expCreated.id).attempts[0]!.assessment!.verdict, "needs_work");
+
+    // PS-04b: Cross-session buildCognitiveDiary detects Retained evidence on child recall session!
+    const crossDiary = buildCognitiveDiary(pubComplete, [
+      pubComplete,
+      {
+        id: "child-recall-1",
+        parentId: pubComplete.id,
+        evidence: [{ kind: "Retained" }],
+        needsConsolidation: false,
+      },
+    ]);
+    assert.equal(crossDiary.steps[3].status, "verified");
+    assert.ok(crossDiary.steps[3].text.includes("24 小时"));
   } finally {
     db.close();
     usage.close();

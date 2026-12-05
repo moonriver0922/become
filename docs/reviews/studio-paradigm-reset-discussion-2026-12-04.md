@@ -69,3 +69,24 @@ Every future vertical-slice review should be judged primarily against these five
 ## 4. Scope Decision: Vertical Slice Before Site-Wide Refactor
 
 Do **not** overhaul Explore, Growth, all 12 Finance nodes, and the full curriculum upfront. Build **one exemplary Studio vertical slice** on `FIN-PROFIT` (*"为什么一家公司赚了钱，却可能发不出工资？"*) while preserving all existing 11 nodes, free exploration, and all 124 baseline/V2 tests intact. Validate the 5 experiential acceptance criteria in real owner use before generalizing.
+
+---
+
+## 5. Round 4 Addendum (2026-12-05): Owner Hands-On Trial & Reviewer Audit of `b5cb9c3`
+
+After delivering `b5cb9c3`, both a code-level audit by the external reviewer and the owner's own hands-on trial of `FIN-PROFIT` converged on the same structural diagnosis: **Beat 1 and Beat 2 entered the new Practice Space paradigm (and felt noticeably better), while Beat 3, Beat 4, and the backend spine remained anchored in the legacy exam/micro-lesson paradigm.**
+
+### Confirmed Findings (Code-Verified)
+1. **Frontend New / Backend Old**: `coach` still received legacy `guide.practice`, and `transfer` / `review_transfer` referenced unread `storyContext` instead of the learner's real sandbox history (`exploredModes`) and evolving judgment.
+2. **Feedback Divergence Without Path Divergence**: Every Beat 1 answer opened the exact same `0 万` 90-day credit sandbox and sequential counter-example button.
+3. **Working Judgment Wipe Bug (`learning-store.ts:765`)**: Updating `我的判断` after a coaching turn persisted only to `s.draft`, which `transfer` cleared (`s.draft = ""`), causing the Cognitive Diary to revert to an earlier unrevised turn.
+4. **Zhihu Still a Side Drawer**: Real Zhihu answers loaded (`3` items), yet remained optional reference material rather than a live venue where learners apply their judgment to critique real community arguments.
+5. **Cross-Session Diary & Status Drift (`learning-store.ts:813`, `learner-model.ts`)**: Delayed `Retained` evidence commits on the child recall session while `buildCognitiveDiary` read only the parent session; meanwhile initializing hidden `s.guide` on entry could prematurely elevate a Practice Space node to `"已学机制"`.
+6. **Owner's Lived Trial in Beat 3/4**: Dynamic denominator (`3/6` from 1 stance + 3 truths + 2 selected traps), vanished original options on the result screen (with `查看原题` lacking options), and dead-end red cards when the learner genuinely wondered *"为什么这条不对？我觉得它挺有道理"*.
+
+### Four Binding Principles Locked for `FIN-PROFIT` Slice v2 (`D-035`)
+1. **Living Artifact as the Single Spine**: Treat **`我的判断` (`judgmentHistory`)** as the central evolving artifact across the whole session (initial hunch -> sandbox discovery -> counter-example revision -> real Zhihu critique -> independent verification), never wiped by `transfer`.
+2. **Purposeful Operating Task + True Starting Path Divergence + Zhihu Application**: Anchor exploration on making a real Friday-payroll operating decision (identifying what is stuck and what must be checked); route learners who already spotted the profit-vs-cash time lag directly past basic slider intro into counter-examples and real Zhihu high-upvote claim critique.
+3. **Path B Primary / Path A Optional Scaffold + In-Place Transparent Review**: Default Independent Challenge invites direct learner judgment in 2–3 sentences/voice (Path B) with neutral tools open; controversial viewpoints stay available as an optional on-demand scaffold (Path A, still honestly graded as `已辨识` without original prose). Post-submission feedback keeps the exact original prompt & choices **in-place** (green ✓ / red ✕ / dashed missed) instead of vanishing them behind a jumping denominator.
+4. **Feedback Is the Start of Next Exploration, Not a Verdict ("我不理解，为什么？") + Non-Coercive Exit**: Every red or unmet item offers an inline **`我不理解，为什么？`** trigger re-entering restrained Become inquiry (never handing over a dry answer key, never altering the frozen attempt's verdict); learners may also save their evolving judgment and exit without being forced into an exam.
+

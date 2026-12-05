@@ -1,8 +1,9 @@
-# Studio Practice Space Vertical Slice Spec (v1)
+# Studio Practice Space Vertical Slice Spec (v2)
 
 - Task ID: `2026-12-04-001-studio-practice-space-slice`
-- Status: `awaiting_acceptance` (implemented & verified on 2026-12-04 22:30 UTC+8; owner authorized `"开工"` on 2026-12-04 22:03 UTC+8)
-- Authority: `D-034` (2026-12-04 UTC+8) — owner instruction `"先整理我们的讨论，存档，然后出一版修改方案"` following the 3-round strategic convergence archived in [studio-paradigm-reset-discussion-2026-12-04.md](../../reviews/studio-paradigm-reset-discussion-2026-12-04.md).
+- Spec version: `v2` (updated 2026-12-05 11:25 UTC+8 under `D-035` after owner trial & code audit of `b5cb9c3`; owner authorized `"没问题，更新存档，然后开工"`)
+- Status: `awaiting_acceptance` (`R003` against `spec v2` / `D-035` executed & verified; owner hands-on trial pending)
+- Authority: `D-034` + `D-035` (2026-12-05 UTC+8) — archived in [studio-paradigm-reset-discussion-2026-12-04.md](../../reviews/studio-paradigm-reset-discussion-2026-12-04.md).
 - Branch: `v2/self-complete-ux` (never touching `main` or `v2/finance-alpha`).
 
 ## 1. Purpose & Problem Statement
@@ -70,5 +71,18 @@ This task designs and validates a **single, focused Studio vertical slice** on `
 ## 5. Risks & Open Decisions for Owner Sign-Off
 
 1. **Live Coach Latency (~3–8s per AI nudge)**: Local slider manipulation and counter-example switching are `0ms`, while clicking `给我一点提示` or submitting a draft for adaptive AI feedback invokes `gpt-6.2-sol` (`~3–8s`). *Mitigation*: Instant 0ms local visual feedback on every sandbox interaction + crisp loading state only on explicit AI catalyst calls.
-2. **Entry Point for Testing**: Should `FIN-PROFIT` on Explore (`营收翻倍、账上净赚 400 万，老板为什么发不出工资？`) enter the new Practice Space directly (default recommendation — zero extra buttons, immediate testability), while the other 11 nodes remain untouched until validated?
-3. **Challenge Path**: In Beat 3, should the user still be allowed to enter Challenge directly after dragging the sandbox & writing their judgment (1 click, zero artificial gate), with the system recording their judgment draft as Turn 1 if they skipped AI hints? (Recommended: Yes — directly respects User B's autonomy!)
+2. **Entry Point for Testing**: Confirmed (`FIN-PROFIT` enters Practice Space directly; other 11 nodes stay untouched).
+3. **Challenge Path**: Confirmed (direct Challenge entry allowed without mandatory AI chat; non-coercive save & exit allowed at any time).
+
+## 6. v2 Addendum (`D-035`, `R003`) — Continuous Living Artifact, Data Spine & Feedback-as-Exploration
+
+- **PS-04 (Unified Data Spine — Closing Audit Findings `01`, `03`, `05`)**:
+  - Persist optional append-only `judgmentHistory: Array<{ text: string; stageLabel: string; at: number }>` and `exploredModes: string[]` on `Session` (`src/domain/general.ts`, `src/server/learning-store.ts`, `action: "record_artifact"` or extended `practice`/`draft`), **never cleared** when `transfer` clears `s.draft`.
+  - Pass `practiceHistory: { judgmentHistory, exploredModes }` into `coach`, `transfer`, and `review_transfer` (`src/server/learning-app.ts`), omitting unread legacy `storyContext` for Practice Space sessions so audit freshness reflects what the user actually explored.
+  - Extend `buildCognitiveDiary(session, allSessions?)` (`src/domain/learner-model.ts`) to inspect child recall sessions (`child.parentId === session.id`) for `Retained` evidence so Line 4 updates truthfully across 24h recall; update `deriveLearnerProgress` so a `FIN-PROFIT` Practice Space session is not prematurely elevated to `"guided"` solely from hidden `s.guide` initialization before actual user practice/judgment evolution.
+- **PS-05 (Purposeful Operating Task, Real Path Divergence & Live Zhihu Application — Audit Findings `02`, `04`)**:
+  - Detect Beat 1 intuition posture (`detectProfitIntuitionPosture(diagnosis)` in `src/domain/profit-sandbox.ts`): beginners who miss the cash shortfall start on the `90 天账期` `0 万` cash-crunch slider; learners who already diagnose the profit-vs-cash gap skip basic slider intro and open directly onto the harder counter-example (`default_200` bad debt / `prepay_500` prepayment) + a live Zhihu high-upvote claim critique prompt (`用你的判断检验知乎高赞：哪句成立，哪句漏了前提？`).
+  - Render the persistent **Living Artifact (`我的判断演变`)** right inside the workbench so the learner sees `v1 -> v2 -> v3` deepen as they work, and can save a revision or exit peacefully without being forced into an exam.
+- **PS-06 (Path-B-First Independent Challenge, In-Place Green/Red Review & Inline `"我不理解，为什么？"` Re-Exploration)**:
+  - In `FIN-PROFIT` Beat 3 (`independent`), lead with **Path B** (direct 2–3 sentence/voice judgment with neutral `中性计算草稿` & glossary) and collapse controversial options behind an optional on-demand scaffold (`暂时没头绪？展开争议观点帮我找切入点`), preserving `已辨识` vs `已通过检验` honesty.
+  - On `complete`, replace the confusing shifting denominator & vanished options with an **in-place option & claim review** (preserving the exact original question, stances, and choices marked green ✓ / red ✕ / dashed missed) and add an inline **`我不理解，为什么？`** button on every red/unmet item calling read-only `side_question` (tailored to probe the exact disputed claim with a concrete counter-example, never altering the frozen attempt verdict).

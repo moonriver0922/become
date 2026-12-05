@@ -212,7 +212,16 @@ export function deriveLearnerProgress(
 
     for (const s of nodeSessions) {
       if (s.guide?.story?.lens && !lens) lens = s.guide.story.lens;
-      if (s.guide || s.storyProgress?.completedAt || s.turns.length > 0) {
+      const hasPracticeSpaceEngagement =
+        s.turns.length > 0 ||
+        (s.judgmentHistory?.length || 0) > 1 ||
+        (s.exploredModes?.length || 0) > 0 ||
+        !!s.storyProgress?.completedAt;
+      if (
+        n.id === "FIN-PROFIT"
+          ? hasPracticeSpaceEngagement
+          : Boolean(s.guide || s.storyProgress?.completedAt || s.turns.length > 0)
+      ) {
         status = elevate(status, "guided");
       }
       if (
@@ -593,24 +602,35 @@ function stripSandboxMetaPrefix(raw: string): string {
     .trim();
 }
 
-export function buildCognitiveDiary(session: {
-  topic: string;
-  plan?: { title?: string } | null;
-  diagnosis: string;
-  draft?: string;
-  turns: Array<{ text: string }>;
-  attempts: Array<{
-    text: string;
-    stance?: string | null;
-    learnerProse?: string | null;
-    assisted: boolean;
-    assessment: Session["attempts"][number]["assessment"];
-  }>;
-  evidence: Array<{ kind: string }>;
-  recalls: Array<{ completedAt: number | null; dueAt: number }>;
-  needsConsolidation?: boolean;
-}): CognitiveDiary {
+export function buildCognitiveDiary(
+  session: {
+    id?: string;
+    topic: string;
+    plan?: { title?: string } | null;
+    diagnosis: string;
+    draft?: string;
+    judgmentHistory?: Array<{ id?: string; stageLabel: string; text: string; at: number }>;
+    turns: Array<{ text: string }>;
+    attempts: Array<{
+      text: string;
+      stance?: string | null;
+      learnerProse?: string | null;
+      assisted: boolean;
+      assessment: Session["attempts"][number]["assessment"];
+    }>;
+    evidence: Array<{ kind: string }>;
+    recalls: Array<{ completedAt: number | null; dueAt: number }>;
+    needsConsolidation?: boolean;
+  },
+  allSessions?: Array<{
+    id: string;
+    parentId?: string | null;
+    evidence: Array<{ kind: string }>;
+    needsConsolidation?: boolean;
+  }>,
+): CognitiveDiary {
   const topic = session.plan?.title || session.topic;
+  const history = session.judgmentHistory || [];
 
   // 1. 最初的我 — strictly what the learner recorded on entry
   const rawDiag = session.diagnosis.trim();
@@ -635,7 +655,12 @@ export function buildCognitiveDiary(session: {
           status: "observed",
         };
 
-  // 2. 我发现了什么 — strictly derived from actual user practice turns / working draft (never textbook copy)
+  // 2. 我发现了什么 — strictly derived from latest evolved judgment in judgmentHistory (survives transfer!),
+  // falling back to working draft / practice turns / learnerProse (never textbook lens.corePrinciple)
+  const evolvedJudgments = history.filter(
+    (h) => h.stageLabel !== "第一次尝试" && h.text.trim().length > 0,
+  );
+  const latestEvolvedJudgment = evolvedJudgments.at(-1)?.text.trim() || "";
   const latestTurnText = [...session.turns]
     .reverse()
     .map((t) => stripSandboxMetaPrefix(t.text))
@@ -645,6 +670,7 @@ export function buildCognitiveDiary(session: {
     .reverse()
     .find((a) => a.assessment);
   const discoveredSource =
+    latestEvolvedJudgment ||
     workingDraft ||
     latestTurnText ||
     latestAssessed?.learnerProse?.trim() ||
@@ -720,8 +746,14 @@ export function buildCognitiveDiary(session: {
     }
   }
 
-  // 4. 后来再次用到 — strictly honest: only populated after genuine >= 24h Retained evidence
-  const hasRetained = session.evidence.some((e) => e.kind === "Retained");
+  // 4. 后来再次用到 — cross-session honest check (inspects BOTH current session & child recall sessions!)
+  const childRecalls =
+    session.id && allSessions
+      ? allSessions.filter((c) => c.parentId === session.id)
+      : [];
+  const hasRetained =
+    session.evidence.some((e) => e.kind === "Retained") ||
+    childRecalls.some((c) => c.evidence.some((e) => e.kind === "Retained"));
   const openRecall = session.recalls.find((r) => !r.completedAt);
   let reusedStep: CognitiveDiaryStep;
   if (hasRetained && !session.needsConsolidation) {

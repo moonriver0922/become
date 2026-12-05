@@ -2,7 +2,7 @@
 
 - Task ID: `2026-12-04-001-studio-practice-space-slice`
 - [Spec](spec.md) · [Log](log.md) · [Discussion Archive](../../reviews/studio-paradigm-reset-discussion-2026-12-04.md)
-- Status: **Proposed plan awaiting owner approval before any runtime code changes.**
+- Status: **Executed (`spec v1` + `spec v2` / `D-035`), verified, and awaiting owner acceptance.**
 
 ## Verified Codebase Findings (Read-Only Pre-Check)
 
@@ -38,6 +38,25 @@ Before proposing changes, the existing runtime was inspected directly (`src/serv
   - Add unit tests in `tests/self-complete-v2.test.ts` covering `simulateProfitSandbox` (slider invariance of `+400 万` profit vs cash swing + bad-debt & prepayment counter-examples), `buildCognitiveDiary` honesty across all 5 states (passed, recognized, failed, early-exit, retained), and `FIN-PROFIT` vertical-slice rendering (no course progress bar, no premature Zhihu spoilers in Beat 1, neutral tools present in Challenge).
   - Run `npm test` (confirm all 106 original baseline tests + V2/V3/new tests green), `npm run typecheck`, `npm run build` (`scripts/check-build.mjs`), and outgoing secret scan.
   - Run an interactive Headless Chromium walkthrough against an isolated temporary SQLite DB capturing Beat 1 → live slider drag → counter-example → post-intuition Zhihu drawer → live AI coach turn → desk-cleared Challenge with neutral calculator → honest 4-line Cognitive Diary (`0` console errors), inspect every screenshot via `read_file`, update task log & index, and non-force sync `v2/self-complete-ux` per `D-031`.
+
+## v2 Steps (`D-035`, `R003` — Living Artifact, Path Divergence, Path-B-First & Inline "Why?" Re-Exploration)
+
+- [x] 6. **Unified Data Spine (`src/domain/general.ts`, `src/server/learning-store.ts`, `src/server/learning-app.ts`, `src/domain/learner-model.ts`)**:
+  - Add optional `judgmentHistory` and `exploredModes` fields to `Session` & `PublicSession` (defaulting safely to `[]` for full backward compatibility with existing `.data/become.sqlite` records); add lightweight `"record_judgment"` action in `learning-store.ts` & `learning-app.ts` so every judgment revision and explored sandbox mode persists durably and is NEVER wiped when `transfer` clears `s.draft`.
+  - Pass actual `practiceHistory` (`judgmentHistory` + `exploredModes`) into `coach`, `transfer`, and `review_transfer` in `learning-app.ts`, omitting unread legacy `storyContext` for Practice Space sessions (`FIN-PROFIT`).
+  - Update `buildCognitiveDiary(session, allSessions?)` to read child recall sessions for `Retained` evidence and update `deriveLearnerProgress` so an untouched `FIN-PROFIT` Practice Space session is not prematurely elevated to `"guided"` before actual exploration/judgment evolution.
+- [x] 7. **Purposeful Task, Real Path Divergence & Live Zhihu Application (`src/domain/profit-sandbox.ts`, `app/components/ProfitPracticeWorkbench.tsx`)**:
+  - Add deterministic `detectProfitIntuitionPosture(diagnosis)` (`"cash_blind"` vs `"lag_aware"` vs `"open"`) so Beat 2 genuinely diverges: beginners enter the `0 万` cash-crunch Friday-payroll decision; learners who already identified the profit-vs-cash time lag skip basic slider onboarding straight into counter-examples (`default_200` / `prepay_500`) and live Zhihu high-upvote claim critique.
+  - Elevate the evolving **Living Artifact (`我的判断演变`)** inside the workbench with explicit `保存这一版判断` revision snapshots (surviving across Challenge & Diary) and a clear non-coercive exit (`先保留这份判断，改天继续`).
+  - Frame the Zhihu section inside Beat 2 as an active application step (`用你的判断审一下知乎高赞：哪句成立，哪句缺前提？`).
+- [x] 8. **Path-B-First Challenge, In-Place Green/Red Option Review & Inline `"我不理解，为什么？"` (`app/components/Studio.tsx`, `app/components/ProfitPracticeWorkbench.tsx`, `app/components/AssessmentResult.tsx`, `src/server/learning-app.ts`, `app/globals.css`)**:
+  - In `FIN-PROFIT` Beat 3 (`independent`), present **Path B first** (direct 2–3 sentence/voice judgment with open neutral `中性计算草稿` & glossary) with controversial stances/choices neatly collapsed under `暂时没头绪？展开几个争议观点帮我找切入点` (Path A scaffold).
+  - On `complete`, render the exact submitted prompt, stances, and choices **in-place** with clear green ✓ (supported) / red ✕ (flawed or trap) / dashed (missed key point) states, replacing the opaque dynamic denominator confusion, and attach an inline **`我不理解，为什么？`** button to every red/unmet item calling read-only `side_question` (tailored for post-assessment counter-example inquiry without mutating frozen attempt verdicts).
+- [x] 9. **Tests, Build & Live Headless Chromium Re-Walkthrough**:
+  - Add `PS-04..PS-06` unit & SSR tests in `tests/self-complete-v2.test.ts` (verifying `judgmentHistory` survival across `transfer`, real path divergence between beginner vs lag-aware intuition, cross-session `Retained` diary Line 4, Path-B-first Beat 3, in-place green/red review, and inline `"我不理解，为什么？"` inquiry).
+  - Run `npm test`, `npm run typecheck`, `npm run build` (`scripts/check-build.mjs`), outgoing secret scan, and a full live Headless Chromium walkthrough inspecting both beginner & experienced paths plus inline `"我不理解，为什么？"` live AI response; visually inspect all screenshots via `read_file`.
+- [x] 10. **Record & Auto-Sync**:
+  - Update `log.md` (`R003`), `docs/tasks/README.md`, preview artifact, commit cleanly on `v2/self-complete-ux`, and auto-push non-force to private `origin/v2/self-complete-ux` per `D-031`.
 
 ## Files Touched Summary
 
