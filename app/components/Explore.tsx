@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import type { IntakeChoice } from "../../src/domain/continuous-exploration";
 import type { Run } from "./types";
 import VoiceInput from "./VoiceInput";
 import { loadInterest, saveInterest } from "../../src/client/interest-draft";
@@ -79,11 +80,16 @@ export default function Explore({
   const [liveLoading, setLiveLoading] = useState(false);
   const [liveSearch, setLiveSearch] = useState<ZhihuSearchResult | null>(null);
   const [liveZhihu, setLiveZhihu] = useState<ZhihuDiscoveryResult | null>(null);
+  const [intake,setIntake]=useState<IntakeChoice|null>(null);
+  const [resolving,setResolving]=useState(false);
+  const [intakeError,setIntakeError]=useState("");
+  const [supplement,setSupplement]=useState("");
   const currentTopic = useRef(topic);
   currentTopic.current = topic;
   useEffect(() => setTopic(loadInterest(sessionStorage)), []);
 
   function changeTopic(value: string) {
+    setIntake(null); setSupplement(""); setIntakeError("");
     currentTopic.current = value;
     setTopic(value);
     saveInterest(sessionStorage, value);
@@ -138,7 +144,7 @@ export default function Explore({
       return;
     }
     const tax = getModuleTaxonomy(nodeId);
-    if (tax && tax.status === "active") {
+    if (tax && (tax.status === "active" || nodeId === "FIN-BALANCE-WC")) {
       void run("create", null, {
         nodeId,
         instantStart: true,
@@ -150,6 +156,48 @@ export default function Explore({
     }
   }
 
+  function startResolved(res: IntakeChoice, nodeId?: string) {
+    void run("create", null, {
+      ...(nodeId ? { nodeId, instantStart: true } : {}),
+      topic: [res.title, res.url].filter(Boolean).join(" "),
+      ...(res.url ? { questionUrl: res.url, questionTitle: res.title } : {}),
+      intakeTitle: res.title,
+      intakeCandidates: res.candidates,
+      intakeDemand: res.demand,
+      preferences: { minutes, depth },
+    });
+  }
+  async function startQuestion(value: string, suggestedTitle = "") {
+    if (resolving) return;
+    setResolving(true);
+    setIntakeError("");
+    try {
+      const response = await fetch("/api/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "resolve_question",
+          id: null,
+          input: { topic: value },
+          operationId: crypto.randomUUID(),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.intake)
+        throw Error(data.error || "问题暂时无法定位，请重试。");
+      const res: IntakeChoice = data.intake;
+      if (res.kind === "resolved") startResolved(res, res.candidates[0]);
+      else if (res.kind === "general") startResolved(res);
+      else {
+        setIntake(res);
+        if (res.kind === "need_title") setSupplement(suggestedTitle);
+      }
+    } catch (e) {
+      setIntakeError(e instanceof Error ? e.message : "暂时无法读取问题。");
+    } finally {
+      setResolving(false);
+    }
+  }
   async function runZhihuSearch(query: string) {
     const clean = query.trim();
     if (!clean) return;
@@ -239,10 +287,10 @@ export default function Explore({
             </div>
           )}
           <strong className="curiosity-headline">
-            {n.hookHeadline || n.name}
+            {zhihuAnchor?.title || n.hookHeadline || n.name}
           </strong>
           {zhihuAnchor ? (
-            <span className="scenario-meta">知乎：{zhihuAnchor.title}</span>
+            <span className="scenario-meta">{n.hookHeadline || n.name}</span>
           ) : n.hookSubtitle ? (
             <span className="scenario-meta">{n.hookSubtitle}</span>
           ) : n.prerequisites.length > 0 ? (
@@ -323,11 +371,7 @@ export default function Explore({
         className="explore-form explore-command-bar"
         onSubmit={(e) => {
           e.preventDefault();
-          if (matchedZhihu) {
-            launchNodeById(matchedZhihu.module.id, matchedZhihu.matchedUrl);
-            return;
-          }
-          void run("create", null, { topic, preferences: { minutes, depth } });
+          void startQuestion(intake?.kind==="need_title" ? supplement+" "+intake.url : topic);
         }}
       >
         <label className="sr-only" htmlFor="interest">
@@ -345,11 +389,15 @@ export default function Explore({
           />
           <button
             className="command-submit-btn"
-            disabled={busy || voiceBusy || !topic.trim() || !configured}
+            disabled={busy || voiceBusy || resolving || !topic.trim() || (intake?.kind==="need_title" && !supplement.trim())}
           >
             开始
           </button>
         </div>
+        {intakeError && <p role="alert">{intakeError}</p>}
+        {resolving && <p role="status">正在定位这个问题…</p>}
+        {intake?.kind==="need_title" && <label>这条链接的题目是什么？<input autoFocus value={supplement} maxLength={200} onChange={e=>setSupplement(e.target.value)} placeholder="粘贴原题，或者用自己的话描述"/></label>}
+        {intake?.kind==="choose" && <div className="intake-angles"><strong>你想先弄清哪一面？</strong>{intake.candidates.map(id=><button key={id} type="button" className="secondary" onClick={()=>startResolved(intake,id)}>{id==="FIN-PROFIT"?"为什么盈利却没钱可用":"应收和存货怎样影响经营现金"}</button>)}<button type="button" className="text-button" onClick={()=>startResolved(intake)}>按我的问题自由探索</button></div>}
         {matchedZhihu && (
           <p className="zhihu-coord-match" role="status">
             已识别知乎问题对应坐标：
@@ -477,7 +525,8 @@ export default function Explore({
                   const mod = getModuleTaxonomy(modId);
                   if (!mod) return null;
                   const st = nodeStatusById.get(mod.id);
-                  const isActive = mod.status === "active";
+                  const partial = mod.id === "FIN-BALANCE-WC";
+                  const isActive = mod.status === "active" || partial;
                   return (
                     <li
                       key={mod.id}
@@ -490,7 +539,7 @@ export default function Explore({
                         <span className="chain-step-num">0{idx + 1}</span>
                         <strong>{mod.formalConceptZh}</strong>
                         <span className="chain-status-tag">
-                          {!isActive
+                          {partial ? "应收与存货练习已开放" : !isActive
                             ? "规划中枢纽"
                             : st && st.status !== "unseen"
                               ? TIER_LABEL[st.status]
@@ -569,7 +618,7 @@ export default function Explore({
                 })}
               </div>
               <p className="subtle knowledge-map-footnote">
-                注：当前 12 个活跃问题为金融学 v1 覆盖范围（另标注 4 个关键规划枢纽），并非完整学科大纲；外部教材章节坐标仅供定位参考。
+                当前有 12 个完整实践节点。营运资本已开放应收与存货练习，其余范围见各节点说明。
               </p>
             </section>
           )}
@@ -590,10 +639,11 @@ export default function Explore({
 
           {activePillarPlanned.length > 0 && (
             <div className="planned-hub-strip">
-              <span className="subtle">该域下一阶段关键枢纽（规划中）：</span>
+              <span className="subtle">该域后续主题</span>
               {activePillarPlanned.map((m) => (
                 <span key={m.id} className="planned-hub-chip">
                   {m.formalConceptZh}
+                  {m.id === "FIN-BALANCE-WC" && <button className="text-button" type="button" disabled={busy} onClick={()=>launchNodeById(m.id)}>做应收与存货练习</button>}
                   {m.primaryZhihu && (
                     <>
                       {" · "}
@@ -660,14 +710,7 @@ export default function Explore({
                     type="button"
                     className="live-zhihu-launch"
                     disabled={busy || voiceBusy || !configured}
-                    onClick={() =>
-                      void run("create", null, {
-                        topic: q.excerpt
-                          ? `${q.title}\n社区公开摘要：${q.excerpt}\n${q.questionUrl || q.url}`
-                          : `${q.title} ${q.questionUrl || q.url}`,
-                        preferences: { minutes, depth },
-                      })
-                    }
+                    onClick={() => { const input=q.contentType==="Answer" && q.questionUrl ? q.questionUrl : q.contentType==="Question" ? q.title+" "+q.url : q.title; changeTopic(input); void startQuestion(input, q.contentType==="Answer"?q.title:""); }}
                   >
                     <div className="zhihu-content-body">
                       <strong>{q.title}</strong>
@@ -699,10 +742,7 @@ export default function Explore({
                     className="live-zhihu-launch"
                     disabled={busy || voiceBusy || !configured}
                     onClick={() =>
-                      void run("create", null, {
-                        topic: `${q.title} ${q.url}`,
-                        preferences: { minutes, depth },
-                      })
+                      startQuestion(q.title+" "+q.url)
                     }
                   >
                     <strong>{q.title}</strong>

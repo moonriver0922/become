@@ -30,7 +30,7 @@ test("pack rejects duplicate nodes, cycles, missing passage/objective bindings a
     assert.throws(() => validatePack(p));
   };
   invalid((p) => p.nodes.push(p.nodes[0]));
-  invalid((p) => (p.nodes[0].prerequisites = ["FIN-PE"]));
+  invalid((p) => (p.nodes.find(n => n.id === "FIN-PROFIT")!.prerequisites = ["FIN-EPS"]));
   invalid((p) => (p.nodes[2].bindings[0].passageIds = ["MISSING"]));
   invalid((p) => p.nodes[2].bindings.pop());
   invalid((p) => (p.passages[0].text += " altered"));

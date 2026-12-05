@@ -17,6 +17,22 @@ type BackupSeed = {
 };
 
 const BACKUP_SEEDS: Record<string, BackupSeed> = {
+  "FIN-BALANCE-WC": {
+    title:"这次收回旧欠款，能支持下季的授信预测吗？",
+    context:"一家配送企业准备续签授信。经理用本期经营现金流改善来说明盈利变好了。",
+    material:"利润与上期持平。期初应收账款 70 万元，期末 40 万元。存货和应付账款本期都没有变化，其他调整为零。经理据此预测下期也会多出同样的现金。",
+    question:"审阅这段说明，解释现金改善的来源，并指出预测下期前需要核查什么。",
+    representation:"授信会议的待核查说明",operation:"评议一次性回款能否支持持续现金预测",
+    reference:"应收账款减少 30 万元释放现金，利润未增加。需区分余额和变动，核查回款可持续性以及其他营运项目和非现金调整。",
+    stanceOptions:["需要核对本期回款能否延续","利润质量已经永久改善"],
+    recommendedStance:"需要核对本期回款能否延续",
+    diagnosticOptions:[
+      {id:"wc-flow",text:"应收减少可能反映收回了前期欠款",isTrap:false,why:"以前确认的收入本期收现会释放现金。"},
+      {id:"wc-level",text:"把期末应收余额全额加回利润",isTrap:true,why:"调节使用期间变动。"},
+      {id:"wc-bound",text:"核查其他经营项目变化和以后可收回的欠款",isTrap:false,why:"一次释放不能自动延续。"},
+      {id:"wc-repeat",text:"下期现金增量可以直接按本期外推",isTrap:true,why:"需核查下期销售和回款安排。"}
+    ],
+  },
   "FIN-LEVERAGE": {
     title: "三倍做多标普 ETF 拿五年当养老底仓？",
     context: "茶水间里，同事指着手机里的定投计划说：",

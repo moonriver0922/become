@@ -3357,7 +3357,8 @@ test("TAX-06..TAX-09: D-036 v1.1 negation fix, 3-statement balance, scaffoldOpen
   const profitMod = getModuleTaxonomy("FIN-PROFIT")!;
   assert.ok(profitMod.relations.some((r) => r.type === "extension"));
   assert.ok(profitMod.relations.some((r) => r.type === "application"));
-  assert.ok(profitMod.relations.some((r) => r.type === "prerequisite"));
+  assert.ok(!profitMod.relations.some((r) => r.type === "prerequisite" && r.targetId === "FIN-OWNERSHIP"));
+  assert.ok(getModuleTaxonomy("FIN-BALANCE-WC")!.relations.some(r => r.type === "prerequisite" && r.targetId === "FIN-PROFIT"));
   assert.equal(
     matchZhihuUrlToModule(
       "https://www.zhihu.com/question/1920461239680739034",
@@ -3468,7 +3469,7 @@ test("TAX-06..TAX-09: D-036 v1.1 negation fix, 3-statement balance, scaffoldOpen
     assert.ok(beat4Html.includes("企业会计准则第 31 号——现金流量表"));
     assert.ok(beat4Html.includes("原理延伸"));
     assert.ok(beat4Html.includes("跨场景应用"));
-    assert.ok(beat4Html.includes("前置知识"));
+    assert.ok(beat4Html.includes("已开放应收与存货练习"));
 
     // Audit Fix #3: side_question forwards learner's own userObjection to model envelope without mutating verdict
     let capturedEnvelope: Record<string, unknown> | null = null;

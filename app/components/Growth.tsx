@@ -1,4 +1,5 @@
 "use client";
+import { PersonalPathMap } from "./ExplorationPath";
 import type { State, Run } from "./types";
 import HighlightedText from "./HighlightedText";
 
@@ -46,6 +47,7 @@ export default function Growth({
         </span>
       </div>
 
+      <PersonalPathMap paths={state.explorationPaths} sessions={state.sessions} open={open}/>
       {progress && progress.nodes.length > 0 && (
         <div className="panel capability-map">
           <div className="row capability-map-head">

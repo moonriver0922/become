@@ -105,6 +105,20 @@ export function cleanZhihuLinkUrl(raw: string): string | null {
   }
 }
 
+export function knownLiveTitle(url: string) {
+  const now = Date.now();
+  for (const hit of searchCache.values()) {
+    if (hit.expiresAt <= now || hit.result.mode !== "live_api") continue;
+    const q = hit.result.items.find(item => item.questionUrl === url && item.contentType === "Question");
+    if (q) return q.title;
+  }
+  for (const hit of cache.values()) {
+    if (hit.expiresAt <= now || hit.result.mode !== "live_api") continue;
+    const q = hit.result.items.find(item => item.source === "live_api" && item.url === url);
+    if (q) return q.title;
+  }
+  return undefined;
+}
 export function clearZhihuQuestionCache() {
   cache.clear();
   searchCache.clear();

@@ -4,4 +4,4 @@ export type Run = (
   action: string,
   id: string | null,
   input?: Record<string, unknown>,
-) => Promise<void>;
+) => Promise<void | false>;

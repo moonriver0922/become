@@ -1,0 +1,87 @@
+{
+  "id": "working-capital-pilot",
+  "version": "wc-2026-12-05-v1",
+  "title": "营运资本 · 应收、存货与经营现金流",
+  "scope": "One indirect-method working-capital objective.",
+  "sources": [
+    {
+      "id": "IAS7-EU",
+      "issuer": "European Union, Official Journal",
+      "title": "IAS 7 · Statement of Cash Flows, paragraph 20",
+      "url": "https://eur-lex.europa.eu/eli/reg/2023/1803/oj/eng",
+      "version": "EU-2023-1803",
+      "usage": "Original editorial paraphrase of the published standard, no verbatim reproduction.",
+      "jurisdiction": "IFRS as adopted by the EU"
+    }
+  ],
+  "passages": [
+    {
+      "id": "P-WC-IAS7",
+      "sourceId": "IAS7-EU",
+      "locator": "Annex, IAS 7.20, indirect method",
+      "text": "据 IAS 7 第20段，间接法需要对利润调整存货、经营性应收和应付项目的变动，以及非现金项目等。在其他调整为零的简化业务中，应收或存货净增加会占用经营资金；净减少则释放资金。期末余额不能代替本期变动。",
+      "sha256": "4f661eb7d77485718b69eb31cb5bb9bedc8af69b93d50244e9d6b7089506c3d5",
+      "keywords": [
+        "营运资本",
+        "应收账款",
+        "存货",
+        "间接法",
+        "经营现金流"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "FIN-BALANCE-WC",
+      "name": "营运资本 · 应收、存货与经营现金流",
+      "core": false,
+      "prerequisites": [],
+      "objectives": [
+        {
+          "id": "WC-O1",
+          "description": "说明经营性应收或存货的增减怎样占用或释放现金，并据此解释利润与经营现金流之间的差额。"
+        },
+        {
+          "id": "WC-O2",
+          "description": "使用期间变动而非期末余额，并说明其他经营项目与非现金调整的适用条件。"
+        }
+      ],
+      "misconceptions": [
+        "将存货余额直接从利润中扣除。"
+      ],
+      "query": "营运资本 经营现金流 间接法 应收账款 存货",
+      "rubric": {
+        "id": "WC-PILOT",
+        "version": "1",
+        "criteria": [
+          {
+            "id": "WC-CASH-LINK",
+            "description": "说明经营性应收或存货的增减怎样占用或释放现金，并据此解释利润与经营现金流之间的差额。",
+            "critical": true
+          },
+          {
+            "id": "WC-BOUNDARY",
+            "description": "使用期间变动而非期末余额，并说明其他经营项目与非现金调整的适用条件。",
+            "critical": true
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "WC-O1",
+          "criterionId": "WC-CASH-LINK",
+          "passageIds": [
+            "P-WC-IAS7"
+          ]
+        },
+        {
+          "objectiveId": "WC-O2",
+          "criterionId": "WC-BOUNDARY",
+          "passageIds": [
+            "P-WC-IAS7"
+          ]
+        }
+      ]
+    }
+  ]
+}

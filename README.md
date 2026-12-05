@@ -2,6 +2,8 @@
 
 [Product overview and design evolution, 5 December 2026](docs/reviews/become-product-evolution.md) covers the original learning goal, the feedback behind the redesigns, the current profit-and-cash practice space, and the evidence still needed from human trials.
 
+The [continuous exploration pilot](docs/tasks/2026-12-05-005-continuous-exploration/log.md) connects real Zhihu questions, two related Finance activities and a personal map of the judgments behind each step.
+
 Private source repository: [moonriver0922/become](https://github.com/moonriver0922/become).
 - Active V2 UX & content milestone: [`v2/self-complete-ux`](https://github.com/moonriver0922/become/tree/v2/self-complete-ux) (12-node real-case Finance library, Lv.1–Lv.4 soft mastery ladder, Option A editorial aesthetics, 10 SVG interactive explorers, clickable Wikipedia glossary popovers, read-only official Zhihu search/answers synergy, and isolated Judge Tour).
 - Earlier V2 grounding starter: [`v2/finance-alpha`](https://github.com/moonriver0922/become/tree/v2/finance-alpha) (preserved untouched at `2fc184c`); default branch `main` preserves the earlier source snapshot (`4da614e`).

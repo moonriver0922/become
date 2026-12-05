@@ -1,3 +1,5 @@
+import workingCapital from "../domains/finance/working-capital-pack.json";
+import { questionsForConcept } from "../domains/finance/question-registry";
 import raw from "../domains/finance/pack.json";
 import {
   validatePack,
@@ -23,7 +25,13 @@ export type CatalogEntry = {
   zhihuQuestions: PackZhihuQuestion[];
 };
 export function getFinancePack() {
-  return validatePack(raw);
+  return validatePack({
+    ...raw,
+    nodes: raw.nodes.map((n) => ({
+      ...n,
+      zhihuQuestions: questionsForConcept(n.id),
+    })),
+  });
 }
 let cached:
   | {
@@ -43,7 +51,8 @@ function service() {
           name: n.name,
           core: n.core,
           level: n.level ?? (n.core ? 2 : 1),
-          stageLabel: n.stageLabel || (n.core ? "02 · 进阶机制" : "01 · 直觉反差"),
+          stageLabel:
+            n.stageLabel || (n.core ? "02 · 进阶机制" : "01 · 直觉反差"),
           ...(n.domainTag ? { domainTag: n.domainTag } : {}),
           prerequisites: n.prerequisites.map(
             (id) => pack.nodes.find((p) => p.id === id)!.name,
@@ -91,6 +100,19 @@ export function getAllFinanceNodes(): CatalogEntry[] {
   }
 }
 export function selectFinanceNode(nodeId: unknown) {
+  if (nodeId === "FIN-BALANCE-WC") {
+    const pack = validatePack({
+      ...workingCapital,
+      nodes: workingCapital.nodes.map((n) => ({
+        ...n,
+        zhihuQuestions: questionsForConcept(n.id),
+      })),
+    });
+    const retrieved = new LocalKnowledgeRetriever(pack).retrieve(nodeId);
+    if (retrieved.status !== "ready")
+      throw new LearningRuleError("营运资本资料暂不可用。");
+    return retrieved.snapshot;
+  }
   let current: ReturnType<typeof service>;
   try {
     current = service();

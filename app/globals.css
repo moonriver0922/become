@@ -4906,3 +4906,23 @@ article.minimal-scenario-card {
   align-self: flex-start;
   margin-top: 4px;
 }
+
+.question-origin, .path-history, .capital-lab { display: grid; gap: .85rem; }
+.question-origin:empty { display: none; }
+.question-origin a, .path-history a { color: var(--accent, #206552); text-underline-offset: .22em; }
+.question-origin blockquote, .path-history blockquote { padding-inline-start: 1rem; margin: .25rem 0; border-inline-start: 2px solid #9dbdaf; }
+.continue-learning { display: grid; grid-template-columns: 1fr auto; gap: .65rem; align-items: end; }
+.continue-learning h3, .continue-learning label { grid-column: 1/-1; margin: 0; }
+.continue-learning input, .intake-angles { min-width: 0; }
+.path-nodes { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr); align-items: center; gap: .3rem; }
+.path-nodes button { display: grid; gap: .3rem; justify-content: center; padding: 1rem .35rem; background: #f2f5f0; color: #274a3e; border: 1px solid #c8d7ce; border-radius: .7rem; }
+.path-nodes button[aria-pressed=true], .path-nodes button[data-level="已独立检验"], .path-nodes button[data-level="隔日已稳固"] { background: #285b49; color: white; }
+.path-nodes .path-edge { background: transparent; border: 0; border-bottom: 2px solid #a2bcad; border-radius: 0; }
+.path-nodes .path-edge[aria-pressed=true] {background:#285b49; color:white;}
+.path-history article { display: grid; gap: .5rem; padding-top: 1rem; border-top: 1px solid #d8ded8; }
+.path-history article p { margin: 0; }
+.capital-lab th, .capital-lab td { text-align: left; padding: .45rem; }
+.capital-lab input[type=range] { width: min(13rem,65%); vertical-align: middle; margin-right: 1rem; }
+.cash-result small, .selected-clue { display: block; padding: .5rem 0; }
+.intake-angles { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+@media(max-width:560px){ .continue-learning {grid-template-columns:1fr;} .path-nodes button {font-size:.86rem;} }

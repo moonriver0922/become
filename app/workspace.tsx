@@ -127,7 +127,7 @@ export default function Become() {
         if (response.status === 401 && result?.requiresUnlock) {
           setRequiresUnlock(true);
           setState(null);
-          return;
+          return false as const;
         }
         if (!response.ok) throw Error(result.error || "操作未完成，请重试。");
         update(result.state);
@@ -135,7 +135,7 @@ export default function Become() {
           controllers.current.get(String(input.requestId))?.abort();
         if (result.models) setModels(result.models);
         if (result.message) setMessage(result.message);
-        if (result.result && ["create", "recall"].includes(action)) {
+        if (result.result && ["create", "recall", "continue"].includes(action)) {
           if (action === "create") clearInterest(sessionStorage);
           setId(result.result.id);
           setPage("studio");
@@ -155,6 +155,7 @@ export default function Become() {
       } catch (e) {
         if (!(e instanceof Error && e.name === "AbortError"))
           setMessage(e instanceof Error ? e.message : "操作未完成，请重试。");
+        return false as const;
       } finally {
         controllers.current.delete(operationId);
         if (!quiet) {
@@ -438,8 +439,11 @@ export default function Become() {
           />
         ) : page === "studio" && session ? (
           <Studio
+            key={session.id}
+            onOpenSession={(sid)=>{setId(sid);setPage("studio");}}
             session={session}
             allSessions={state.sessions}
+            explorationPaths={state.explorationPaths}
             progress={state.progress}
             run={run}
             busy={busy || !!session.pending}

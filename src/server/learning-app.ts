@@ -1,3 +1,4 @@
+import { resolveQuestion } from "./question-intake";
 import { verifyGrounding, KnowledgeIntegrityError } from "../domain/curriculum";
 import { getAllFinanceNodes, getFinanceCatalog } from "./finance-pack";
 import { declaredGrounding, verifyFrozenTask } from "./retrieval/local";
@@ -62,6 +63,10 @@ const requestSchema = z
   .object({
     action: z.enum([
       "create",
+      "continue",
+      "expose_scaffold",
+      "resume_practice",
+      "resolve_question",
       "diagnose",
       "refresh_guide",
       "story",
@@ -141,6 +146,7 @@ export function learningState(
     curriculum: getFinanceCatalog(),
     progress: deriveLearnerProgress(allNodes, rawSessions),
     sessions: rawSessions.map(publicSession),
+    explorationPaths: Object.fromEntries(rawSessions.flatMap(s => s.continuation ? [[s.id, s.continuation] as const] : [])),
     legacy: {
       sessions: legacy.sessions,
       attempts: legacy.attempts,
@@ -172,6 +178,40 @@ export async function learningAction(
     zhihu: ZhihuDiscoveryResult | undefined,
     zhihuSearch: ZhihuSearchResult | undefined,
     zhihuAnswers: ZhihuAnswerSummaryResult | undefined;
+  if (action === "resolve_question") {
+    const intake = await resolveQuestion(
+      String(input.topic ?? ""),
+      owner,
+      env,
+      usage,
+      generate,
+      signal,
+    );
+    return { state: learningState(db, usage, env, archive, owner), intake };
+  }
+  if (["record_judgment", "continue"].includes(action) && input.clue) {
+    const session = db.get(owner, id!);
+    if (!session.originQuestion)
+      throw new LearningRuleError("本轮缺少知乎原问题。");
+    const clue = z
+      .object({
+        answerUrl: z.string(),
+        summary: z.string(),
+        questionUrl: z.literal(session.originQuestion.url),
+      })
+      .parse(input.clue);
+    const answers = await fetchZhihuAnswerSummaries({
+      questionUrl: clue.questionUrl,
+      env,
+    });
+    const cited = answers.items.find(
+      (item) => item.url === clue.answerUrl && item.summary === clue.summary,
+    );
+    if (!cited)
+      throw new LearningRuleError(
+        "这条摘要暂时无法核对，请重新读取原帖或单独保存你的判断。",
+      );
+  }
   if (action === "zhihu_discover") {
     const query =
       typeof input.query === "string" && input.query.trim()
@@ -386,6 +426,7 @@ export async function learningAction(
       interest: session.topic,
       preferences: { ...session.preferences, locale: "zh-CN" },
       goal: session.plan,
+      inquiry: {question:session.originQuestion?.title || session.topic, demand:session.intakeDemand},
       diagnostic: session.diagnosis,
       guide: session.guide,
       practiceTurns: session.turns,
@@ -427,6 +468,7 @@ export async function learningAction(
             availableResources: session.grounding?.resources || [],
             curriculum: session.grounding?.node || null,
             goal: session.plan,
+            inquiry: {question:session.originQuestion?.title || session.topic, demand:session.intakeDemand},
             practice:
               session.grounding?.node.id === "FIN-PROFIT"
                 ? {
@@ -555,6 +597,7 @@ export async function learningAction(
         {
           stage: "transfer",
           goal: session.plan,
+      inquiry: {question:session.originQuestion?.title || session.topic, demand:session.intakeDemand},
           preferences: session.preferences,
           practicedTask: origin,
           storyContext,
@@ -593,6 +636,7 @@ export async function learningAction(
         generatedTransferReviewSchema,
         {
           goal: session.plan,
+      inquiry: {question:session.originQuestion?.title || session.topic, demand:session.intakeDemand},
           availableResources: used?.resources || [],
           curriculum: used?.node || null,
           practice: db.transferOrigin(owner, session),

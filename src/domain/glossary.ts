@@ -13,6 +13,7 @@ const wiki = (slug: string) =>
   `https://zh.wikipedia.org/wiki/${encodeURIComponent(slug)}`;
 
 export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
+  {id:"inventory",term:"存货",en:"Inventory",aliases:["库存"],brief:"企业持有以备出售或用于生产的商品和材料。",example:"例如批发商库房里尚未售出的商品。",wikiUrl:wiki("存货")},
   {
     id: "daily-reset",
     term: "单日复位",
@@ -294,4 +295,25 @@ export function extractGlossaryTerms(texts: string[], limit = 5): GlossaryEntry[
     }
   }
   return found;
+}
+
+const exactTerms = new Map(
+  GLOSSARY_ENTRIES.flatMap((entry) =>
+    [entry.term, ...(entry.term === "存货" ? ["库存"] : [])]
+      .filter((label) => label.length >= 2)
+      .map((label) => [label, entry] as const),
+  ),
+);
+const escapedTerms = [...exactTerms.keys()]
+  .sort((a, b) => b.length - a.length)
+  .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+const textTokens = new RegExp(
+  "(【[^【】]{1,28}】|" + escapedTerms.join("|") + ")",
+  "g",
+);
+export function glossaryTokens(text: string) {
+  return text.split(textTokens);
+}
+export function exactGlossary(label: string) {
+  return exactTerms.get(label);
 }

@@ -1,3 +1,4 @@
+import {connectionCriterion,workingCapitalNode,type AnswerClue,type Continuation} from "./continuous-exploration";
 import type { Grounding } from "./curriculum";
 import { financeResourceNote, publicGrounding } from "./provenance";
 import {
@@ -415,12 +416,18 @@ export type PracticeTurn = {
   at: number;
 };
 export type JudgmentRevision = {
+  clue?: AnswerClue;
   id: string;
   stageLabel: string;
   text: string;
   at: number;
 };
 export type Session = {
+  continuation?: Continuation;
+  workingCapitalInputs?: {receivables:number;inventory:number};
+  exposedTaskId?: string;
+  intakeDemand?: string;
+  intakeCandidates?: string[];
   grounding?: Grounding;
   guideSourceIds?: string[];
   originQuestion?: ZhihuLink | null;
@@ -742,6 +749,28 @@ export function evaluateStructuredChoices(
           : "对照上方红色差异项理清误区，再换一道新题重新检验。",
   };
 }
+function verifiedConnectionQuote(s: Session) {
+  for (const attempt of s.attempts) {
+    if (
+      attempt.task.grounding?.node.id !== workingCapitalNode ||
+      !attempt.task.grounding.node.rubric.criteria.some(
+        (c) => c.id === connectionCriterion,
+      ) ||
+      !attempt.assessment?.eligible ||
+      attempt.assisted ||
+      attempt.scaffoldOpened ||
+      !s.evidence.some((e) => e.attemptId === attempt.id)
+    )
+      continue;
+    const criterion = attempt.assessment.criteria.find(
+      (c) => c.id === connectionCriterion && c.status === "met",
+    );
+    const quote = criterion?.quote.trim();
+    if (quote && (attempt.learnerProse || attempt.text).includes(quote))
+      return quote;
+  }
+  return null;
+}
 export function publicSession(s: Session) {
   const currentGrounding = ["submitted", "complete"].includes(s.stage)
     ? s.attempts.at(-1)?.task.grounding
@@ -751,6 +780,12 @@ export function publicSession(s: Session) {
         ? { ...s.grounding, declaredSourceIds: s.guideSourceIds }
         : undefined;
   return {
+    hasSavedJudgment: Boolean(s.judgmentHistory?.length),
+    connectionQuote: verifiedConnectionQuote(s),
+    continuationFromId: s.continuation?.fromId || null,
+    continuation: s.stage === "independent" ? null : s.continuation || null,
+    workingCapitalInputs: s.stage==="practice" ? s.workingCapitalInputs || null : null,
+    scaffoldSeen: Boolean(s.task && s.exposedTaskId === s.task.id),
     sources: publicGrounding(currentGrounding),
     nodeId: s.grounding?.node.id || null,
     readingBrief: s.grounding?.node.readingBrief || null,

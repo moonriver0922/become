@@ -10,7 +10,7 @@ import {
   type Grounding,
 } from "../../domain/curriculum";
 const segmenter = new Intl.Segmenter("zh", { granularity: "word" });
-const tokenize = (text: string) =>
+export const tokenize = (text: string) =>
   [...segmenter.segment(text.normalize("NFKC").toLowerCase())]
     .filter((s) => s.isWordLike)
     .map((s) => s.segment);

@@ -30,7 +30,7 @@ export default function TaskMaterial({
                   <tr key={i}>
                     <th scope="row">{i + 1}</th>
                     <td>
-                      <HighlightedText text={segment} />
+                      <HighlightedText text={segment} neutral/>
                     </td>
                   </tr>
                 ))}
@@ -39,7 +39,7 @@ export default function TaskMaterial({
           </div>
         ) : (
           <blockquote className="task-quote-card">
-            <HighlightedText text={material} />
+            <HighlightedText text={material} neutral/>
           </blockquote>
         ))}
       {tables.map((table, index) => (
@@ -50,7 +50,7 @@ export default function TaskMaterial({
               <tr>
                 {table.columns.map((column, i) => (
                   <th key={i} scope="col">
-                    {column}
+                    <HighlightedText text={column} neutral/>
                   </th>
                 ))}
               </tr>
@@ -59,7 +59,7 @@ export default function TaskMaterial({
               {table.rows.map((row, i) => (
                 <tr key={i}>
                   {row.map((cell, j) => (
-                    <td key={j}>{cell}</td>
+                    <td key={j}><HighlightedText text={cell} neutral/></td>
                   ))}
                 </tr>
               ))}

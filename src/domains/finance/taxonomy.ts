@@ -1,3 +1,4 @@
+import { questionsForConcept, registeredQuestion } from "./question-registry";
 // Top-Down Finance Knowledge Taxonomy, Typed Knowledge Relations & Zhihu Bidirectional Mapping (D-036 v1.1).
 // IMPORTANT LEGAL BOUNDARY: External textbook coordinates (OpenStax / CFA) are strictly human-consulted
 // bibliography pointers. Zero textbook prose, excerpts, or diagrams are ingested into runtime LLM context.
@@ -92,7 +93,11 @@ export const FINANCE_PILLARS: FinancePillar[] = [
 
 // Honest v1 MVP coverage registry: 12 active runtime nodes + 4 explicitly labeled planned structural bridges.
 // Does NOT claim to be a complete Finance curriculum; Pillar 01 is the first continuous problem-network focus.
-export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
+function relatedQuestion(id: string) {
+  const question = registeredQuestion(id);
+  return { zhihuTitle: question.title, zhihuUrl: question.url };
+}
+const modules: FinanceTaxonomyModule[] = [
   {
     id: "FIN-OWNERSHIP",
     pillarId: "corporate-finance",
@@ -102,16 +107,6 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
     coreQuestion: "为什么市值更高的公司，单股股价反而可能更低？",
     capabilityGoal: "区分每股价格与整体股权体量，不被绝对股价高低误导。",
     bibliographyCoordinate: "OpenStax Principles of Finance Ch.2 & Ch.11 · CFA Equity",
-    primaryZhihu: {
-      title: "为什么市值高的公司反而股价低？",
-      url: "https://www.zhihu.com/question/412200071",
-    },
-    secondaryZhihu: [
-      {
-        title: "公司市值与股价之间有什么关系？为什么有这些关系？",
-        url: "https://www.zhihu.com/question/477347222",
-      },
-    ],
     relations: [
       {
         type: "extension",
@@ -119,8 +114,7 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
         targetTitle: "权责发生制与现金流",
         targetStatus: "active",
         bridgePrompt: "看清股权体量之后，账面赚到的利润何时才变成真正可支配的现金？",
-        zhihuTitle: "净利润较高，为何现金流却表现不佳？",
-        zhihuUrl: "https://www.zhihu.com/question/1920461239680739034",
+        ...relatedQuestion("1920461239680739034"),
       },
       {
         type: "extension",
@@ -141,16 +135,6 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
     capabilityGoal: "分清权责发生制利润与现金及现金等价物流动，结合三表与偿付边界做经营判断。",
     bibliographyCoordinate:
       "OpenStax Principles of Finance Ch.4 & Ch.5 · CFA Level I FSA",
-    primaryZhihu: {
-      title: "净利润较高，为何现金流却表现不佳？",
-      url: "https://www.zhihu.com/question/1920461239680739034",
-    },
-    secondaryZhihu: [
-      {
-        title: "如何从净利润调节为经营活动现金流？",
-        url: "https://www.zhihu.com/question/1905940826376372372",
-      },
-    ],
     relations: [
       {
         type: "extension",
@@ -158,8 +142,7 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
         targetTitle: "营运资本与现金转换周期",
         targetStatus: "planned_next",
         bridgePrompt: "如果利润没变成现金，钱究竟压在了应收账款还是存货里？",
-        zhihuTitle: "如何从净利润调节为经营活动现金流？",
-        zhihuUrl: "https://www.zhihu.com/question/1905940826376372372",
+        ...relatedQuestion("1905940826376372372"),
       },
       {
         type: "application",
@@ -167,17 +150,15 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
         targetTitle: "高股息派息可持续性",
         targetStatus: "active",
         bridgePrompt: "行情页写着高股息，背后的自由现金流真的撑得住长期分红吗？",
-        zhihuTitle: "普通人靠高股息股票吃分红养老，现实可行吗？",
-        zhihuUrl: "https://www.zhihu.com/question/2089280469854581151",
+        ...relatedQuestion("2089280469854581151"),
       },
       {
-        type: "prerequisite",
+        type: "application",
         targetId: "FIN-OWNERSHIP",
         targetTitle: "股权所有权与总市值",
         targetStatus: "active",
-        bridgePrompt: "回到起点：股东持有的到底是对公司哪部分权益的索取权？",
-        zhihuTitle: "为什么市值高的公司反而股价低？",
-        zhihuUrl: "https://www.zhihu.com/question/412200071",
+        bridgePrompt: "看过企业赚到和收到的钱之后，怎样理解股东持有的权益？",
+        ...relatedQuestion("412200071"),
       },
     ],
   },
@@ -191,10 +172,6 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
     capabilityGoal: "追踪资金在应收账款、存货与应付账款之间的占压与周转节奏。",
     bibliographyCoordinate:
       "OpenStax Principles of Finance Ch.5, Ch.6 & Ch.19 · CFA FSA",
-    primaryZhihu: {
-      title: "如何从净利润调节为经营活动现金流？",
-      url: "https://www.zhihu.com/question/1905940826376372372",
-    },
     relations: [
       {
         type: "prerequisite",
@@ -202,8 +179,7 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
         targetTitle: "权责发生制与现金流",
         targetStatus: "active",
         bridgePrompt: "先弄清利润确认与现金收付的时间差。",
-        zhihuTitle: "净利润较高，为何现金流却表现不佳？",
-        zhihuUrl: "https://www.zhihu.com/question/1920461239680739034",
+        ...relatedQuestion("1920461239680739034"),
       },
       {
         type: "extension",
@@ -274,8 +250,7 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
         targetTitle: "权责发生制与现金流",
         targetStatus: "active",
         bridgePrompt: "先审视净利润本身的质量与现金含金量。",
-        zhihuTitle: "净利润较高，为何现金流却表现不佳？",
-        zhihuUrl: "https://www.zhihu.com/question/1920461239680739034",
+        ...relatedQuestion("1920461239680739034"),
       },
       {
         type: "extension",
@@ -283,8 +258,7 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
         targetTitle: "市盈率与周期估值陷阱",
         targetStatus: "active",
         bridgePrompt: "拿每股价格除以每股收益，低市盈率就一定便宜吗？",
-        zhihuTitle: "PE 几乎是最常见的估值手段，但哪些行业根本不适合用 PE 估值？为什么？",
-        zhihuUrl: "https://www.zhihu.com/question/1948394179483886989",
+        ...relatedQuestion("1948394179483886989"),
       },
     ],
   },
@@ -298,16 +272,6 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
     capabilityGoal: "识别周期高点盈利、基本面恶化与口径失真导致的低估值幻觉。",
     bibliographyCoordinate:
       "OpenStax Principles of Finance Ch.6 & Ch.11 · CFA Equity",
-    primaryZhihu: {
-      title: "PE 几乎是最常见的估值手段，但哪些行业根本不适合用 PE 估值？为什么？",
-      url: "https://www.zhihu.com/question/1948394179483886989",
-    },
-    secondaryZhihu: [
-      {
-        title: "如果买入市盈率足够低，分红率足够高的股票，并长期持有，是不是能做到稳赚不赔？",
-        url: "https://www.zhihu.com/question/2076955063067620627",
-      },
-    ],
     relations: [
       {
         type: "prerequisite",
@@ -322,8 +286,7 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
         targetTitle: "资产相关性与组合分散",
         targetStatus: "active",
         bridgePrompt: "单只低估值个股可能踩雷，分散持有就能自动消除风险吗？",
-        zhihuTitle: "在股市中，集中投资，还是分散投资哪个更可靠？",
-        zhihuUrl: "https://www.zhihu.com/question/2091545901735076277",
+        ...relatedQuestion("2091545901735076277"),
       },
     ],
   },
@@ -336,16 +299,6 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
     coreQuestion: "行情页写着股息率 8%，买进去靠分红养老靠谱吗？",
     capabilityGoal: "分清除权除息机制、历史股息率滞后性与自由现金流对分红的支撑边界。",
     bibliographyCoordinate: "OpenStax Principles of Finance Ch.11 · CFA Equity",
-    primaryZhihu: {
-      title: "普通人靠高股息股票吃分红养老，现实可行吗？",
-      url: "https://www.zhihu.com/question/2089280469854581151",
-    },
-    secondaryZhihu: [
-      {
-        title: "靠高股息股票吃利息，真的适合普通人吗？",
-        url: "https://www.zhihu.com/question/2085172189242844834",
-      },
-    ],
     relations: [
       {
         type: "prerequisite",
@@ -353,8 +306,7 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
         targetTitle: "权责发生制与现金流",
         targetStatus: "active",
         bridgePrompt: "高分红离不开真实经营现金流，而不是账面利润数字。",
-        zhihuTitle: "净利润较高，为何现金流却表现不佳？",
-        zhihuUrl: "https://www.zhihu.com/question/1920461239680739034",
+        ...relatedQuestion("1920461239680739034"),
       },
       {
         type: "application",
@@ -362,8 +314,7 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
         targetTitle: "市盈率与周期估值陷阱",
         targetStatus: "active",
         bridgePrompt: "周期顶部常同时出现低 PE 与高历史股息率，如何识别？",
-        zhihuTitle: "如果买入市盈率足够低，分红率足够高的股票，并长期持有，是不是能做到稳赚不赔？",
-        zhihuUrl: "https://www.zhihu.com/question/2076955063067620627",
+        ...relatedQuestion("2076955063067620627"),
       },
     ],
   },
@@ -377,17 +328,6 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
     capabilityGoal: "理解市场利率与存量债券价格的反向关系，以及久期对波动幅度的放大效应。",
     bibliographyCoordinate:
       "OpenStax Principles of Finance Ch.10 & Ch.12 · CFA Fixed Income",
-    primaryZhihu: {
-      title:
-        "请问可否通俗易懂的讲一下，债券基金的涨跌和什么有关系么？低风险的债券基金有可能损失本金么？",
-      url: "https://www.zhihu.com/question/429046614",
-    },
-    secondaryZhihu: [
-      {
-        title: "买了债基，去年赚了一点，今年一直在跌，今年债基怎么跌的这么厉害？",
-        url: "https://www.zhihu.com/question/13568758900",
-      },
-    ],
     relations: [
       {
         type: "prerequisite",
@@ -402,8 +342,7 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
         targetTitle: "资产相关性与组合分散",
         targetStatus: "active",
         bridgePrompt: "当股债在不同通胀周期下同涨同跌时，组合分散会怎样变化？",
-        zhihuTitle: "在股市中，集中投资，还是分散投资哪个更可靠？",
-        zhihuUrl: "https://www.zhihu.com/question/2091545901735076277",
+        ...relatedQuestion("2091545901735076277"),
       },
     ],
   },
@@ -424,8 +363,7 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
         targetTitle: "基金费率与复利拖累",
         targetStatus: "active",
         bridgePrompt: "除了震荡损耗，长期持有基金还存在哪些容易被忽略的复利摩擦？",
-        zhihuTitle: "主动型基金和指数基金有什么区别？",
-        zhihuUrl: "https://www.zhihu.com/question/1909843112479659814",
+        ...relatedQuestion("1909843112479659814"),
       },
     ],
   },
@@ -439,16 +377,6 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
     capabilityGoal: "量化年化费率在长期复利中的累积侵蚀，区分显性申购费与持续运作费率。",
     bibliographyCoordinate:
       "OpenStax Principles of Finance Ch.12 & Ch.15 · CFA Portfolio",
-    primaryZhihu: {
-      title: "主动型基金和指数基金有什么区别？",
-      url: "https://www.zhihu.com/question/1909843112479659814",
-    },
-    secondaryZhihu: [
-      {
-        title: "指数基金和主动型基金你选哪个？",
-        url: "https://www.zhihu.com/question/4514344926",
-      },
-    ],
     relations: [
       {
         type: "prerequisite",
@@ -456,8 +384,7 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
         targetTitle: "通胀与费雪实际利率",
         targetStatus: "active",
         bridgePrompt: "把费率摩擦与通胀侵蚀合起来看，真实到手复利还剩多少？",
-        zhihuTitle: "为什么很多人拼命存钱，却越存越穷，这个悖论的底层是什么？",
-        zhihuUrl: "https://www.zhihu.com/question/2041616947498963589",
+        ...relatedQuestion("2041616947498963589"),
       },
     ],
   },
@@ -471,10 +398,6 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
     capabilityGoal: "区分名义利率与实际利率，用精确费雪公式评估长期购买力变化。",
     bibliographyCoordinate:
       "OpenStax Principles of Finance Ch.3 & Economics 3e Ch.22 · CFA Economics",
-    primaryZhihu: {
-      title: "为什么很多人拼命存钱，却越存越穷，这个悖论的底层是什么？",
-      url: "https://www.zhihu.com/question/2041616947498963589",
-    },
     relations: [
       {
         type: "application",
@@ -529,8 +452,7 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
         targetTitle: "通胀与费雪实际利率",
         targetStatus: "active",
         bridgePrompt: "从本币购买力延伸到跨币种利差与汇率定价。",
-        zhihuTitle: "为什么很多人拼命存钱，却越存越穷，这个悖论的底层是什么？",
-        zhihuUrl: "https://www.zhihu.com/question/2041616947498963589",
+        ...relatedQuestion("2041616947498963589"),
       },
     ],
   },
@@ -551,8 +473,7 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
         targetTitle: "资产相关性与组合分散",
         targetStatus: "active",
         bridgePrompt: "看清为什么资产相关性才是决定分散有效性的核心变量。",
-        zhihuTitle: "在股市中，集中投资，还是分散投资哪个更可靠？",
-        zhihuUrl: "https://www.zhihu.com/question/2091545901735076277",
+        ...relatedQuestion("2091545901735076277"),
       },
     ],
   },
@@ -566,16 +487,6 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
     capabilityGoal: "区分持仓数量与相关性结构，理解分散能降低个股特质风险却无法消除系统性风险。",
     bibliographyCoordinate:
       "OpenStax Principles of Finance Ch.15 & Ch.20 · CFA Portfolio Management",
-    primaryZhihu: {
-      title: "在股市中，集中投资，还是分散投资哪个更可靠？",
-      url: "https://www.zhihu.com/question/2091545901735076277",
-    },
-    secondaryZhihu: [
-      {
-        title: "投资应该分散还是集中？",
-        url: "https://www.zhihu.com/question/1966604646811406346",
-      },
-    ],
     relations: [
       {
         type: "prerequisite",
@@ -593,14 +504,19 @@ export const FINANCE_TAXONOMY_MODULES: FinanceTaxonomyModule[] = [
         targetTitle: "市盈率与周期估值陷阱",
         targetStatus: "active",
         bridgePrompt: "理解权益资产估值与周期波动的风险源。",
-        zhihuTitle: "PE 几乎是最常见的估值手段，但哪些行业根本不适合用 PE 估值？为什么？",
-        zhihuUrl: "https://www.zhihu.com/question/1948394179483886989",
+        ...relatedQuestion("1948394179483886989"),
       },
     ],
   },
 ];
 
 // Pillar 01 continuous problem-driven exploration chain (v1.1 focus).
+export const FINANCE_TAXONOMY_MODULES = modules.map(module => {
+  const questions = questionsForConcept(module.id);
+  const primaryZhihu = questions.find(q => q.role === "hook");
+  return { ...module, primaryZhihu, secondaryZhihu: questions.filter(q => q !== primaryZhihu) };
+});
+
 export const PILLAR_01_EXPLORATION_CHAIN = [
   "FIN-OWNERSHIP",
   "FIN-PROFIT",
@@ -707,14 +623,8 @@ export function matchZhihuUrlToModule(
   const match = rawInput.match(/https:\/\/www\.zhihu\.com\/question\/(\d+)/);
   if (!match) return null;
   const canonical = `https://www.zhihu.com/question/${match[1]}`;
-  for (const mod of FINANCE_TAXONOMY_MODULES) {
-    if (mod.status !== "active") continue;
-    if (mod.primaryZhihu?.url === canonical) {
-      return { module: mod, matchedUrl: canonical };
-    }
-    if (mod.secondaryZhihu?.some((q) => q.url === canonical)) {
-      return { module: mod, matchedUrl: canonical };
-    }
-  }
-  return null;
+  const available = FINANCE_TAXONOMY_MODULES.filter(m => m.status === "active" || m.id === "FIN-BALANCE-WC");
+  const module = available.find(m => m.primaryZhihu?.url === canonical)
+    || available.find(m => m.secondaryZhihu.some(q => q.url === canonical));
+  return module ? { module, matchedUrl: canonical } : null;
 }

@@ -1,4 +1,6 @@
 "use client";
+import { ContinueLearning } from "./ExplorationPath";
+import type { AnswerClue } from "../../src/domain/continuous-exploration";
 import { useEffect, useRef, useState } from "react";
 import {
   detectProfitIntuitionPosture,
@@ -325,17 +327,18 @@ export function ProfitPracticeBeat({
   // Lightweight entry-routing heuristic from Beat 1 intuition (no visible mode buttons)
   const posture = detectProfitIntuitionPosture(s.diagnosis);
   const initialMode: ProfitSandboxMode =
-    posture === "lag_aware" ? "default_200" : "credit_90d";
+    s.continuation?.activity === "default_200" || (!s.continuation && posture === "lag_aware") ? "default_200" : "credit_90d";
 
   const [mode, setMode] = useState<ProfitSandboxMode>(initialMode);
   const [collectedWan, setCollectedWan] = useState<number>(0);
   const [hasDragged, setHasDragged] = useState(false);
   const [showTheory, setShowTheory] = useState(false);
   const latestSavedJudgment =
-    s.judgmentHistory && s.judgmentHistory.length > 1
+    s.judgmentHistory.length && s.judgmentHistory.at(-1)?.stageLabel !== "第一次尝试"
       ? s.judgmentHistory.at(-1)!.text
       : "";
   const [judgment, setJudgment] = useState(s.draft || latestSavedJudgment || "");
+  const [clue,setClue]=useState<AnswerClue|null>(null);
   const [savedToast, setSavedToast] = useState("");
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [showZhihu, setShowZhihu] = useState(posture === "lag_aware");
@@ -408,11 +411,13 @@ export function ProfitPracticeBeat({
     const label =
       customStageLabel ||
       (showZhihu ? "对照知乎讨论后" : MODE_STAGE_LABEL[mode]);
-    await run("record_judgment", s.id, {
+    const saved = await run("record_judgment", s.id, {
       text: clean,
+      ...(clue ? {clue}:{}),
       stageLabel: label,
       exploredMode: `${mode}:${sandbox.collectedWan}万`,
     });
+    if (saved === false) return;
     setSavedToast("已记入你的判断演变");
     setTimeout(() => setSavedToast(""), 2400);
   }
@@ -483,12 +488,8 @@ export function ProfitPracticeBeat({
 
   function citeZhihuClue(idx: number) {
     markModeExplored(`zhihu:对照公开回答${idx + 1}`);
-    const prefix = `（对照知乎公开回答 ${idx + 1} 后补充）`;
-    if (!judgment.includes(prefix)) {
-      setJudgment((prev) =>
-        prev.trim() ? `${prev.trim()}\n${prefix}` : prefix,
-      );
-    }
+    const answer=debate?.items[idx];
+    if(answer && s.originQuestion) setClue({questionUrl:s.originQuestion.url,answerUrl:answer.url,summary:answer.summary});
     const el = document.getElementById("profit-working-judgment");
     el?.focus();
   }
@@ -496,11 +497,13 @@ export function ProfitPracticeBeat({
   async function saveAndExitCalmly() {
     const clean = judgment.trim();
     if (clean) {
-      await run("record_judgment", s.id, {
+      const saved = await run("record_judgment", s.id, {
+        ...(clue ? {clue}:{}),
         text: clean,
         stageLabel: showZhihu ? "对照知乎讨论后" : MODE_STAGE_LABEL[mode],
         exploredMode: `${mode}:${sandbox.collectedWan}万`,
       });
+      if (saved === false) return;
     }
     onFinishToExplore?.();
   }
@@ -510,9 +513,10 @@ export function ProfitPracticeBeat({
     setAdvancing(true);
     try {
       const cleanDraft = judgment.trim();
-      await run("record_judgment", s.id, {
+      const saved = await run("record_judgment", s.id, {
         ...(cleanDraft
           ? {
+              ...(clue ? {clue}:{}),
               text: cleanDraft,
               stageLabel: showZhihu
                 ? "对照知乎讨论后"
@@ -521,15 +525,17 @@ export function ProfitPracticeBeat({
           : {}),
         exploredMode: `${mode}:${sandbox.collectedWan}万`,
       });
+      if (saved === false) return;
       if (s.turns.length === 0) {
         const recordText = cleanDraft
           ? `当前推演：${profitSandboxSummary(sandbox)}\n\n${cleanDraft}`
           : `当前推演：${profitSandboxSummary(sandbox)}`;
-        await run("practice", s.id, {
+        const practiced = await run("practice", s.id, {
           practiceId: s.practiceId,
           text: recordText,
           skipCoach: true,
         });
+        if (practiced === false) return;
       }
       await run(useBackup ? "fallback_transfer" : "transfer", s.id);
     } finally {
@@ -882,11 +888,13 @@ export function ProfitPracticeBeat({
                 >
                   <span className="rev-stage">{rev.stageLabel}</span>
                   <p>{rev.text}</p>
+                  {rev.clue && <details><summary>这次用过的公开摘要</summary><p>{rev.clue.summary}</p><a href={rev.clue.answerUrl} target="_blank" rel="noreferrer">查看回答原文 ↗</a></details>}
                 </li>
               ))}
             </ol>
           )}
 
+          {clue && <p className="selected-clue">已选公开摘要 · {clue.summary} <a href={clue.answerUrl} target="_blank" rel="noreferrer">回答原文 ↗</a> <button type="button" className="text-button" onClick={()=>setClue(null)}>移除</button></p>}
           <label className="sr-only" htmlFor="profit-working-judgment">
             更新你对这个经营问题的判断
           </label>
@@ -962,6 +970,7 @@ export function ProfitPracticeBeat({
           )}
         </div>
       </section>
+      <ContinueLearning session={s} run={run} busy={busy} judgment={judgment} clue={clue}/>
     </div>
   );
 }
@@ -1522,6 +1531,7 @@ export function ProfitFinishDiaryBeat({
                 >
                   <span className="rev-stage">{rev.stageLabel}</span>
                   <p>{rev.text}</p>
+                  {rev.clue && <details><summary>这次用过的公开摘要</summary><p>{rev.clue.summary}</p><a href={rev.clue.answerUrl} target="_blank" rel="noreferrer">查看回答原文 ↗</a></details>}
                 </li>
               ))}
             </ol>
@@ -1571,14 +1581,14 @@ export function ProfitFinishDiaryBeat({
                     {RELATION_LABELS[rel.type]}
                   </span>
                   <span className="bridge-target-name">{rel.targetTitle}</span>
-                  {!isActiveTarget && (
+                  {rel.targetId === "FIN-BALANCE-WC" ? <span className="planned-mini-tag">已开放应收与存货练习</span> : !isActiveTarget && (
                     <span className="planned-mini-tag">规划枢纽</span>
                   )}
                 </div>
                 <strong>{rel.zhihuTitle || rel.bridgePrompt}</strong>
                 <span className="bridge-prompt-line">{rel.bridgePrompt}</span>
                 <div className="bridge-card-actions">
-                  {isActiveTarget ? (
+                  {rel.targetId === "FIN-BALANCE-WC" ? <button type="button" className="secondary" disabled={busy} onClick={()=>void run("continue",s.id,{followUp:rel.bridgePrompt})}>沿着这次判断继续 →</button> : isActiveTarget ? (
                     <button
                       type="button"
                       className="secondary"

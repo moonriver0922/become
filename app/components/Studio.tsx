@@ -20,6 +20,9 @@ import type { Run } from "./types";
 import Answer from "./Answer";
 import AssessmentResult from "./AssessmentResult";
 import ConceptExplorer, { HAS_CONCEPT_EXPLORER } from "./ConceptExplorer";
+import WorkingCapitalPractice from "./WorkingCapitalPractice";
+import {ContinueLearning,PersonalPathMap} from "./ExplorationPath";
+import {isPilotNode,workingCapitalNode,type Continuation} from "../../src/domain/continuous-exploration";
 import HighlightedText from "./HighlightedText";
 import type { ZhihuAnswerSummaryResult } from "../../src/server/zhihu/questions";
 import SourceDisclosure from "./SourceDisclosure";
@@ -52,11 +55,11 @@ function TaskCard({
 }) {
   return (
     <div className="task task-card-clean">
-      <h2 className="task-title">{task.title}</h2>
-      {task.context && <p className="task-context">{task.context}</p>}
+      <h2 className="task-title"><HighlightedText text={task.title} neutral/></h2>
+      {task.context && <p className="task-context"><HighlightedText text={task.context} neutral/></p>}
       <TaskMaterial material={task.material} tables={task.tables} />
       <div className="task-prompt-bar">
-        <p>{task.question}</p>
+        <p><HighlightedText text={task.question} neutral/></p>
       </div>
       {!hideNote && task.resourceNote && (
         <details className="task-note-disclosure">
@@ -738,7 +741,7 @@ function ScaffoldedIndependent({
                 <span className="radio-dot" aria-hidden="true">
                   {stance === opt ? "●" : "○"}
                 </span>
-                <span>{opt}</span>
+                <span><HighlightedText text={opt} neutral/></span>
               </button>
             ))}
           </div>
@@ -766,7 +769,7 @@ function ScaffoldedIndependent({
                   <span className="check-box-icon" aria-hidden="true">
                     {active ? "✓" : ""}
                   </span>
-                  <span>{opt.text}</span>
+                  <span><HighlightedText text={opt.text} neutral/></span>
                 </button>
               );
             })}
@@ -884,7 +887,10 @@ function ScaffoldedIndependent({
             <details
               className="path-a-scaffold"
               onToggle={(e) => {
-                if (e.currentTarget.open) setScaffoldOpened(true);
+                if (e.currentTarget.open && !s.scaffoldSeen) {
+                  setScaffoldOpened(true);
+                  void run("expose_scaffold",s.id,{taskId:task.id});
+                }
               }}
             >
               <summary>暂时没头绪？展开几个争议观点帮我找切入点</summary>
@@ -892,7 +898,7 @@ function ScaffoldedIndependent({
                 <p className="subtle">
                   你可以借下面的观点理顺切入点；展开参考后无论直接勾选还是整理成自己的话，都会获得完整点评并如实记为「参考观点后完成」（如需纯独立能力证据，之后可一键换一道未曝光的新情境）。
                 </p>
-                {structuredScaffold}
+                {s.scaffoldSeen ? structuredScaffold : <span role="status">正在记录本次参考…</span>}
               </div>
             </details>
           )}
@@ -951,6 +957,7 @@ function ScaffoldedIndependent({
 export default function Studio({
   session: s,
   allSessions,
+  explorationPaths,
   progress,
   run,
   busy,
@@ -960,9 +967,12 @@ export default function Studio({
   onFinishToExplore,
   onOpenGrowth,
   onStartNode,
+  onOpenSession,
 }: {
+  onOpenSession?: (id:string)=>void;
   session: PublicSession;
   allSessions?: PublicSession[];
+  explorationPaths?: Record<string,Continuation>;
   progress?: LearnerProgressSummary;
   run: Run;
   busy: boolean;
@@ -1025,7 +1035,7 @@ export default function Studio({
           ? "evaluate"
           : null;
 
-  const echoQuestion = s.targetQuestion || s.originQuestion;
+  const echoQuestion = s.originQuestion || s.targetQuestion;
   const autoDraft =
     a && !a.contribution.text
       ? buildZhihuDraft({
@@ -1047,7 +1057,7 @@ export default function Studio({
   const isProfitPracticeSpace = s.nodeId === "FIN-PROFIT";
   const knowledgeCoordinate = formatKnowledgeCoordinate(s.nodeId);
   const hasReferenceDrawer = Boolean(
-    !isProfitPracticeSpace &&
+    !isProfitPracticeSpace && !(s.stage === "independent" && isPilotNode(s.nodeId)) &&
       (s.originQuestion ||
         s.sources ||
         (s.readingBrief && s.stage !== "independent")),
@@ -1060,6 +1070,11 @@ export default function Studio({
         (isProfitPracticeSpace ? " practice-space-studio" : "")
       }
     >
+      {(isPilotNode(s.nodeId) || s.continuation) && !["independent","submitted"].includes(s.stage) && <div className="question-origin">
+        {s.originQuestion && <a href={s.originQuestion.url} target="_blank" rel="noreferrer">{s.originQuestion.source==="user_pasted"?"你带来的知乎问题":"知乎原题"} · {s.originQuestion.title} ↗</a>}
+        {!s.originQuestion && <p>{s.topic}</p>}
+        {s.continuation && <><small>{s.continuation.reason}</small><blockquote>{s.continuation.judgment}</blockquote><h2>{s.continuation.followUp}</h2></>}
+      </div>}
       {(!isProfitPracticeSpace ||
         (s.stage !== "diagnostic" && s.stage !== "practice")) && (
         <div className="section-heading minimal-studio-head">
@@ -1285,7 +1300,7 @@ export default function Studio({
         ))}
 
       {s.stage === "practice" && s.guide &&
-        (isProfitPracticeSpace ? (
+        (s.nodeId === workingCapitalNode ? <WorkingCapitalPractice key={s.id} session={s} run={run} busy={busy} onFinish={onFinishToExplore}/> : isProfitPracticeSpace ? (
           <ProfitPracticeBeat
             session={s}
             run={run}
@@ -1423,7 +1438,7 @@ export default function Studio({
 
       {s.stage === "independent" && s.task && (
         <div className="panel">
-          {isProfitPracticeSpace ? (
+          {isPilotNode(s.nodeId) ? (
             <div className="challenge-boundary-banner" role="status">
               <strong>独立检验</strong>
               <span>
@@ -1458,7 +1473,7 @@ export default function Studio({
               lens={isProfitPracticeSpace ? null : s.mentalLens}
               personalSummary={isProfitPracticeSpace ? null : personalSummary}
               alwaysShowTools={isProfitPracticeSpace}
-              pathBFirst={isProfitPracticeSpace}
+              pathBFirst={isPilotNode(s.nodeId)}
               run={run}
               busy={busy}
             />
@@ -1489,6 +1504,7 @@ export default function Studio({
             >
               换一道新题
             </button>
+            {s.error && isPilotNode(s.nodeId) && s.mode!=="recall" && <button className="text-button" disabled={busy} onClick={()=>void run("resume_practice",s.id,{taskId:s.task!.id})}>结束这道检验，回到实践继续探索</button>}
             {s.error && hasBackupTransfer(s.nodeId) && (
               <button
                 type="button"
@@ -1518,6 +1534,12 @@ export default function Studio({
         </div>
       )}
 
+      {s.stage === "practice" && isPilotNode(s.nodeId) && s.judgmentHistory.length>0 && onOpenSession && <details><summary>在地图里看这次探索</summary><PersonalPathMap paths={explorationPaths} sessions={allSessions || [s]} open={onOpenSession}/></details>}
+      {s.stage === "complete" && isPilotNode(s.nodeId) && <>
+        <ContinueLearning session={s} run={run} busy={busy}/>
+        {onOpenSession && <PersonalPathMap paths={explorationPaths} sessions={allSessions || [s]} open={onOpenSession}/>}
+        {s.originQuestion && <p><a href={s.originQuestion.url} target="_blank" rel="noreferrer">带着我的判断，回知乎回答原问题 ↗</a></p>}
+      </>}
       {(s.stage === "submitted" || s.stage === "complete") && a && (
         <div className="panel">
           {a.assessment && quantized && (
@@ -1819,7 +1841,7 @@ function SavedText({
   value: string;
   savedValue: string;
   copied?: boolean;
-  save: (text: string) => Promise<void>;
+  save: (text: string) => Promise<void | false>;
   onCopy?: (liveText: string) => Promise<void>;
 }) {
   const [text, setText] = useState(value);

@@ -14,3 +14,5 @@ Started 2026-12-05 at 17:31 HKT. Codex began on clean `v2/self-complete-ux` at `
 | AC-03 | Proposed held-out real questions, contrasting histories, an inspectable edge, deletion, assistance, source-unavailable and optional next-day checks. Three invited learners and the two-of-three navigation criterion are suggestions. No human trial of the proposed features has occurred. |
 
 Verified 14 repository links in the proposal and both registered question addresses. On an isolated application export at `a95b59b`, 131/131 existing tests, production build with artifact privacy check, and typecheck passed. The concurrent `2e1e229` preview-host change belongs to a separate task. The release plan includes no application changes. At 17:34 HKT the handoff is ready for owner review of scope and success criteria.
+
+Owner accepted the proposal and authorized implementation on December 5 (“可以，开工”). Execution is tracked in task 005.

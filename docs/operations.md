@@ -61,3 +61,7 @@ Default local usage (`npm run dev` / `npm start`) remains strictly loopback-only
    - Runs Next.js production server on `127.0.0.1:3010` using isolated `.data/friend-preview/become.sqlite` (`.env.local` read-only by Next.js, `.data/become.sqlite` untouched).
    - Enforces `BECOME_INVITE_CODE` unlock via `/api/unlock`, sets an HMAC-SHA256 signed `HttpOnly` cookie assigning each friend an isolated `guest-*` owner namespace, locks Settings (`BECOME_LOCK_SETTINGS=1`, blocking `settings` and `models` server-side), enforces same-origin CSRF checks on `*.trycloudflare.com` (or `BECOME_ALLOWED_HOSTS`), and shares a single global daily call cap across all guests.
    - Pressing `Ctrl+C` tears down both `cloudflared` and the local preview server immediately.
+
+## Operating the two-node pilot
+
+Registered questions, guided activities and map history run locally. Resolving an unfamiliar title can consume one call from the shared daily limit. An unavailable classifier offers local candidate choices or general learning. Missing metadata on an unfamiliar URL prompts for the title. Live answer citations are checked against the official read-only answer summaries. If verification fails, the learner can remove the citation and save their judgment. The fixed backup challenge must pass the freshness check against the learner’s saved exposure history. When a fresh challenge is unavailable the guided activity remains accessible.

@@ -1,3 +1,6 @@
+import { knownLiveTitle } from "./zhihu/questions";
+import { isPilotNode, nextInvestigation, workingCapitalNode } from "../domain/continuous-exploration";
+import { workingCapitalGuide } from "../domains/finance/working-capital";
 import { snapshotHash } from "../domain/curriculum";
 import { financeResourceNote } from "../domain/provenance";
 import { selectFinanceNode } from "./finance-pack";
@@ -43,6 +46,21 @@ const uid = () => randomUUID();
 const content = z.string().trim().min(1).max(16000);
 const hash = (v: unknown) =>
   createHash("sha256").update(JSON.stringify(v)).digest("hex");
+function parseClue(value: unknown, session: Session) {
+  return value
+    ? z
+        .object({
+          questionUrl: z.literal(session.originQuestion?.url || "missing"),
+          answerUrl: z
+            .url()
+            .regex(
+              /^https:\/\/www\.zhihu\.com\/(?:question\/\d+\/answer|answer)\/\d+\/?$/,
+            ),
+          summary: z.string().trim().min(1).max(240),
+        })
+        .parse(value)
+    : undefined;
+}
 type Result = { id: string; attemptId?: string; turnId?: string };
 export class LearningStore {
   private db: DatabaseSync;
@@ -94,11 +112,11 @@ export class LearningStore {
       return s;
     });
   }
-  exposures(owner: string) {
-    return this.list(owner)
+  exposures(owner: string, fullHistory = false) {
+    const ordered = this.list(owner)
       .flatMap((s) => s.exposures)
-      .sort((a, b) => a.model.at - b.model.at)
-      .slice(-30);
+      .sort((a, b) => a.model.at - b.model.at);
+    return fullHistory ? ordered : ordered.slice(-30);
   }
   transferOrigin(owner: string, s: Session) {
     if (s.guide) {
@@ -229,6 +247,139 @@ export class LearningStore {
       runs: [],
     };
   }
+  private recordJudgment(
+    s: Session,
+    text: string,
+    stageLabel: string,
+    source: unknown,
+  ) {
+    const clue = parseClue(source, s);
+    const history = s.judgmentHistory || [];
+    const last = history.at(-1);
+    if (
+      last?.text === text &&
+      (!clue ||
+        (last.clue?.answerUrl === clue.answerUrl &&
+          last.clue.summary === clue.summary))
+    )
+      return last.id;
+    const revision = {
+      id: uid(),
+      at: this.now(),
+      text,
+      stageLabel,
+      ...(clue ? { clue } : {}),
+    };
+    s.judgmentHistory = [...history, revision].slice(-16);
+    return revision.id;
+  }
+  private createSession(input: Record<string, unknown>) {
+    const grounding =
+      input.nodeId === undefined ? undefined : selectFinanceNode(input.nodeId);
+    const s = this.fresh(
+      grounding?.node.name || String(input.topic || ""),
+      input.preferences || {},
+    );
+    if (grounding) {
+      s.grounding = grounding;
+      const packQuestions = grounding.node.zhihuQuestions || [];
+      const requestedUrl =
+        typeof input.questionUrl === "string" ? input.questionUrl : null;
+      const matchedQ =
+        (requestedUrl && packQuestions.find((q) => q.url === requestedUrl)) ||
+        packQuestions.find((q) => q.role === "hook") ||
+        packQuestions[0];
+      if (matchedQ) {
+        s.originQuestion = {
+          id: matchedQ.id,
+          title: matchedQ.title,
+          url: matchedQ.url,
+          source: matchedQ.source,
+          verifiedAt: matchedQ.verifiedAt,
+          reason: matchedQ.teaser,
+        };
+      }
+      if (input.instantStart === true && grounding.node.starterHook) {
+        const h = grounding.node.starterHook;
+        s.plan = {
+          title: h.hookHeadline,
+          goal: h.goal,
+          why: h.why,
+          minutes: s.preferences.minutes,
+          diagnosticQuestion: `${h.scenario}\n${h.prompt}`,
+          diagnosticChoice: {
+            scenario: h.scenario,
+            prompt: h.prompt,
+            optionA: h.optionA,
+            optionB: h.optionB,
+          },
+          assumptions: [],
+          tags: [grounding.node.id],
+        };
+        s.stage = "diagnostic";
+      }
+    } else {
+      const pasted = extractZhihuQuestionUrl(s.topic);
+      if (pasted) {
+        const qid = pasted.split("/").pop() || "custom";
+        s.originQuestion = {
+          id: `zhihu-${qid}`,
+          title: s.topic.replace(pasted, "").trim() || `知乎问题 #${qid}`,
+          url: pasted,
+          source: "user_pasted",
+          verifiedAt: new Date(this.now()).toISOString().slice(0, 10),
+        };
+      }
+    }
+    if (input.questionTitle && typeof input.questionUrl === "string") {
+      const url = extractZhihuQuestionUrl(input.questionUrl);
+      if (!url || url !== input.questionUrl)
+        throw Error("需要规范的知乎问题链接。");
+      const registered = grounding?.node.zhihuQuestions?.find(
+        (q) => q.url === url,
+      );
+      s.originQuestion = zhihuLinkSchema.parse({
+        id: "zhihu-" + url.split("/").pop(),
+        url,
+        title: registered?.title || knownLiveTitle(url) || input.questionTitle,
+        source: registered
+          ? "verified_seed"
+          : knownLiveTitle(url)
+            ? "live_api"
+            : "user_pasted",
+        verifiedAt:
+          registered?.verifiedAt ||
+          new Date(this.now()).toISOString().slice(0, 10),
+      });
+    }
+    if (typeof input.intakeTitle === "string" && !input.questionUrl) {
+      s.topic = content.max(1000).parse(input.intakeTitle);
+      s.originQuestion = null;
+    }
+    if (input.intakeCandidates)
+      s.intakeCandidates = z
+        .array(z.string().regex(/^FIN-[A-Z0-9-]+$/))
+        .max(2)
+        .parse(input.intakeCandidates);
+    if (typeof input.intakeDemand === "string")
+      s.intakeDemand = input.intakeDemand.slice(0, 80);
+    if (grounding?.node.id === workingCapitalNode) {
+      s.stage = "practice";
+      s.plan = {
+        title: grounding.node.name,
+        goal: grounding.node.objectives[0].description,
+        why: "追踪经营现金的去向",
+        minutes: s.preferences.minutes,
+        diagnosticQuestion: "这季利润变成了多少现金？",
+        assumptions: [],
+        tags: [workingCapitalNode],
+      };
+      s.guide = workingCapitalGuide(grounding);
+      s.guideSourceIds = grounding.resources.map((r) => r.id);
+      s.practiceId = uid();
+    }
+    return s;
+  }
   command(
     owner: string,
     op: string,
@@ -241,66 +392,7 @@ export class LearningStore {
         previous = this.previous(owner, op, fingerprint);
       if (previous) return previous;
       if (action === "create") {
-        const grounding =
-          input.nodeId === undefined
-            ? undefined
-            : selectFinanceNode(input.nodeId);
-        const s = this.fresh(
-          grounding?.node.name || String(input.topic || ""),
-          input.preferences || {},
-        );
-        if (grounding) {
-          s.grounding = grounding;
-          const packQuestions = grounding.node.zhihuQuestions || [];
-          const requestedUrl =
-            typeof input.questionUrl === "string" ? input.questionUrl : null;
-          const matchedQ =
-            (requestedUrl &&
-              packQuestions.find((q) => q.url === requestedUrl)) ||
-            packQuestions.find((q) => q.role === "hook") ||
-            packQuestions[0];
-          if (matchedQ) {
-            s.originQuestion = {
-              id: matchedQ.id,
-              title: matchedQ.title,
-              url: matchedQ.url,
-              source: matchedQ.source,
-              verifiedAt: matchedQ.verifiedAt,
-              reason: matchedQ.teaser,
-            };
-          }
-          if (input.instantStart === true && grounding.node.starterHook) {
-            const h = grounding.node.starterHook;
-            s.plan = {
-              title: h.hookHeadline,
-              goal: h.goal,
-              why: h.why,
-              minutes: s.preferences.minutes,
-              diagnosticQuestion: `${h.scenario}\n${h.prompt}`,
-              diagnosticChoice: {
-                scenario: h.scenario,
-                prompt: h.prompt,
-                optionA: h.optionA,
-                optionB: h.optionB,
-              },
-              assumptions: [],
-              tags: [grounding.node.id],
-            };
-            s.stage = "diagnostic";
-          }
-        } else {
-          const pasted = extractZhihuQuestionUrl(s.topic);
-          if (pasted) {
-            const qid = pasted.split("/").pop() || "custom";
-            s.originQuestion = {
-              id: `zhihu-${qid}`,
-              title: s.topic.replace(pasted, "").trim() || `知乎问题 #${qid}`,
-              url: pasted,
-              source: "user_pasted",
-              verifiedAt: new Date(this.now()).toISOString().slice(0, 10),
-            };
-          }
-        }
+        const s = this.createSession(input);
         this.insert(owner, s);
         const result = { id: s.id };
         this.remember(owner, op, fingerprint, result);
@@ -337,7 +429,47 @@ export class LearningStore {
           throw Error("请等待当前操作完成，或先停止。");
         s.pending = null;
         s.error = null;
-        if (action === "diagnose") {
+        if (input.workingCapitalInputs && ["continue","record_judgment"].includes(action) && s.stage==="practice" && s.grounding?.node.id===workingCapitalNode) {
+          const change = z.number().int().min(-30).max(60).multipleOf(5);
+          s.workingCapitalInputs = z.object({receivables:change,inventory:change}).parse(input.workingCapitalInputs);
+        }
+        if (action === "continue") {
+          const node = s.grounding?.node.id;
+          if (!isPilotNode(node) || !["practice", "complete"].includes(s.stage)) throw Error("请在实践或复盘时继续探索。");
+          const prompt = z.string().trim().max(600).parse(input.followUp ?? "");
+          const revision = s.judgmentHistory?.at(-1);
+          const attempt = s.stage === "complete" ? s.attempts.at(-1) : undefined;
+          const judgment = (typeof input.judgment === "string" && input.judgment.trim())
+            ? content.parse(input.judgment) : attempt?.learnerProse || revision?.text || s.diagnosis;
+          const revisionId = judgment ? this.recordJudgment(s,judgment,"继续探索前",input.clue) : null;
+          const next = nextInvestigation(node, judgment, prompt);
+          const existing = this.list(owner).find(child => child.continuation?.fromId === s.id && child.continuation.revisionId === revisionId && child.continuation.followUp === next.followUp);
+          if (existing) result.id = existing.id;
+          else {
+            const child = this.createSession({nodeId:next.node ?? undefined, topic: next.followUp, preferences:s.preferences, instantStart:true});
+            child.continuation = {fromId:s.id, revisionId, judgment, followUp:next.followUp, reason:next.reason, activity:next.activity};
+            if (next.node === node) child.originQuestion = s.originQuestion;
+            if (next.node && next.node !== workingCapitalNode) {
+              const entry = instantGuideForNode(next.node, judgment)!;
+              child.stage = "practice";
+              child.guide = guideSchema.parse(entry.guide);
+              child.guide.practice.criteria = child.grounding!.node.rubric.criteria;
+              child.guideSourceIds = declaredGrounding(child.grounding!, entry.sourceIds).declaredSourceIds;
+              child.practiceId = uid();
+            }
+            this.insert(owner, child);
+            result.id = child.id;
+          }
+        } else if (action === "resume_practice") {
+          if (s.stage !== "independent" || !isPilotNode(s.grounding?.node.id) || !s.guide || s.task?.id !== input.taskId) throw Error("本题已变化，请刷新。");
+          s.stage = "practice";
+          s.task = null;
+          s.draft = s.judgmentHistory?.at(-1)?.text || "";
+          s.draftState = null;
+        } else if (action === "expose_scaffold") {
+          if (s.stage !== "independent" || !s.task || input.taskId !== s.task.id) throw Error("检验题已变化。");
+          s.exposedTaskId = s.task.id;
+        } else if (action === "diagnose") {
           if (s.stage !== "diagnostic") throw Error("学习步骤已变化，请刷新。");
           s.diagnosis = content.parse(input.text);
           s.draft = "";
@@ -436,19 +568,7 @@ export class LearningStore {
               typeof input.stageLabel === "string" && input.stageLabel.trim()
                 ? input.stageLabel.trim().slice(0, 40)
                 : "探索修订";
-            const history = s.judgmentHistory || [];
-            const last = history.at(-1);
-            if (!last || last.text !== cleanText) {
-              s.judgmentHistory = [
-                ...history,
-                {
-                  id: uid(),
-                  stageLabel,
-                  text: cleanText,
-                  at: this.now(),
-                },
-              ].slice(-16);
-            }
+            this.recordJudgment(s,cleanText,stageLabel,input.clue);
           }
         } else if (action === "practice") {
           if (
@@ -535,7 +655,7 @@ export class LearningStore {
               task.diagnosticOptions,
             );
           }
-          assertFreshTask(task, this.exposures(owner));
+          assertFreshTask(task, this.exposures(owner, isPilotNode(s.grounding?.node.id)));
           const stamp: ModelStamp = {
             model: "curated-backup-transfer",
             effort: "none",
@@ -581,7 +701,7 @@ export class LearningStore {
           );
           assertFreshTask(
             s.task.data,
-            this.exposures(owner).filter((t) => t.id !== s.task!.id),
+            this.exposures(owner,isPilotNode(s.grounding?.node.id)).filter((t) => t.id !== s.task!.id),
           );
           const learnerProse =
             typeof input.learnerProse === "string" &&
@@ -604,7 +724,7 @@ export class LearningStore {
                 .max(6)
                 .parse(input.selectedOptionIds)
             : [];
-          const scaffoldOpened = input.scaffoldOpened === true;
+          const scaffoldOpened = input.scaffoldOpened === true || Boolean(s.exposedTaskId && s.exposedTaskId === s.task?.id);
           const attempt = {
             id: uid(),
             text: content.parse(input.text),
@@ -705,7 +825,10 @@ export class LearningStore {
               if (r.activeSessionId && ids.has(r.activeSessionId))
                 r.activeSessionId = null;
             }
-            if (!ids.has(session.id)) this.save(owner, session);
+            if (!ids.has(session.id)) {
+              if (session.continuation && ids.has(session.continuation.fromId)) delete session.continuation;
+              this.save(owner, session);
+            }
           }
           for (const target of ids) {
             this.db
@@ -845,7 +968,7 @@ export class LearningStore {
             task.diagnosticOptions,
           );
         }
-        assertFreshTask(task, this.exposures(owner));
+        assertFreshTask(task, this.exposures(owner, isPilotNode(s.grounding?.node.id)));
         s.task = {
           id: uid(),
           data: task,
