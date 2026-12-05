@@ -29,6 +29,9 @@ for (const marker of [
   "CURRENT STAGE:",
   "Primary excerpt:",
   "FIN-PROFIT-C1",
+  "DUE-C1",
+  "fin-liquidity-due-1",
+  "bk-lev-1",
   "Incomplete or unknown source declaration",
 ])
   assert.equal(

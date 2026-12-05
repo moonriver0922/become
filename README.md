@@ -95,3 +95,7 @@ After cloning, check out the active V2 UX branch (`git fetch origin && git switc
 - **Soft Mastery Ladder (`Lv.1–Lv.4`), Cognitive Revision Archive & Judge Tour**: Deterministically derives learner level and 3-layer cognitive revision trails from verified sessions in SQLite (`learner-model.ts`), adapts homepage ordering and LLM terminology density without hard-locking curious adults, supports 0-typing structured truth/trap discrimination alongside optional text/voice reasoning, and provides an isolated read-only 5-act **Judge Tour (`评委导览`)**.
 
 Sources are curated/versioned in [the Finance pack](src/domains/finance/pack.json), with [usage and jurisdiction notes](docs/references/finance/README.md). The retriever reuses MiniSearch7.2.0/MIT and native Intl.Segmenter; it is lexical small-corpus retrieval, not semantic/vector search. Insufficient objective coverage and invented source IDs cannot produce a grounded task. The evaluator uses the independent task's frozen original resources/criteria, never a fresh retrieval. Old sessions remain compatible without a schema migration.
+
+## Finance foundation pilot
+
+The private Desktop Web pilot now uses a seven-domain [objective register](docs/specs/finance-objective-register.md). The original 12 units, working-capital activity and three new decision units share one intake and continuation UI. Growth opens with question paths and objective-specific evidence. See [implementation and trial evidence](docs/tasks/2026-12-05-007-finance-foundation-and-unified-learning/log.md).

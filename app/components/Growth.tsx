@@ -1,4 +1,5 @@
 "use client";
+import FinanceAtlas from "./FinanceAtlas";
 import { PersonalPathMap } from "./ExplorationPath";
 import type { State, Run } from "./types";
 import HighlightedText from "./HighlightedText";
@@ -47,6 +48,8 @@ export default function Growth({
         </span>
       </div>
 
+      {state.financeMap && <FinanceAtlas state={state} open={open} run={run} busy={busy}/>}
+      <details className="legacy-growth"><summary>查看旧版成长记录与结论卡</summary>
       <PersonalPathMap paths={state.explorationPaths} sessions={state.sessions} open={open}/>
       {progress && progress.nodes.length > 0 && (
         <div className="panel capability-map">
@@ -416,6 +419,7 @@ export default function Growth({
           ))}
         </details>
       )}
+      </details>
     </section>
   );
 }

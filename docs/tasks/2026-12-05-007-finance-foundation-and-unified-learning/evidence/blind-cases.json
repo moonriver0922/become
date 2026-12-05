@@ -1,0 +1,75 @@
+[
+  {
+    "question": "周六的一笔贷款要还，下周客户才打款。账上有盈利够不够？",
+    "acceptable": [
+      "FIN-LIQUIDITY-DUE"
+    ]
+  },
+  {
+    "question": "把一笔货款提前三天收，能不能赶上借款到期日？",
+    "acceptable": [
+      "FIN-LIQUIDITY-DUE"
+    ]
+  },
+  {
+    "question": "每月报的盈利很好看，老板怎么连工资也发不出来？",
+    "acceptable": [
+      "FIN-PROFIT"
+    ]
+  },
+  {
+    "question": "仓库越堆越满，怎样把本期利润调成经营现金净额？",
+    "acceptable": [
+      "FIN-BALANCE-WC"
+    ]
+  },
+  {
+    "question": "两年后确定拿到的八千元，今天愿意付多少才合适？",
+    "acceptable": [
+      "FIN-DISCOUNT"
+    ]
+  },
+  {
+    "question": "同一笔未来收款，多等一年，折算到今天会有多大区别？",
+    "acceptable": [
+      "FIN-DISCOUNT"
+    ]
+  },
+  {
+    "question": "票面利息锁定了，市场要求的收益率上去，转手价格怎样变？",
+    "acceptable": [
+      "FIN-BOND-RATE"
+    ]
+  },
+  {
+    "question": "同样不付息的两张国债，一张还有八年，一张明年到期，哪个对利率更敏感？",
+    "acceptable": [
+      "FIN-DURATION"
+    ]
+  },
+  {
+    "question": "长期债和短期债遇到相同的收益率上移，损失比例会一样吗？",
+    "acceptable": [
+      "FIN-DURATION"
+    ]
+  },
+  {
+    "question": "央行调低利率，我持有的信用债基金净值却跌了，先看哪些原因？",
+    "acceptable": [
+      "choose",
+      "general"
+    ]
+  },
+  {
+    "question": "用手冲壶时水流总往一侧偏，该怎么调整？",
+    "acceptable": [
+      "general"
+    ]
+  },
+  {
+    "question": "想比较失能险条款里的等待期，哪个案例适合我？",
+    "acceptable": [
+      "general"
+    ]
+  }
+]

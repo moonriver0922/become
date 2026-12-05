@@ -1,0 +1,227 @@
+[
+  {
+    "case": 1,
+    "route": "resolved",
+    "candidates": [
+      "FIN-LIQUIDITY-DUE"
+    ],
+    "mode": "model",
+    "routeMs": 1993,
+    "acceptable": true,
+    "activity": "周五的到期款",
+    "related": [
+      {
+        "title": "为什么现金流比利润更重要？",
+        "url": "https://www.zhihu.com/question/2074303323461654487",
+        "source": "verified_seed",
+        "reason": "原帖讨论利润和现金的重要性，可以用付款日期解释其中一种情形。"
+      }
+    ],
+    "relatedMs": 1501
+  },
+  {
+    "case": 2,
+    "route": "resolved",
+    "candidates": [
+      "FIN-LIQUIDITY-DUE"
+    ],
+    "mode": "model",
+    "routeMs": 1082,
+    "acceptable": true,
+    "activity": "周五的到期款",
+    "related": [
+      {
+        "title": "为什么现金流比利润更重要？",
+        "url": "https://www.zhihu.com/question/2074303323461654487",
+        "source": "verified_seed",
+        "reason": "原帖讨论利润和现金的重要性，可以用付款日期解释其中一种情形。"
+      }
+    ],
+    "relatedMs": 0
+  },
+  {
+    "case": 3,
+    "route": "resolved",
+    "candidates": [
+      "FIN-PROFIT"
+    ],
+    "mode": "model",
+    "routeMs": 1106,
+    "acceptable": true,
+    "activity": "营收翻倍、账上净赚 400 万，老板为什么发不出工资？",
+    "related": [
+      {
+        "title": "净利润较高，为何现金流却表现不佳？",
+        "url": "https://www.zhihu.com/question/1920461239680739034",
+        "source": "verified_seed",
+        "reason": "财报写着净赚几个亿，年底却拿不出现金发奖甚至资金链紧张，问题出在哪？"
+      },
+      {
+        "title": "如何从净利润调节为经营活动现金流？",
+        "url": "https://www.zhihu.com/question/1905940826376372372",
+        "source": "verified_seed",
+        "reason": "追踪利润变成真金白银中间到底卡在哪些科目，该核查哪张表。"
+      }
+    ],
+    "relatedMs": 1265
+  },
+  {
+    "case": 4,
+    "route": "resolved",
+    "candidates": [
+      "FIN-BALANCE-WC"
+    ],
+    "mode": "model",
+    "routeMs": 1125,
+    "acceptable": true,
+    "activity": "追踪一季利润变成现金的过程",
+    "related": [
+      {
+        "title": "如何从净利润调节为经营活动现金流？",
+        "url": "https://www.zhihu.com/question/1905940826376372372",
+        "source": "verified_seed",
+        "reason": "追踪利润变成真金白银中间到底卡在哪些科目，该核查哪张表。"
+      }
+    ],
+    "relatedMs": 1171
+  },
+  {
+    "case": 5,
+    "route": "resolved",
+    "candidates": [
+      "FIN-DISCOUNT"
+    ],
+    "mode": "model",
+    "routeMs": 1056,
+    "acceptable": true,
+    "activity": "今天交割还是两年后收款",
+    "related": [
+      {
+        "title": "估值模型中的折现率如何合理估算？WACC 如何合理计算？",
+        "url": "https://www.zhihu.com/question/1893663982423860612",
+        "source": "verified_seed",
+        "reason": "学会按给定利率折现后，原帖更进一步追问估值模型怎样选择折现率。"
+      }
+    ],
+    "relatedMs": 1262
+  },
+  {
+    "case": 6,
+    "route": "resolved",
+    "candidates": [
+      "FIN-DISCOUNT"
+    ],
+    "mode": "model",
+    "routeMs": 1108,
+    "acceptable": true,
+    "activity": "今天交割还是两年后收款",
+    "related": [
+      {
+        "title": "估值模型中的折现率如何合理估算？WACC 如何合理计算？",
+        "url": "https://www.zhihu.com/question/1893663982423860612",
+        "source": "verified_seed",
+        "reason": "学会按给定利率折现后，原帖更进一步追问估值模型怎样选择折现率。"
+      }
+    ],
+    "relatedMs": 0
+  },
+  {
+    "case": 7,
+    "route": "resolved",
+    "candidates": [
+      "FIN-BOND-RATE"
+    ],
+    "mode": "model",
+    "routeMs": 1068,
+    "acceptable": true,
+    "activity": "买的纯债基金全是国债、一分没违约，账户为什么突然绿了？",
+    "related": [
+      {
+        "title": "请问可否通俗易懂的讲一下，债券基金的涨跌和什么有关系么？低风险的债券基金有可能损失本金么？",
+        "url": "https://www.zhihu.com/question/429046614",
+        "source": "verified_seed",
+        "reason": "买的都是国债和高等级信用债，没发生违约，为什么净值也会连跌。"
+      },
+      {
+        "title": "买了债基，去年赚了一点，今年一直在跌，今年债基怎么跌的这么厉害？",
+        "url": "https://www.zhihu.com/question/13568758900",
+        "source": "verified_seed",
+        "reason": "分清利率上行导致的久期回撤，与二级债基混入权益资产的波动。"
+      }
+    ],
+    "relatedMs": 1274
+  },
+  {
+    "case": 8,
+    "route": "resolved",
+    "candidates": [
+      "FIN-DURATION"
+    ],
+    "mode": "model",
+    "routeMs": 1075,
+    "acceptable": true,
+    "activity": "一笔利率变动，两种跌幅",
+    "related": [
+      {
+        "title": "请问可否通俗易懂的讲一下，债券基金的涨跌和什么有关系么？低风险的债券基金有可能损失本金么？",
+        "url": "https://www.zhihu.com/question/429046614",
+        "source": "verified_seed",
+        "reason": "原帖问债基为何波动。久期可以解释利率变化带来的那部分。"
+      }
+    ],
+    "relatedMs": 1296
+  },
+  {
+    "case": 9,
+    "route": "resolved",
+    "candidates": [
+      "FIN-DURATION"
+    ],
+    "mode": "model",
+    "routeMs": 1041,
+    "acceptable": true,
+    "activity": "一笔利率变动，两种跌幅",
+    "related": [
+      {
+        "title": "请问可否通俗易懂的讲一下，债券基金的涨跌和什么有关系么？低风险的债券基金有可能损失本金么？",
+        "url": "https://www.zhihu.com/question/429046614",
+        "source": "verified_seed",
+        "reason": "原帖问债基为何波动。久期可以解释利率变化带来的那部分。"
+      }
+    ],
+    "relatedMs": 0
+  },
+  {
+    "case": 10,
+    "route": "general",
+    "candidates": [],
+    "mode": "boundary",
+    "routeMs": 0,
+    "acceptable": true,
+    "activity": "general/clarification",
+    "related": [],
+    "relatedMs": 1326
+  },
+  {
+    "case": 11,
+    "route": "general",
+    "candidates": [],
+    "mode": "model",
+    "routeMs": 1124,
+    "acceptable": true,
+    "activity": "general/clarification",
+    "related": [],
+    "relatedMs": 1137
+  },
+  {
+    "case": 12,
+    "route": "general",
+    "candidates": [],
+    "mode": "model",
+    "routeMs": 1167,
+    "acceptable": true,
+    "activity": "general/clarification",
+    "related": [],
+    "relatedMs": 1159
+  }
+]

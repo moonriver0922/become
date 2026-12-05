@@ -340,6 +340,8 @@ export type Coaching = z.infer<typeof coachingSchema>;
 export type Transfer = z.infer<typeof transferSchema>;
 export type TransferReview = z.infer<typeof transferReviewSchema>;
 export type ModelStamp = {
+  stage?:string;
+  durationMs?:number;
   model: string;
   effort: string;
   promptVersion: string;
@@ -423,10 +425,16 @@ export type JudgmentRevision = {
   at: number;
 };
 export type Session = {
+  alternateCondition?:boolean;
+  replyQuestion?: ZhihuLink | null;
+  replyDrafts?: Record<string,string>;
+  replyTargets?:Record<string,ZhihuLink>;
   continuation?: Continuation;
   workingCapitalInputs?: {receivables:number;inventory:number};
   exposedTaskId?: string;
   intakeDemand?: string;
+  coverageNote?:string;
+  intakeObjectives?:string[];
   intakeCandidates?: string[];
   grounding?: Grounding;
   guideSourceIds?: string[];
@@ -780,6 +788,11 @@ export function publicSession(s: Session) {
         ? { ...s.grounding, declaredSourceIds: s.guideSourceIds }
         : undefined;
   return {
+    alternateCondition: s.stage==="practice" && Boolean(s.alternateCondition),
+    savedReplyTargets: s.stage==="independent" ? [] : Object.values(s.replyTargets || {}),
+    replyQuestion: s.stage==="independent" ? null : s.replyQuestion || null,
+    replyDraft: s.stage!=="independent" && s.replyQuestion && s.replyDrafts?.[s.replyQuestion.url] ? {targetUrl:s.replyQuestion.url,text:s.replyDrafts[s.replyQuestion.url]} : null,
+    coverageNote: s.coverageNote || null,
     hasSavedJudgment: Boolean(s.judgmentHistory?.length),
     connectionQuote: verifiedConnectionQuote(s),
     continuationFromId: s.continuation?.fromId || null,

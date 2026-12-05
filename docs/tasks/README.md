@@ -4,6 +4,8 @@ This file is the sole authority for current task status. Task logs preserve hist
 
 ## Current focus
 
+- Finance foundation release candidate (task 2026-12-05-007): seven domains, two cross-entry paths and objective-level personal evidence. [Verification and private trial](2026-12-05-007-finance-foundation-and-unified-learning/log.md).
+
 - The first real user pilot rejected V1's fixed topic, shallow numerical reskins, low AI involvement and dense technical UI. V1 is not accepted despite prior fixture/flow checks.
 - Current product direction: general system-prompt/workflow with runtime topics; no owner-supplied sample theme required. Task006 is approved; task007 has wired the universal policy/workflow, model settings and concise UI. The corrected full live economics flow, cross-topic planning, recovery/configuration checks and final84-test/type/build checks passed. Updated app is ready for owner experience acceptance.
 - R003 recovered the user's saved evaluation, added safe classified provider diagnostics, and passed 40 tests/typecheck/build. The historical interruption's exact cause is unknown because V1 discarded provider metadata. A recovered uncertain answer is not Independent evidence.
@@ -17,7 +19,8 @@ This file is the sole authority for current task status. Task logs preserve hist
 
 | ID | Records | Status | Execution owner | Next step |
 | --- | --- | --- | --- | --- |
-| 2026-12-05-006-finance-framework-roadmap | [Spec](2026-12-05-006-finance-framework-roadmap/spec.md) / [Plan](2026-12-05-006-finance-framework-roadmap/plan.md) / [Log](2026-12-05-006-finance-framework-roadmap/log.md) / [Roadmap](../plans/finance-foundation-and-unified-learning.md) | awaiting_acceptance | Codex | Owner reviews the proposed curriculum structure, two initial paths and cross-entry acceptance checks. |
+| 2026-12-05-006-finance-framework-roadmap | [Spec](2026-12-05-006-finance-framework-roadmap/spec.md) / [Plan](2026-12-05-006-finance-framework-roadmap/plan.md) / [Log](2026-12-05-006-finance-framework-roadmap/log.md) / [Roadmap](../plans/finance-foundation-and-unified-learning.md) | accepted | Codex | Owner approved implementation in chat on 5 December. |
+| 2026-12-05-007-finance-foundation-and-unified-learning | [Spec](2026-12-05-007-finance-foundation-and-unified-learning/spec.md) / [Plan](2026-12-05-007-finance-foundation-and-unified-learning/plan.md) / [Log](2026-12-05-007-finance-foundation-and-unified-learning/log.md) | awaiting_acceptance | Codex | Private preview verified. Owner experience review, three-person wayfinding and actual next-day observations remain pending. |
 | 2026-12-05-005-continuous-exploration | [Spec](2026-12-05-005-continuous-exploration/spec.md) / [Plan](2026-12-05-005-continuous-exploration/plan.md) / [Log](2026-12-05-005-continuous-exploration/log.md) | awaiting_acceptance | Codex | Two-node pilot verified in production Chrome and with live Zhihu/model checks. Three-learner and next-day trials remain open. |
 | 2026-12-05-004-continuous-exploration-proposal | [Spec](2026-12-05-004-continuous-exploration-proposal/spec.md) / [Plan](2026-12-05-004-continuous-exploration-proposal/plan.md) / [Log](2026-12-05-004-continuous-exploration-proposal/log.md) / [Proposal](../plans/zhihu-continuous-exploration-pilot.md) | accepted | Codex | Owner approved implementation on December 5. |
 | 2026-12-05-003-project-overview | [Spec](2026-12-05-003-project-overview/spec.md) / [Plan](2026-12-05-003-project-overview/plan.md) / [Log](2026-12-05-003-project-overview/log.md) / [Overview](../reviews/become-product-evolution.md) | awaiting_acceptance | Codex | Owner reviews the synthesis, including the Dec 5 reviewer findings, user experience and proposed personal knowledge map (R002). |

@@ -1,3 +1,4 @@
+import foundation from "../domains/finance/foundation-pack.json";
 import workingCapital from "../domains/finance/working-capital-pack.json";
 import { questionsForConcept } from "../domains/finance/question-registry";
 import raw from "../domains/finance/pack.json";
@@ -99,19 +100,24 @@ export function getAllFinanceNodes(): CatalogEntry[] {
     return [];
   }
 }
+const extraPacks = [workingCapital, foundation].flatMap(pack => {
+  try { return [validatePack({...pack, nodes:pack.nodes.map(n=>({...n,zhihuQuestions:questionsForConcept(n.id)}))})]; }
+  catch { return []; }
+});
+const extraRetrievers = new Map(extraPacks.flatMap(pack => {
+  const retriever = new LocalKnowledgeRetriever(pack);
+  return pack.nodes.map(n => [n.id, retriever] as const);
+}));
+export const reviewedUnits = (() => {
+  const extra = extraPacks.flatMap(pack=>pack.nodes);
+  try {return [...getFinancePack().nodes,...extra];} catch {return extra;}
+})();
 export function selectFinanceNode(nodeId: unknown) {
-  if (nodeId === "FIN-BALANCE-WC") {
-    const pack = validatePack({
-      ...workingCapital,
-      nodes: workingCapital.nodes.map((n) => ({
-        ...n,
-        zhihuQuestions: questionsForConcept(n.id),
-      })),
-    });
-    const retrieved = new LocalKnowledgeRetriever(pack).retrieve(nodeId);
-    if (retrieved.status !== "ready")
-      throw new LearningRuleError("营运资本资料暂不可用。");
-    return retrieved.snapshot;
+  const extra = typeof nodeId === "string" && extraRetrievers.get(nodeId);
+  if (extra) {
+    const result = extra.retrieve(String(nodeId));
+    if (result.status !== "ready") throw new LearningRuleError("这个目标的资料暂不可用。");
+    return result.snapshot;
   }
   let current: ReturnType<typeof service>;
   try {

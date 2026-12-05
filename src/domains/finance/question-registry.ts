@@ -18,6 +18,10 @@ export function registeredQuestion(key: string) {
     source: "verified_seed" as const,
   };
 }
+export function registeredAtUrl(url:string|null|undefined) {
+  const key=url?.match(/^https:\/\/www\.zhihu\.com\/question\/(\d+)$/)?.[1];
+  return key && Object.hasOwn(questions,key) ? registeredQuestion(key) : undefined;
+}
 export function questionsForConcept(id: string): PackZhihuQuestion[] {
   return (associations[id] || []).map((a) => ({
     ...registeredQuestion(a.key),

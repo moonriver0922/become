@@ -1,4 +1,7 @@
 "use client";
+import { pathPrompts } from "../../src/domains/finance/framework";
+import { resolveEntry } from "../../src/client/resolve-entry";
+import type { IntakeChoice } from "../../src/domain/continuous-exploration";
 import { useState } from "react";
 import type {
   AnswerClue,
@@ -19,35 +22,46 @@ export function ContinueLearning({
   busy,
   judgment,
   clue,
-  inputs,
+  inputs,alternateCondition,
 }: {
   session: PublicSession;
   run: Run;
   busy: boolean;
   judgment?: string;
   clue?: AnswerClue | null;
+  alternateCondition?:boolean;
   inputs?: PublicSession["workingCapitalInputs"];
 }) {
   const [question, setQuestion] = useState("");
   const node = s.nodeId;
-  if (!isPilotNode(node)) return null;
+  const [choice,setChoice]=useState<IntakeChoice|null>(null);
+  const [error,setError]=useState("");
+  const [loading,setLoading]=useState(false);
   const prior =
     judgment?.trim() ||
     s.attempts.at(-1)?.learnerProse ||
     s.judgmentHistory.at(-1)?.text ||
     s.diagnosis;
-  const next = nextInvestigation(node, prior, question.trim());
+  const suggestion = (node && pathPrompts[node]) || (isPilotNode(node) ? nextInvestigation(node,prior,"").followUp : "如果改变一个关键条件，我刚才的判断还成立吗？");
+  async function proceed(res:IntakeChoice,nodeId?:string) {
+    await run("continue",s.id,{routeConfirmed:true,routeNode:nodeId,intakeObjectives:res.objectiveIds,coverageNote:res.coverageNote,alternateCondition,followUp:res.title,judgment:prior,questionUrl:res.url,questionTitle:res.threadTitle,...(clue?{clue}:{}),...(inputs?{workingCapitalInputs:inputs}:{})});
+  }
+  async function submit() {
+    setLoading(true);setError("");
+    try {
+      const res=await resolveEntry(question.trim() || suggestion,{id:s.id,judgment:prior});
+      if(res.kind==="choose") setChoice(res);
+      else if(res.kind==="need_title") setError("请在链接前补上问题标题。");
+      else await proceed(res,res.candidates[0]);
+    } catch(e) {setError(e instanceof Error?e.message:"暂时无法继续");}
+    finally {setLoading(false);}
+  }
   return (
     <form
       className="panel continue-learning"
       onSubmit={(e) => {
         e.preventDefault();
-        void run("continue", s.id, {
-          followUp: question.trim(),
-          judgment: prior,
-          ...(clue ? { clue } : {}),
-          ...(inputs ? { workingCapitalInputs: inputs } : {}),
-        });
+        void submit();
       }}
     >
       <h3>接下来你想弄明白什么？</h3>
@@ -58,10 +72,12 @@ export function ContinueLearning({
         id={"followup-" + s.id}
         value={question}
         maxLength={600}
-        placeholder={next.followUp}
-        onChange={(e) => setQuestion(e.target.value)}
+        placeholder={suggestion}
+        onChange={(e) => {setChoice(null);setQuestion(e.target.value);}}
       />
-      <button disabled={busy}>继续深入</button>
+      <button disabled={busy || loading}>{loading?"正在定位问题…":"继续深入"}</button>
+      {error && <p role="alert">{error}</p>}
+      {choice && <div><p>你想先弄清哪一面？</p>{choice.candidates.map(id=><button type="button" key={id} disabled={busy} onClick={()=>void proceed(choice,id)}>{choice.labels?.[id] || id}</button>)}<button type="button" onClick={()=>void proceed(choice)}>按原问题自由探索</button></div>}
     </form>
   );
 }

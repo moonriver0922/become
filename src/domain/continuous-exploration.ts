@@ -2,7 +2,7 @@ export const profitNode = "FIN-PROFIT";
 export const workingCapitalNode = "FIN-BALANCE-WC";
 export const connectionCriterion = "WC-CASH-LINK";
 export type PilotNode = typeof profitNode | typeof workingCapitalNode;
-export type Activity = "credit_90d" | "default_200" | "reconcile" | "general";
+export type Activity = "credit_90d" | "default_200" | "reconcile" | "general" | "objective";
 export type Continuation = {
   fromId: string;
   revisionId: string | null;
@@ -21,6 +21,11 @@ export type IntakeChoice = {
   title: string;
   url: string | null;
   provenance: "verified_seed" | "user_pasted" | "live_api";
+  coverageNote?:string;
+  objectiveIds?:string[];
+  threadTitle?:string;
+  labels?:Record<string,string>;
+  timing?:{ms:number;mode:string};
   candidates: string[];
   demand: string;
 };

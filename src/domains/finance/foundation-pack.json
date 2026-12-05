@@ -1,0 +1,260 @@
+{
+  "id": "finance-foundation-paths",
+  "version": "2026-12-05-v1",
+  "title": "金融基础路径",
+  "scope": "Three narrow decisions. Fixed-payment bond price uses the existing FIN-BOND-RATE pack.",
+  "sources": [
+    {
+      "id": "IFRS7-MAT",
+      "issuer": "IFRS Foundation",
+      "title": "IFRS 7 · Financial Instruments: Disclosures",
+      "url": "https://www.ifrs.org/content/dam/ifrs/publications/pdf-standards/english/2021/issued/part-a/ifrs-7-financial-instruments-disclosures.pdf",
+      "version": "2026-12-05-v1",
+      "usage": "Source locator and original editorial material only; no textbook or standard reproduced.",
+      "jurisdiction": "Contractual maturity disclosures, IFRS 7 (2021). Illustrations use fictional cash flows."
+    },
+    {
+      "id": "PV-OPEN",
+      "issuer": "OpenStax, Rice University",
+      "title": "Principles of Finance · Time Value of Money Basics",
+      "url": "https://openstax.org/books/principles-finance/pages/7-2-time-value-of-money-tvm-basics",
+      "version": "2026-12-05-v1",
+      "usage": "Source locator and original editorial material only; no textbook or standard reproduced.",
+      "jurisdiction": "Mathematical example, annual effective compounding."
+    },
+    {
+      "id": "STRIPS-UST",
+      "issuer": "US Treasury, Bureau of the Fiscal Service",
+      "title": "Separate Trading of Registered Interest and Principal of Securities",
+      "url": "https://www.treasurydirect.gov/marketable-securities/strips/",
+      "version": "2026-12-05-v1",
+      "usage": "Source locator and original editorial material only; no textbook or standard reproduced.",
+      "jurisdiction": "US Treasury STRIPS payment structure. Discount rates in examples are illustrative annual effective rates."
+    }
+  ],
+  "passages": [
+    {
+      "id": "P-DUE",
+      "sourceId": "IFRS7-MAT",
+      "locator": "IFRS 7.39(a),(c); original cash ladder example",
+      "text": "分析短期流动性要按合同到期日列出应付现金。教学现金表把期初可支配余额、到期前实际收付和到期债务放在同一条时间线上。期后回款不能用于此前付款；受限现金和未落实的融资需要单独核实。",
+      "sha256": "5f0b0684d71d187ecb81cd9847d783b2728f282b8ad40529dd77d66c7543fe31",
+      "keywords": [
+        "到账",
+        "偿债",
+        "贷款",
+        "债务",
+        "到期",
+        "缺口",
+        "流动性",
+        "回款",
+        "到期日",
+        "偿付",
+        "支付",
+        "还款",
+        "借款"
+      ]
+    },
+    {
+      "id": "P-PV",
+      "sourceId": "PV-OPEN",
+      "locator": "Section 7.2, equation 7.9; original rearrangement",
+      "text": "固定的一笔未来款项，现值等于到期金额除以（一加每期有效折现率）的期数次方。利率周期和期数必须一致。在正利率下，支付越晚或要求回报越高，今天的等值金额越小。",
+      "sha256": "214023c689904de2c74c5b4625b0499f546524b3a6e4a7c2fd32a692282458d0",
+      "keywords": [
+        "现值",
+        "折现",
+        "未来",
+        "收款",
+        "等值",
+        "折算",
+        "复利",
+        "今天",
+        "贴现",
+        "一次性",
+        "金额"
+      ]
+    },
+    {
+      "id": "P-DUR",
+      "sourceId": "STRIPS-UST",
+      "locator": "STRIPS, An example; sensitivity derived from the single-payment formula in Section 7.2",
+      "text": "每份剥离后的固定本金国债凭证只有一次到期付款。用相同年有效收益率给固定单笔付款定价，在同一平行收益率冲击下，期限越长，价格的百分比变动越大。零息债的麦考利久期等于其剩余期限；附息、可赎回或含信用风险的产品要另核现金流和利差。",
+      "sha256": "3c760aaedf63a3bec97199fa60d7a448cf8a03dbb95eb1ba37c38004f87a333a",
+      "keywords": [
+        "久期",
+        "敏感",
+        "期限",
+        "长债",
+        "短债",
+        "利率风险",
+        "零息债",
+        "跌幅",
+        "长期债",
+        "短期债"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "FIN-LIQUIDITY-DUE",
+      "name": "到期日前可用的现金",
+      "core": false,
+      "prerequisites": [],
+      "objectives": [
+        {
+          "id": "DUE-O1",
+          "description": "按付款截止日计算可用现金与缺口，说明盈利或期后应收为何不能填补缺口。"
+        },
+        {
+          "id": "DUE-O2",
+          "description": "说明结论依赖可动用余额、收付日期及已落实授信，改变一项条件后重判。"
+        }
+      ],
+      "misconceptions": [
+        "把应收余额全算成今天能用的钱。"
+      ],
+      "query": "到账 偿债 贷款 债务 到期 缺口 流动性 回款 到期日 偿付 支付 还款 借款",
+      "rubric": {
+        "id": "DUE-CHECK",
+        "version": "1",
+        "criteria": [
+          {
+            "id": "DUE-C1",
+            "description": "按付款截止日计算可用现金与缺口，说明盈利或期后应收为何不能填补缺口。",
+            "critical": true
+          },
+          {
+            "id": "DUE-C2",
+            "description": "说明结论依赖可动用余额、收付日期及已落实授信，改变一项条件后重判。",
+            "critical": true
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "DUE-O1",
+          "criterionId": "DUE-C1",
+          "passageIds": [
+            "P-DUE"
+          ]
+        },
+        {
+          "objectiveId": "DUE-O2",
+          "criterionId": "DUE-C2",
+          "passageIds": [
+            "P-DUE"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "FIN-DISCOUNT",
+      "name": "把未来的一笔钱折到今天",
+      "core": false,
+      "prerequisites": [],
+      "objectives": [
+        {
+          "id": "PV-O1",
+          "description": "把单笔固定收款按匹配的有效利率和期数换算到共同日期并据此比较。"
+        },
+        {
+          "id": "PV-O2",
+          "description": "说明付款推迟或折现率变化如何改变现值，并指出确定现金流的前提。"
+        }
+      ],
+      "misconceptions": [
+        "用几年后的面值直接比较今天的报价。"
+      ],
+      "query": "现值 折现 未来 收款 等值 折算 复利 今天 贴现 一次性 金额",
+      "rubric": {
+        "id": "PV-CHECK",
+        "version": "1",
+        "criteria": [
+          {
+            "id": "PV-C1",
+            "description": "把单笔固定收款按匹配的有效利率和期数换算到共同日期并据此比较。",
+            "critical": true
+          },
+          {
+            "id": "PV-C2",
+            "description": "说明付款推迟或折现率变化如何改变现值，并指出确定现金流的前提。",
+            "critical": true
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "PV-O1",
+          "criterionId": "PV-C1",
+          "passageIds": [
+            "P-PV"
+          ]
+        },
+        {
+          "objectiveId": "PV-O2",
+          "criterionId": "PV-C2",
+          "passageIds": [
+            "P-PV"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "FIN-DURATION",
+      "name": "同一次利率变动，哪笔债跌得更多",
+      "core": false,
+      "prerequisites": [
+        "FIN-DISCOUNT"
+      ],
+      "objectives": [
+        {
+          "id": "DUR-O1",
+          "description": "在同一收益率冲击下比较两笔固定付款价格的百分比变化，用折现期数解释久期差异。"
+        },
+        {
+          "id": "DUR-O2",
+          "description": "区分零息固定现金流与实际基金，核查现金流、信用利差或持仓后再解释净值。"
+        }
+      ],
+      "misconceptions": [
+        "以为两张债收益率同升一个百分点，价格就都跌一个百分点。"
+      ],
+      "query": "久期 敏感 期限 长债 短债 利率风险 零息债 跌幅 长期债 短期债 折现",
+      "rubric": {
+        "id": "DUR-CHECK",
+        "version": "1",
+        "criteria": [
+          {
+            "id": "DUR-C1",
+            "description": "在同一收益率冲击下比较两笔固定付款价格的百分比变化，用折现期数解释久期差异。",
+            "critical": true
+          },
+          {
+            "id": "DUR-C2",
+            "description": "区分零息固定现金流与实际基金，核查现金流、信用利差或持仓后再解释净值。",
+            "critical": true
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "objectiveId": "DUR-O1",
+          "criterionId": "DUR-C1",
+          "passageIds": [
+            "P-DUR",
+            "P-PV"
+          ]
+        },
+        {
+          "objectiveId": "DUR-O2",
+          "criterionId": "DUR-C2",
+          "passageIds": [
+            "P-DUR",
+            "P-PV"
+          ]
+        }
+      ]
+    }
+  ]
+}

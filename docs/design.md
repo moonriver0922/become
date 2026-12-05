@@ -33,3 +33,7 @@ Per `D-033` (2026-12-03), the interface strips defensive meta-copy and system-re
 Explore leads with the original question and uses the same intake for text, a pasted URL and live question results. The learner can confirm a missing title, choose a supported angle or continue freely. Studio keeps the source question available during practice and recap, and offers one editable follow-up. The quarterly working-capital table shows the assumptions, asks for a prediction in CNY 10,000 units, then lets the learner vary two balances and record an explanation.
 
 The compact map in Studio and Growth uses labeled, keyboard-operable buttons. Selecting the connection reopens its original judgment and follow-up. Visiting, saving, demonstrating the relationship independently and returning the next day have distinct evidence requirements. The independent task hides the practice reasoning and community links. In-place glossary definitions remain available, and the server records opening the scaffold before displaying its options.
+
+## Question-led Finance practice
+
+Explore offers free text, a question URL, verified cards and two editorial paths. Cash maturity, single-payment pricing and duration each have a prediction, a reversible condition and an original decision. Related threads load separately. Practice and recap support continuing or stopping. Independent checks hide related discussions. Growth puts personal connections, prior reasoning, domain coverage and individual proof within keyboard reach. Its disclosure retains the older archive.

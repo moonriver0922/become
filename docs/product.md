@@ -46,3 +46,7 @@ Task `2026-12-01-003-self-complete-implementation` (`D-024`, executed by Antigra
 ## Continuing from a real question
 
 The December 5 private pilot joins the existing profit-and-cash practice space to one working-capital exercise. After saving a judgment a learner can examine credit timing, test default or reconcile profit to cash using changes in inventory and trade receivables. A different interest can enter general exploration. Growth reopens the source question, earlier judgment, follow-up and later activity. Community summaries are attributable working material. Independent evidence still requires a fresh frozen task, unassisted learner reasoning and verified quotes. [Approved scope](plans/zhihu-continuous-exploration-pilot.md)
+
+## Finance foundation pilot, 5 December 2026
+
+The [objective register](specs/finance-objective-register.md) distinguishes 43 open objectives across 16 units from the mapped gaps. The first cross-entry paths connect accrual profit to cash at a due date and single-payment discounting to fixed-income pricing and duration. The original question, optional publication target and independent assessment are separately recoverable. The next product gate remains unassisted observation with real learners.

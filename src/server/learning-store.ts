@@ -1,3 +1,6 @@
+import { registeredAtUrl } from "../domains/finance/question-registry";
+import { verifiedReplyTarget } from "./zhihu/related";
+import { foundationGuide } from "../domains/finance/foundation-practice";
 import { knownLiveTitle } from "./zhihu/questions";
 import { isPilotNode, nextInvestigation, workingCapitalNode } from "../domain/continuous-exploration";
 import { workingCapitalGuide } from "../domains/finance/working-capital";
@@ -277,7 +280,7 @@ export class LearningStore {
     const grounding =
       input.nodeId === undefined ? undefined : selectFinanceNode(input.nodeId);
     const s = this.fresh(
-      grounding?.node.name || String(input.topic || ""),
+      grounding?.node.name || String(input.intakeTitle || input.topic || ""),
       input.preferences || {},
     );
     if (grounding) {
@@ -335,9 +338,7 @@ export class LearningStore {
       const url = extractZhihuQuestionUrl(input.questionUrl);
       if (!url || url !== input.questionUrl)
         throw Error("需要规范的知乎问题链接。");
-      const registered = grounding?.node.zhihuQuestions?.find(
-        (q) => q.url === url,
-      );
+      const registered = registeredAtUrl(url);
       s.originQuestion = zhihuLinkSchema.parse({
         id: "zhihu-" + url.split("/").pop(),
         url,
@@ -352,29 +353,32 @@ export class LearningStore {
           new Date(this.now()).toISOString().slice(0, 10),
       });
     }
-    if (typeof input.intakeTitle === "string" && !input.questionUrl) {
+    if (typeof input.intakeTitle === "string") {
       s.topic = content.max(1000).parse(input.intakeTitle);
-      s.originQuestion = null;
+      if (!input.questionUrl) s.originQuestion = null;
     }
     if (input.intakeCandidates)
       s.intakeCandidates = z
         .array(z.string().regex(/^FIN-[A-Z0-9-]+$/))
         .max(2)
         .parse(input.intakeCandidates);
+    if (Array.isArray(input.intakeObjectives) && grounding) s.intakeObjectives=grounding.node.objectives.filter(o=>(input.intakeObjectives as unknown[]).includes(o.id)).map(o=>o.id);
+    if(!grounding && typeof input.coverageNote==="string") s.coverageNote=input.coverageNote.slice(0,240);
     if (typeof input.intakeDemand === "string")
       s.intakeDemand = input.intakeDemand.slice(0, 80);
-    if (grounding?.node.id === workingCapitalNode) {
+    const reviewedGuide = grounding && (grounding.node.id === workingCapitalNode ? workingCapitalGuide(grounding) : foundationGuide(grounding));
+    if (grounding && reviewedGuide) {
       s.stage = "practice";
       s.plan = {
         title: grounding.node.name,
         goal: grounding.node.objectives[0].description,
-        why: "追踪经营现金的去向",
+        why: reviewedGuide.explanation,
         minutes: s.preferences.minutes,
-        diagnosticQuestion: "这季利润变成了多少现金？",
+        diagnosticQuestion: reviewedGuide.practice.question,
         assumptions: [],
-        tags: [workingCapitalNode],
+        tags: [grounding.node.id],
       };
-      s.guide = workingCapitalGuide(grounding);
+      s.guide = reviewedGuide;
       s.guideSourceIds = grounding.resources.map((r) => r.id);
       s.practiceId = uid();
     }
@@ -429,28 +433,40 @@ export class LearningStore {
           throw Error("请等待当前操作完成，或先停止。");
         s.pending = null;
         s.error = null;
+        if (typeof input.alternateCondition==="boolean" && ["continue","record_judgment"].includes(action) && s.stage==="practice" && s.grounding && foundationGuide(s.grounding)) s.alternateCondition=input.alternateCondition;
         if (input.workingCapitalInputs && ["continue","record_judgment"].includes(action) && s.stage==="practice" && s.grounding?.node.id===workingCapitalNode) {
           const change = z.number().int().min(-30).max(60).multipleOf(5);
           s.workingCapitalInputs = z.object({receivables:change,inventory:change}).parse(input.workingCapitalInputs);
         }
-        if (action === "continue") {
+        if (action === "select_thread" || action === "save_reply") {
+          if (["independent","submitted"].includes(s.stage)) throw Error("请先完成独立检验。");
+          if(action==="select_thread") s.replyQuestion=input.url===null?null:verifiedReplyTarget(s,z.string().parse(input.url));
+          else {
+            if(!s.replyQuestion || s.replyQuestion.url!==input.targetUrl) throw Error("回复对象已经改变，请重新打开草稿。");
+            s.replyDrafts={...s.replyDrafts,[s.replyQuestion.url]:content.parse(input.text)};
+            s.replyTargets={...s.replyTargets,[s.replyQuestion.url]:s.replyQuestion};
+          }
+        } else if (action === "continue") {
           const node = s.grounding?.node.id;
-          if (!isPilotNode(node) || !["practice", "complete"].includes(s.stage)) throw Error("请在实践或复盘时继续探索。");
+          if (!["practice", "complete"].includes(s.stage)) throw Error("请在实践或复盘时继续探索。");
           const prompt = z.string().trim().max(600).parse(input.followUp ?? "");
           const revision = s.judgmentHistory?.at(-1);
           const attempt = s.stage === "complete" ? s.attempts.at(-1) : undefined;
           const judgment = (typeof input.judgment === "string" && input.judgment.trim())
             ? content.parse(input.judgment) : attempt?.learnerProse || revision?.text || s.diagnosis;
           const revisionId = judgment ? this.recordJudgment(s,judgment,"继续探索前",input.clue) : null;
-          const next = nextInvestigation(node, judgment, prompt);
+          const legacy = isPilotNode(node) ? nextInvestigation(node,judgment,prompt) : undefined;
+          const next = input.routeConfirmed === true || !legacy
+            ? { node: typeof input.routeNode === "string" ? input.routeNode : null, followUp:content.parse(prompt), reason:"承接上一次判断，沿你的问题继续", activity: legacy && legacy.node===input.routeNode ? legacy.activity : input.routeNode ? "objective" as const : "general" as const }
+            : legacy;
           const existing = this.list(owner).find(child => child.continuation?.fromId === s.id && child.continuation.revisionId === revisionId && child.continuation.followUp === next.followUp);
           if (existing) result.id = existing.id;
           else {
-            const child = this.createSession({nodeId:next.node ?? undefined, topic: next.followUp, preferences:s.preferences, instantStart:true});
+            const child = this.createSession({nodeId:next.node ?? undefined, topic: next.followUp, ...(input.routeConfirmed ? {intakeTitle:next.followUp,intakeObjectives:input.intakeObjectives,coverageNote:input.coverageNote,questionTitle:input.questionTitle,questionUrl:input.questionUrl} : {}), preferences:s.preferences, instantStart:true});
             child.continuation = {fromId:s.id, revisionId, judgment, followUp:next.followUp, reason:next.reason, activity:next.activity};
-            if (next.node === node) child.originQuestion = s.originQuestion;
-            if (next.node && next.node !== workingCapitalNode) {
-              const entry = instantGuideForNode(next.node, judgment)!;
+            if (next.node === node && !input.routeConfirmed) child.originQuestion = s.originQuestion;
+            const entry = next.node && child.stage !== "practice" && instantGuideForNode(next.node, judgment);
+            if (entry) {
               child.stage = "practice";
               child.guide = guideSchema.parse(entry.guide);
               child.guide.practice.criteria = child.grounding!.node.rubric.criteria;
@@ -461,7 +477,7 @@ export class LearningStore {
             result.id = child.id;
           }
         } else if (action === "resume_practice") {
-          if (s.stage !== "independent" || !isPilotNode(s.grounding?.node.id) || !s.guide || s.task?.id !== input.taskId) throw Error("本题已变化，请刷新。");
+          if (s.stage !== "independent" || !s.guide || s.task?.id !== input.taskId) throw Error("本题已变化，请刷新。");
           s.stage = "practice";
           s.task = null;
           s.draft = s.judgmentHistory?.at(-1)?.text || "";
@@ -655,7 +671,7 @@ export class LearningStore {
               task.diagnosticOptions,
             );
           }
-          assertFreshTask(task, this.exposures(owner, isPilotNode(s.grounding?.node.id)));
+          assertFreshTask(task, this.exposures(owner, Boolean(s.grounding)));
           const stamp: ModelStamp = {
             model: "curated-backup-transfer",
             effort: "none",
@@ -701,7 +717,7 @@ export class LearningStore {
           );
           assertFreshTask(
             s.task.data,
-            this.exposures(owner,isPilotNode(s.grounding?.node.id)).filter((t) => t.id !== s.task!.id),
+            this.exposures(owner,Boolean(s.grounding)).filter((t) => t.id !== s.task!.id),
           );
           const learnerProse =
             typeof input.learnerProse === "string" &&
@@ -968,7 +984,7 @@ export class LearningStore {
             task.diagnosticOptions,
           );
         }
-        assertFreshTask(task, this.exposures(owner, isPilotNode(s.grounding?.node.id)));
+        assertFreshTask(task, this.exposures(owner, Boolean(s.grounding)));
         s.task = {
           id: uid(),
           data: task,

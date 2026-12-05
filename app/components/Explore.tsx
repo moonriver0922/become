@@ -2,6 +2,8 @@
 import { useState, useRef, useEffect } from "react";
 import type { IntakeChoice } from "../../src/domain/continuous-exploration";
 import type { Run } from "./types";
+import { learningPaths } from "../../src/domains/finance/framework";
+import { resolveEntry } from "../../src/client/resolve-entry";
 import VoiceInput from "./VoiceInput";
 import { loadInterest, saveInterest } from "../../src/client/interest-draft";
 import type { LearnerProgressSummary } from "../../src/domain/learner-model";
@@ -129,12 +131,7 @@ export default function Explore({
       overrideUrl ||
       node.zhihuHook?.url ||
       getModuleTaxonomy(node.id)?.primaryZhihu?.url;
-    void run("create", null, {
-      nodeId: node.id,
-      instantStart: true,
-      ...(zhihuUrl ? { questionUrl: zhihuUrl } : {}),
-      preferences: { minutes, depth },
-    });
+    void startQuestion(zhihuUrl || node.name, "",node.id);
   }
 
   function launchNodeById(nodeId: string, overrideUrl?: string) {
@@ -145,14 +142,7 @@ export default function Explore({
     }
     const tax = getModuleTaxonomy(nodeId);
     if (tax && (tax.status === "active" || nodeId === "FIN-BALANCE-WC")) {
-      void run("create", null, {
-        nodeId,
-        instantStart: true,
-        ...(overrideUrl || tax.primaryZhihu?.url
-          ? { questionUrl: overrideUrl || tax.primaryZhihu?.url }
-          : {}),
-        preferences: { minutes, depth },
-      });
+      void startQuestion(overrideUrl || tax.primaryZhihu?.url || tax.coreQuestion,"",nodeId);
     }
   }
 
@@ -160,32 +150,21 @@ export default function Explore({
     void run("create", null, {
       ...(nodeId ? { nodeId, instantStart: true } : {}),
       topic: [res.title, res.url].filter(Boolean).join(" "),
-      ...(res.url ? { questionUrl: res.url, questionTitle: res.title } : {}),
+      ...(res.url ? { questionUrl: res.url, questionTitle: res.threadTitle || res.title } : {}),
       intakeTitle: res.title,
       intakeCandidates: res.candidates,
+      intakeObjectives: res.objectiveIds,
+      coverageNote:res.coverageNote,
       intakeDemand: res.demand,
       preferences: { minutes, depth },
     });
   }
-  async function startQuestion(value: string, suggestedTitle = "") {
+  async function startQuestion(value: string, suggestedTitle = "", cardId?:string) {
     if (resolving) return;
     setResolving(true);
     setIntakeError("");
     try {
-      const response = await fetch("/api/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "resolve_question",
-          id: null,
-          input: { topic: value },
-          operationId: crypto.randomUUID(),
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok || !data.intake)
-        throw Error(data.error || "问题暂时无法定位，请重试。");
-      const res: IntakeChoice = data.intake;
+      const res = await resolveEntry(value,{cardId});
       if (res.kind === "resolved") startResolved(res, res.candidates[0]);
       else if (res.kind === "general") startResolved(res);
       else {
@@ -241,14 +220,7 @@ export default function Explore({
       (nextAction.kind === "next_node" || nextAction.kind === "consolidate") &&
       nextAction.nodeId
     ) {
-      void run("create", null, {
-        nodeId: nextAction.nodeId,
-        instantStart: true,
-        ...(nextAction.zhihuHook?.url
-          ? { questionUrl: nextAction.zhihuHook.url }
-          : {}),
-        preferences: { minutes, depth },
-      });
+      launchNodeById(nextAction.nodeId,nextAction.zhihuHook?.url);
       return;
     }
     if (nextAction.kind === "explore_more" && openGrowth) {
@@ -397,7 +369,7 @@ export default function Explore({
         {intakeError && <p role="alert">{intakeError}</p>}
         {resolving && <p role="status">正在定位这个问题…</p>}
         {intake?.kind==="need_title" && <label>这条链接的题目是什么？<input autoFocus value={supplement} maxLength={200} onChange={e=>setSupplement(e.target.value)} placeholder="粘贴原题，或者用自己的话描述"/></label>}
-        {intake?.kind==="choose" && <div className="intake-angles"><strong>你想先弄清哪一面？</strong>{intake.candidates.map(id=><button key={id} type="button" className="secondary" onClick={()=>startResolved(intake,id)}>{id==="FIN-PROFIT"?"为什么盈利却没钱可用":"应收和存货怎样影响经营现金"}</button>)}<button type="button" className="text-button" onClick={()=>startResolved(intake)}>按我的问题自由探索</button></div>}
+        {intake?.kind==="choose" && <div className="intake-angles"><strong>你想先弄清哪一面？</strong>{intake.candidates.map(id=><button key={id} type="button" className="secondary" onClick={()=>startResolved(intake,id)}>{intake.labels?.[id] || id}</button>)}<button type="button" className="text-button" onClick={()=>startResolved(intake)}>按我的问题自由探索</button></div>}
         {matchedZhihu && (
           <p className="zhihu-coord-match" role="status">
             已识别知乎问题对应坐标：
@@ -458,6 +430,8 @@ export default function Explore({
           </div>
         </details>
       </form>
+      <details className="foundation-path-picker"><summary>沿一条金融基础路径开始</summary>{learningPaths.map(path=><div key={path.title}><h3>{path.title}</h3><div className="editorial-path">{path.steps.map(step=><button className="secondary" key={step.id} aria-label={step.label} disabled={busy||resolving} onClick={()=>void startQuestion(step.question,"",step.id)}>{step.label}</button>)}</div></div>)}</details>
+
 
       {allCards.length > 0 && (
         <div className="finance-entry">
@@ -575,10 +549,7 @@ export default function Explore({
                               className="text-button"
                               disabled={busy || !configured}
                               onClick={() =>
-                                void run("create", null, {
-                                  topic: `${mod.primaryZhihu!.title} ${mod.primaryZhihu!.url}`,
-                                  preferences: { minutes, depth },
-                                })
+                                void startQuestion(mod.primaryZhihu!.url)
                               }
                             >
                               以知乎问题自由探索 →

@@ -1,6 +1,9 @@
+import { previewReply } from "./reply-draft";
+import { objectiveProgress } from "./finance-progress";
+import { relatedQuestions } from "./zhihu/related";
 import { resolveQuestion } from "./question-intake";
 import { verifyGrounding, KnowledgeIntegrityError } from "../domain/curriculum";
-import { getAllFinanceNodes, getFinanceCatalog } from "./finance-pack";
+import { getAllFinanceNodes, getFinanceCatalog, reviewedUnits } from "./finance-pack";
 import { declaredGrounding, verifyFrozenTask } from "./retrieval/local";
 import {
   deriveLearnerProgress,
@@ -67,6 +70,10 @@ const requestSchema = z
       "expose_scaffold",
       "resume_practice",
       "resolve_question",
+      "related_questions",
+      "preview_reply",
+      "select_thread",
+      "save_reply",
       "diagnose",
       "refresh_guide",
       "story",
@@ -144,6 +151,7 @@ export function learningState(
   const allNodes = getAllFinanceNodes();
   return {
     curriculum: getFinanceCatalog(),
+    financeMap: objectiveProgress(rawSessions),
     progress: deriveLearnerProgress(allNodes, rawSessions),
     sessions: rawSessions.map(publicSession),
     explorationPaths: Object.fromEntries(rawSessions.flatMap(s => s.continuation ? [[s.id, s.continuation] as const] : [])),
@@ -186,6 +194,8 @@ export async function learningAction(
       usage,
       generate,
       signal,
+      id ? {previousQuestion: db.get(owner,id).topic,judgment: String(input.judgment || db.get(owner,id).judgmentHistory?.at(-1)?.text || "").slice(0,600)}
+        : typeof input.cardId === "string" ? {cardId:input.cardId} : undefined,
     );
     return { state: learningState(db, usage, env, archive, owner), intake };
   }
@@ -211,6 +221,15 @@ export async function learningAction(
       throw new LearningRuleError(
         "这条摘要暂时无法核对，请重新读取原帖或单独保存你的判断。",
       );
+  }
+  if (action==="preview_reply"){
+    const reply=await previewReply(db.get(owner,id!),input.targetUrl,env,usage,generate,signal);
+    return {state:learningState(db,usage,env,archive,owner),reply};
+  }
+  if (action === "related_questions") {
+    const session=db.get(owner,id!);
+    if (["independent","submitted"].includes(session.stage)) throw new LearningRuleError("请先完成独立检验。");
+    return {state:learningState(db,usage,env,archive,owner),related:await relatedQuestions(session,env)};
   }
   if (action === "zhihu_discover") {
     const query =
@@ -380,6 +399,21 @@ export async function learningAction(
     return { state: learningState(db, usage, env, archive, owner), message };
   }
   if (!["plan", "guide", "coach", "transfer", "evaluate"].includes(action)) {
+    if(action==="continue" && !input.routeConfirmed){
+      const parent=db.get(owner,id!);
+      const prompt=z.string().trim().min(1).max(600).parse(input.followUp);
+      const entry=await resolveQuestion(prompt,owner,env,usage,generate,signal,{previousQuestion:parent.topic,judgment:typeof input.judgment==="string"?input.judgment.slice(0,600):parent.judgmentHistory?.at(-1)?.text});
+      if(entry.kind==="choose" || entry.kind==="need_title") return {state:learningState(db,usage,env,archive,owner),intake:entry};
+      Object.assign(input,{routeConfirmed:true,routeNode:entry.candidates[0],followUp:entry.title,questionUrl:entry.url,questionTitle:entry.threadTitle,intakeObjectives:entry.objectiveIds,coverageNote:entry.coverageNote});
+    }
+    if(action==="create" && input.instantStart===true && typeof input.nodeId==="string" && !input.intakeTitle){
+      const card = reviewedUnits.find(unit=>unit.id===input.nodeId);
+      if(card){
+        const url = typeof input.questionUrl==="string"?input.questionUrl:card.zhihuQuestions?.[0]?.url;
+        const entry = await resolveQuestion(url || card.name,owner,env,usage,generate,signal,{cardId:card.id});
+        if(entry.candidates.includes(card.id)) Object.assign(input,{intakeTitle:entry.title,intakeCandidates:entry.candidates,intakeDemand:entry.demand,...(entry.url?{questionUrl:entry.url,questionTitle:entry.threadTitle}:{})});
+      }
+    }
     result = db.command(owner, operationId, action, id, input);
     return { state: learningState(db, usage, env, archive, owner), result };
   }
@@ -426,7 +460,7 @@ export async function learningAction(
       interest: session.topic,
       preferences: { ...session.preferences, locale: "zh-CN" },
       goal: session.plan,
-      inquiry: {question:session.originQuestion?.title || session.topic, demand:session.intakeDemand},
+      inquiry: {question:session.topic, origin:session.originQuestion?.title, prior:session.continuation, objectives:session.intakeObjectives, coverage:session.coverageNote, demand:session.intakeDemand},
       diagnostic: session.diagnosis,
       guide: session.guide,
       practiceTurns: session.turns,
@@ -468,7 +502,7 @@ export async function learningAction(
             availableResources: session.grounding?.resources || [],
             curriculum: session.grounding?.node || null,
             goal: session.plan,
-            inquiry: {question:session.originQuestion?.title || session.topic, demand:session.intakeDemand},
+            inquiry: {question:session.topic, origin:session.originQuestion?.title, prior:session.continuation, objectives:session.intakeObjectives, coverage:session.coverageNote, demand:session.intakeDemand},
             practice:
               session.grounding?.node.id === "FIN-PROFIT"
                 ? {
@@ -524,7 +558,7 @@ export async function learningAction(
       return generate(
         stage,
         schema,
-        instructions[stage] + levelPolicy + groundingPolicy,
+        (stage==="guide" && !session.grounding ? EDITORIAL_VOICE + " Teach the actual inquiry in its own domain. Use the learner’s prior judgment when supplied. Build a concrete worked example, a changed-condition boundary and an activity appropriate to this decision. Fill the requested guide schema. Do not assume a finance context or verified source coverage." : instructions[stage]) + levelPolicy + groundingPolicy,
         context,
         env,
         signal,
@@ -597,7 +631,7 @@ export async function learningAction(
         {
           stage: "transfer",
           goal: session.plan,
-      inquiry: {question:session.originQuestion?.title || session.topic, demand:session.intakeDemand},
+      inquiry: {question:session.topic, origin:session.originQuestion?.title, prior:session.continuation, objectives:session.intakeObjectives, coverage:session.coverageNote, demand:session.intakeDemand},
           preferences: session.preferences,
           practicedTask: origin,
           storyContext,
@@ -636,7 +670,7 @@ export async function learningAction(
         generatedTransferReviewSchema,
         {
           goal: session.plan,
-      inquiry: {question:session.originQuestion?.title || session.topic, demand:session.intakeDemand},
+      inquiry: {question:session.topic, origin:session.originQuestion?.title, prior:session.continuation, objectives:session.intakeObjectives, coverage:session.coverageNote, demand:session.intakeDemand},
           availableResources: used?.resources || [],
           curriculum: used?.node || null,
           practice: db.transferOrigin(owner, session),

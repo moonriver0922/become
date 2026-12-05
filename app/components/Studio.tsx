@@ -13,7 +13,7 @@ import {
   DEFAULT_COUNTER_QUESTIONS,
   getNodeDebateHook,
 } from "../../src/domain/debate-hooks";
-import { hasBackupTransfer } from "../../src/domains/finance/backup-transfers";
+import { hasBackupTransfer } from "../../src/domains/finance/backup-availability";
 import { formatKnowledgeCoordinate } from "../../src/domains/finance/taxonomy";
 import type { LearnerProgressSummary } from "../../src/domain/learner-model";
 import type { Run } from "./types";
@@ -25,6 +25,9 @@ import {ContinueLearning,PersonalPathMap} from "./ExplorationPath";
 import {isPilotNode,workingCapitalNode,type Continuation} from "../../src/domain/continuous-exploration";
 import HighlightedText from "./HighlightedText";
 import type { ZhihuAnswerSummaryResult } from "../../src/server/zhihu/questions";
+import FoundationPractice from "./FoundationPractice";
+import RelatedQuestions from "./RelatedQuestions";
+import { maturityId,discountId,durationId } from "../../src/domains/finance/foundation-practice";
 import SourceDisclosure from "./SourceDisclosure";
 import TaskMaterial from "./TaskMaterial";
 import VoiceInput from "./VoiceInput";
@@ -1035,32 +1038,17 @@ export default function Studio({
           ? "evaluate"
           : null;
 
-  const echoQuestion = s.originQuestion || s.targetQuestion;
-  const autoDraft =
-    a && !a.contribution.text
-      ? buildZhihuDraft({
-          questionTitle: echoQuestion?.title,
-          personalSummary,
-          stance: a.stance,
-          checkpoints: a.selectedCheckpoints,
-          reasoning:
-            a.learnerProse?.trim() ||
-            (a.selectedCheckpoints && a.selectedCheckpoints.length > 0
-              ? a.selectedCheckpoints.join("；")
-              : a.text),
-        })
-      : a?.contribution.text || "";
-
   const quantized = a?.assessment
     ? scoreAssessment(a.assessment, { assisted: a.assisted })
     : null;
   const isProfitPracticeSpace = s.nodeId === "FIN-PROFIT";
+  const isFoundation = [maturityId,discountId,durationId].includes(s.nodeId || "");
   const knowledgeCoordinate = formatKnowledgeCoordinate(s.nodeId);
   const hasReferenceDrawer = Boolean(
-    !isProfitPracticeSpace && !(s.stage === "independent" && isPilotNode(s.nodeId)) &&
+    !isProfitPracticeSpace && s.stage !== "independent" &&
       (s.originQuestion ||
         s.sources ||
-        (s.readingBrief && s.stage !== "independent")),
+        s.readingBrief),
   );
 
   return (
@@ -1070,9 +1058,10 @@ export default function Studio({
         (isProfitPracticeSpace ? " practice-space-studio" : "")
       }
     >
-      {(isPilotNode(s.nodeId) || s.continuation) && !["independent","submitted"].includes(s.stage) && <div className="question-origin">
+      {!["independent","submitted"].includes(s.stage) && <div className="question-origin">
         {s.originQuestion && <a href={s.originQuestion.url} target="_blank" rel="noreferrer">{s.originQuestion.source==="user_pasted"?"你带来的知乎问题":"知乎原题"} · {s.originQuestion.title} ↗</a>}
-        {!s.originQuestion && <p>{s.topic}</p>}
+        {(!s.originQuestion || (s.topic!==s.originQuestion.title && s.topic!==s.plan?.title)) && <p>{s.topic}</p>}
+        {s.coverageNote && <p className="subtle">{s.coverageNote}</p>}
         {s.continuation && <><small>{s.continuation.reason}</small><blockquote>{s.continuation.judgment}</blockquote><h2>{s.continuation.followUp}</h2></>}
       </div>}
       {(!isProfitPracticeSpace ||
@@ -1300,7 +1289,7 @@ export default function Studio({
         ))}
 
       {s.stage === "practice" && s.guide &&
-        (s.nodeId === workingCapitalNode ? <WorkingCapitalPractice key={s.id} session={s} run={run} busy={busy} onFinish={onFinishToExplore}/> : isProfitPracticeSpace ? (
+        (isFoundation ? <FoundationPractice key={"foundation-"+s.id} s={s} run={run} busy={busy} onFinish={onFinishToExplore}/> : s.nodeId === workingCapitalNode ? <WorkingCapitalPractice key={s.id} session={s} run={run} busy={busy} onFinish={onFinishToExplore}/> : isProfitPracticeSpace ? (
           <ProfitPracticeBeat
             session={s}
             run={run}
@@ -1473,7 +1462,7 @@ export default function Studio({
               lens={isProfitPracticeSpace ? null : s.mentalLens}
               personalSummary={isProfitPracticeSpace ? null : personalSummary}
               alwaysShowTools={isProfitPracticeSpace}
-              pathBFirst={isPilotNode(s.nodeId)}
+              pathBFirst={isPilotNode(s.nodeId) || isFoundation}
               run={run}
               busy={busy}
             />
@@ -1504,7 +1493,7 @@ export default function Studio({
             >
               换一道新题
             </button>
-            {s.error && isPilotNode(s.nodeId) && s.mode!=="recall" && <button className="text-button" disabled={busy} onClick={()=>void run("resume_practice",s.id,{taskId:s.task!.id})}>结束这道检验，回到实践继续探索</button>}
+            {s.mode!=="recall" && <button className="text-button" disabled={busy} onClick={()=>void run("resume_practice",s.id,{taskId:s.task!.id})}>结束这道检验，回到实践继续探索</button>}
             {s.error && hasBackupTransfer(s.nodeId) && (
               <button
                 type="button"
@@ -1534,10 +1523,12 @@ export default function Studio({
         </div>
       )}
 
+      {!["independent","submitted"].includes(s.stage) && <RelatedQuestions key={"threads-"+s.id} s={s} run={run} busy={busy}/>}
+      {s.stage==="practice" && !isPilotNode(s.nodeId) && !isFoundation && onFinishToExplore && <button className="text-button" onClick={onFinishToExplore}>先到这里</button>}
       {s.stage === "practice" && isPilotNode(s.nodeId) && s.judgmentHistory.length>0 && onOpenSession && <details><summary>在地图里看这次探索</summary><PersonalPathMap paths={explorationPaths} sessions={allSessions || [s]} open={onOpenSession}/></details>}
-      {s.stage === "complete" && isPilotNode(s.nodeId) && <>
+      {(s.stage === "complete" || (s.stage==="practice" && !isPilotNode(s.nodeId) && !isFoundation)) && <>
         <ContinueLearning session={s} run={run} busy={busy}/>
-        {onOpenSession && <PersonalPathMap paths={explorationPaths} sessions={allSessions || [s]} open={onOpenSession}/>}
+        {onOpenSession && isPilotNode(s.nodeId) && <PersonalPathMap paths={explorationPaths} sessions={allSessions || [s]} open={onOpenSession}/>}
         {s.originQuestion && <p><a href={s.originQuestion.url} target="_blank" rel="noreferrer">带着我的判断，回知乎回答原问题 ↗</a></p>}
       </>}
       {(s.stage === "submitted" || s.stage === "complete") && a && (
@@ -1559,61 +1550,7 @@ export default function Studio({
               )}
 
               {(() => {
-                const draftDrawer = (
-                  <details className="finish-extra-drawer">
-                    <summary>整理为回复草稿</summary>
-                    <div className="zhihu-echo-panel">
-                      {a.assessment.verdict !== "pass" && (
-                        <p className="subtle">
-                          本次检验尚未过关，草稿仅保留你当前作答，建议对照上方差异项核对后再发。
-                        </p>
-                      )}
-                      {echoQuestion && (
-                        <div className="echo-question-card">
-                          <p className="question">{echoQuestion.title}</p>
-                          <a
-                            className="secondary-link"
-                            href={echoQuestion.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            原帖 ↗
-                          </a>
-                        </div>
-                      )}
-                      <SavedText
-                        key={
-                          a.id +
-                          "contribution:" +
-                          a.contribution.text.length +
-                          ":" +
-                          (personalSummary || "")
-                        }
-                        label="回复草稿"
-                        value={autoDraft}
-                        savedValue={a.contribution.text}
-                        copied={Boolean(a.contribution.copiedAt)}
-                        save={(text) =>
-                          run("contribution", s.id, { attemptId: a.id, text })
-                        }
-                        onCopy={async (liveText) => {
-                          if (liveText !== a.contribution.text) {
-                            await run("contribution", s.id, {
-                              attemptId: a.id,
-                              text: liveText,
-                            });
-                          }
-                          try {
-                            await navigator.clipboard.writeText(liveText);
-                            await run("copied", s.id, { attemptId: a.id });
-                          } catch {
-                            alert("未能复制，请选中文字手动复制。");
-                          }
-                        }}
-                      />
-                    </div>
-                  </details>
-                );
+                const draftDrawer = a.contribution.text ? <details className="finish-extra-drawer"><summary>查看之前保存的回复草稿</summary><p>{a.contribution.text}</p></details> : <a className="text-button" href="#reply-threads">整理为回复草稿</a>;
                 const originalDrawer = (
                   <details className="finish-extra-drawer">
                     <summary>查看原题与作答记录</summary>

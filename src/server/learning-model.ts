@@ -48,6 +48,7 @@ export async function structured<T extends z.ZodType>(
   signal?: AbortSignal,
   fetcher?: typeof fetch,
 ) {
+  const start=Date.now();
   const c = modelConfig(env);
   const effectiveEffort = stageEffort(stage, c.effort);
   const deadline = AbortSignal.timeout(c.timeoutMs);
@@ -91,6 +92,7 @@ export async function structured<T extends z.ZodType>(
   return {
     value: schema.parse(response.output_parsed) as z.infer<T>,
     stamp: {
+      stage, durationMs:Date.now()-start,
       model: response.model,
       effort: effectiveEffort,
       promptVersion: PROMPT_VERSION,

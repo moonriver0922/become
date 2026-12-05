@@ -50,3 +50,7 @@ Post-review real P/E completed the full six-successful-call path, plus3 classifi
 ## Continuous exploration pilot
 
 The [implementation log](tasks/2026-12-05-005-continuous-exploration/log.md) records the 139-test run, type check, production build, real five-case intake probe, verified answer attachment, live fresh-task generation and evaluation, and browser walkthrough. The test suite covers scope, duplicate requests, deletion and scaffold persistence. A separate regression checks that Growth retains the relationship while independent Studio work hides its context. The three-learner wayfinding gate and actual next-day retention require human observation.
+
+## Finance foundation release checks
+
+Run npm test and npm run typecheck in the project. Run the production build in an isolated checkout with the same installed dependencies. The build scanner checks for private path traces, rubric IDs and answer keys. Run node --import tsx scripts/qa-finance-foundation.ts for offline case evidence. The --live variant with .env.local explicitly spends the normal shared quota. Frozen questions and results are under [task 007](tasks/2026-12-05-007-finance-foundation-and-unified-learning/log.md). Personal wayfinding and actual next-day retention require human trials.

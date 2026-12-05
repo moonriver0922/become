@@ -14,7 +14,7 @@ import {
 import { buildCognitiveDiary } from "../../src/domain/learner-model";
 import { practiceSignal } from "../../src/domain/practice-feedback";
 import { scoreAssessment } from "../../src/domain/assessment-feedback";
-import { hasBackupTransfer } from "../../src/domains/finance/backup-transfers";
+import { hasBackupTransfer } from "../../src/domains/finance/backup-availability";
 import {
   PROFIT_CANONICAL_GROUNDING,
   RELATION_LABELS,

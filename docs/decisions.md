@@ -344,3 +344,7 @@ On2026-11-30 the approved first Finance slice reuses existing general stages/SQL
 ## D-038. Two-node continuous exploration pilot
 
 On December 5, 2026 the owner approved the proposed private pilot with “可以，开工”. Scope covers one existing profit/cash workbench, one sourced working-capital investigation, their personally traversed relationship and general exploration for unsupported interests. Explicit follow-ups take precedence over suggested questions. A first visit or a guided judgment establishes no independent evidence. Use the proposed three-learner wayfinding gate and record actual next-day evidence separately before deciding on broader coverage. [Approved proposal](plans/zhihu-continuous-exploration-pilot.md)
+
+## D-039. Finance foundation and unified learning roadmap
+
+The owner approved the [seven-domain foundation and unified learning roadmap](plans/finance-foundation-and-unified-learning.md) in chat. Use the two stated paths for the first release, preserve general exploration, and require exact evidence per objective. Trial outcomes and runtime acceptance remain distinct from this decision.

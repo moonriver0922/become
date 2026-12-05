@@ -65,3 +65,7 @@ Default local usage (`npm run dev` / `npm start`) remains strictly loopback-only
 ## Operating the two-node pilot
 
 Registered questions, guided activities and map history run locally. Resolving an unfamiliar title can consume one call from the shared daily limit. An unavailable classifier offers local candidate choices or general learning. Missing metadata on an unfamiliar URL prompts for the title. Live answer citations are checked against the official read-only answer summaries. If verification fails, the learner can remove the citation and save their judgment. The fixed backup challenge must pass the freshness check against the learner’s saved exposure history. When a fresh challenge is unavailable the guided activity remains accessible.
+
+## Private finance foundation pilot
+
+Use an owner-only loopback server and a dedicated learning database, with BECOME_USAGE_DB_PATH pointing at the existing shared usage ledger. QA uses a different learning database. Open the prior Growth archive from the disclosure on the new map. A missing credential, unsupported question or expired thread lookup must leave the learning session intact. Update source versions, exact passage text hashes and objective bindings together. Inspect stage and durationMs on new model stamps and timing on routing/discovery responses.
