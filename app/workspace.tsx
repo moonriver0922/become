@@ -20,7 +20,11 @@ export default function Become() {
     [id, setId] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
-    [models, setModels] = useState<string[]>([]);
+    [models, setModels] = useState<string[]>([]),
+    [requiresUnlock, setRequiresUnlock] = useState(false),
+    [inviteCode, setInviteCode] = useState(""),
+    [unlockBusy, setUnlockBusy] = useState(false),
+    [unlockError, setUnlockError] = useState("");
   const controllers = useRef(new Map<string, AbortController>());
   const activeRequests = useRef(0),
     automated = useRef(new Set<string>());
@@ -41,9 +45,52 @@ export default function Become() {
   const refresh = useCallback(async () => {
     const response = await fetch("/api/state", { cache: "no-store" });
     const next = await response.json();
+    if (response.status === 401 && next?.requiresUnlock) {
+      setRequiresUnlock(true);
+      setState(null);
+      return;
+    }
     if (!response.ok) throw Error(next.error || "读取失败");
+    setRequiresUnlock(false);
     update(next);
   }, [update]);
+
+  async function submitUnlock(e: React.FormEvent) {
+    e.preventDefault();
+    const clean = inviteCode.trim();
+    if (!clean || unlockBusy) return;
+    setUnlockBusy(true);
+    setUnlockError("");
+    try {
+      const res = await fetch("/api/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: clean }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setUnlockError(data.error || "口令校验失败，请重试。");
+        return;
+      }
+      setInviteCode("");
+      setRequiresUnlock(false);
+      await refresh();
+    } catch (err) {
+      setUnlockError(
+        err instanceof Error ? err.message : "连接中断，请稍后重试。",
+      );
+    } finally {
+      setUnlockBusy(false);
+    }
+  }
+
+  async function logoutPreview() {
+    await fetch("/api/unlock", { method: "DELETE" }).catch(() => {});
+    setState(null);
+    setId(null);
+    setPage("explore");
+    setRequiresUnlock(true);
+  }
 
   useEffect(() => {
     refresh().catch((e) => setMessage(e.message));
@@ -77,6 +124,11 @@ export default function Become() {
           }),
         });
         const result = await response.json();
+        if (response.status === 401 && result?.requiresUnlock) {
+          setRequiresUnlock(true);
+          setState(null);
+          return;
+        }
         if (!response.ok) throw Error(result.error || "操作未完成，请重试。");
         update(result.state);
         if (action === "cancel")
@@ -299,14 +351,16 @@ export default function Become() {
           </button>
         </nav>
         <div className="header-right">
-          <button
-            className={
-              "settings-link " + (page === "settings" ? "selected" : "")
-            }
-            onClick={() => setPage("settings")}
-          >
-            设置
-          </button>
+          {!requiresUnlock && (
+            <button
+              className={
+                "settings-link " + (page === "settings" ? "selected" : "")
+              }
+              onClick={() => setPage("settings")}
+            >
+              {state?.config.settingsLocked ? "状态" : "设置"}
+            </button>
+          )}
         </div>
       </header>
       <main className={page === "judge" ? "wide-main" : ""}>
@@ -318,7 +372,35 @@ export default function Become() {
             </button>
           </div>
         )}
-        {!state ? (
+        {requiresUnlock ? (
+          <section className="panel narrow preview-unlock-card" aria-label="试玩口令验证">
+            <span className="eyebrow">Become · 朋友内测试玩</span>
+            <h1>输入体验口令开始探索</h1>
+            <p className="subtle">
+              你的推演过程、判断演变与复盘记录会按当前浏览器会话独立保存，不会与主机或其他体验者混在一起。
+            </p>
+            <form onSubmit={(e) => void submitUnlock(e)} className="preview-unlock-form">
+              <label htmlFor="preview-invite-code">体验口令</label>
+              <input
+                id="preview-invite-code"
+                type="password"
+                autoComplete="off"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+                placeholder="输入分享者发给你的体验口令"
+                required
+              />
+              {unlockError && (
+                <p role="alert" className="error">
+                  {unlockError}
+                </p>
+              )}
+              <button type="submit" disabled={unlockBusy || !inviteCode.trim()}>
+                {unlockBusy ? "验证中…" : "进入体验 →"}
+              </button>
+            </form>
+          </section>
+        ) : !state ? (
           <div className="panel waiting">
             正在读取…
             <button
@@ -337,7 +419,13 @@ export default function Become() {
             onExitToExplore={() => setPage("explore")}
           />
         ) : page === "settings" ? (
-          <Settings state={state} run={run} busy={busy} models={models} />
+          <Settings
+            state={state}
+            run={run}
+            busy={busy}
+            models={models}
+            onLogoutPreview={logoutPreview}
+          />
         ) : page === "growth" ? (
           <Growth
             state={state}

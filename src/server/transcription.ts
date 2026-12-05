@@ -1,6 +1,6 @@
 import "./network-tuning";
 import { toFile } from "openai/uploads";
-import { requireLocal } from "./gateway";
+import { authorizeRequest, PreviewAuthError } from "./preview-auth";
 import { modelConfig, type Env } from "./model-config";
 import { modelClient } from "./learning-model";
 import { Store } from "./store";
@@ -67,8 +67,11 @@ export async function transcribeRequest(
   provider = transcribeAudio,
 ) {
   try {
-    requireLocal(request);
-  } catch {
+    authorizeRequest(request, env);
+  } catch (err) {
+    if (err instanceof PreviewAuthError) {
+      throw new VoiceInputError(err.message, err.status);
+    }
     throw new VoiceInputError("拒绝跨来源访问。", 403);
   }
   const mime = (request.headers.get("content-type") || "")

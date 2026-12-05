@@ -330,3 +330,13 @@ On2026-11-30 the approved first Finance slice reuses existing general stages/SQL
   - Upgraded `FIN-PROFIT` grounding with PRC MOF《企业会计准则第 31 号——现金流量表》, 5 accounting-precision corrections, a live **3-Statement Incremental Delta** model, and on-demand `现象 / 机制 / 理论` access strictly post-Beat-1 (cleanly separated from personal Cognitive Diary).
   - Introduced 3 typed knowledge relations (`prerequisite` / `extension` / `application`), focused near-term depth on Pillar 01 (`企业与财务`) continuous problem network while honestly scoping the 12 existing nodes as v1 coverage, and elevated the **4-layer Zhihu × Knowledge bidirectional loop** (Explore stays Zhihu-question-first with toggleable 4-pillar orientation map).
   - Phase 2 prioritizes P0 (all 4 `79b7589` code-audit fixes + typed taxonomy graph) and P1 (Zhihu-first Explore + `FIN-PROFIT` 3-Statement/on-demand Theory/typed Zhihu migration), keeping full 16-module expansion and textbook RAG deferred.
+
+## D-037: Opt-In Remote Friend-Preview Isolated Mode & Temporary HTTPS Tunnel (Option A)
+
+- Date: 2026-12-05 15:52 (UTC+8).
+- Source: Owner request to let trusted friends remotely experience Become and explicit selection of Option A (`"好，方案A"`) after verifying official Zhihu AI Works limits (`docs/references/zhihu-hackathon-s3-technical-guide.pdf` pp. 12–15: no persistent DB writes, Node 20 CloudBase runtime, domestic OpenAI reachability).
+- User-confirmed direction:
+  1. Preserve default localhost behavior (`127.0.0.1` loopback-only, `owner="local"`, `.data/become.sqlite`) 100% unchanged when preview env vars are absent.
+  2. Add an opt-in **Remote Friend-Preview Mode** controlled via env vars (`BECOME_INVITE_CODE`, `BECOME_ALLOW_TUNNEL=1` / `BECOME_ALLOWED_HOSTS`, `BECOME_LOCK_SETTINGS=1`, `BECOME_DB_PATH=.data/friend-preview/become.sqlite`): strict host allowlist + same-origin CSRF protection, timing-safe HMAC-SHA256 signed `HttpOnly` cookies assigning each friend an isolated `guest-*` owner namespace (never exposing the owner's records or other guests' sessions), shared global daily call ceiling, hard-locked Settings (`settings`/`models` refused server-side and hidden in UI), and a turnkey `scripts/start-friend-preview.sh` wrapper for `cloudflared` temporary HTTPS tunnels.
+  3. Keep the exact same auth/isolation layer 100% reusable for future Option B 24/7 container deployment. Do not launch a live public tunnel automatically during AI implementation.
+- Impact: tracked in `2026-12-05-002-friend-preview-remote-mode` on `v2/self-complete-ux`; auto-synced non-force to private `origin` per `D-031` after verification.

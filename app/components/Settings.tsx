@@ -6,15 +6,46 @@ export default function Settings({
   run,
   busy,
   models,
+  onLogoutPreview,
 }: {
   state: State;
   run: Run;
   busy: boolean;
   models: string[];
+  onLogoutPreview?: () => Promise<void>;
 }) {
   const [model, setModel] = useState(state.config.model),
     [effort, setEffort] = useState<string>(state.config.effort),
     [key, setKey] = useState("");
+
+  if (state.config.settingsLocked) {
+    return (
+      <section className="panel narrow">
+        <span className="eyebrow">远程试玩模式</span>
+        <h1>服务状态</h1>
+        <p className="subtle">
+          模型服务已由主机统一配置，远程试玩期间已锁定密钥与模型参数，无法修改。你在当前浏览器中的探索进度、判断演变与复盘记录已独立隔离保存。
+        </p>
+        <p className="subtle">
+          服务连接：{state.config.configured ? "已就绪" : "暂未连接"} · 今日共享额度已用{" "}
+          {state.usage} / {state.config.dailyLimit} 次（UTC 日期）。
+        </p>
+        {state.config.previewMode && onLogoutPreview && (
+          <div className="actions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => void onLogoutPreview()}
+            >
+              退出试玩口令
+            </button>
+          </div>
+        )}
+      </section>
+    );
+  }
+
   return (
     <section className="panel narrow">
       <span className="eyebrow">本机设置</span>
@@ -87,7 +118,7 @@ export default function Settings({
           日期）。一次学习包含多次请求。
         </p>
         <p className="subtle">
-          知乎实时问题推荐尚未开放。当前版本可整理自己的分享草稿，由你手动发布。
+          知乎实时检索与回答摘要在主机已配置凭证时按需读取，回复草稿由你手动复制发布。
         </p>
       </details>
     </section>

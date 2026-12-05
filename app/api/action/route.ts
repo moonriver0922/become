@@ -7,13 +7,24 @@ import {
   getStore,
 } from "../../../src/server/runtime";
 import { learningAction } from "../../../src/server/learning-app";
-import { requireLocal } from "../../../src/server/gateway";
+import {
+  authorizeRequest,
+  PreviewAuthError,
+} from "../../../src/server/preview-auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
+  let owner = "local";
   try {
-    requireLocal(request);
-  } catch {
+    const auth = authorizeRequest(request, process.env);
+    owner = auth.owner;
+  } catch (err) {
+    if (err instanceof PreviewAuthError) {
+      return NextResponse.json(
+        { error: err.message, requiresUnlock: err.requiresUnlock },
+        { status: err.status, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     return NextResponse.json({ error: "拒绝跨来源访问。" }, { status: 403 });
   }
   try {
@@ -26,6 +37,7 @@ export async function POST(request: Request) {
         undefined,
         request.signal,
         getStore(),
+        owner,
       ),
       {
         headers: { "Cache-Control": "no-store" },

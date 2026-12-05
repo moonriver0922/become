@@ -4882,3 +4882,27 @@ article.minimal-scenario-card {
     margin-left: 0;
   }
 }
+
+
+/* 2026-12-05 D-037: Remote Friend-Preview Unlock Card */
+.preview-unlock-card {
+  margin: 48px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.preview-unlock-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+.preview-unlock-form label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.preview-unlock-form button {
+  align-self: flex-start;
+  margin-top: 4px;
+}
