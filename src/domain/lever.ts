@@ -298,6 +298,12 @@ export type ZhihuHotItem = {
   thumbnailUrl: string;
 };
 
+export type ZhihuDiscoverItem = {
+  title: string;
+  url: string;
+  topicTag: string;
+};
+
 export type AnswerableCandidate = {
   url: string;
   title: string;
@@ -322,6 +328,7 @@ export type IndependentAttempt = {
 
 export type LeverQuestionSource =
   | "zhihu_starter"
+  | "zhihu_discover"
   | "zhihu_search"
   | "zhihu_hot"
   | "zhihu_url"
@@ -368,6 +375,8 @@ export type LeverExploration = {
   answerableStatus: "idle" | "ready" | "empty" | "insufficient" | "error";
   answerableNote: string;
   answerableCandidates: AnswerableCandidate[];
+  /** D-048: Server-persisted canonical Zhihu URLs where the user opened Chushan hints */
+  openedHintUrls?: string[];
   independentAttempts: IndependentAttempt[];
   stage: "before" | "direct_fact" | "action" | "reviewed";
 };

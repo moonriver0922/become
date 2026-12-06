@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   attemptVerdictLabel,
   latestThoughtText,
@@ -12,6 +12,16 @@ type Props = {
   onBack: () => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => Promise<void>;
+};
+
+type MountainStage = "kanshan" | "jinshan" | "chushan";
+
+type FootprintPeak = {
+  exp: LeverExploration;
+  stage: MountainStage;
+  shortLabel: string;
+  x: number;
+  y: number;
 };
 
 function fmtTime(ts: number): string {
@@ -27,6 +37,35 @@ function fmtTime(ts: number): string {
   }
 }
 
+function explorationStage(exp: LeverExploration): MountainStage {
+  if (exp.independentAttempts.length > 0) return "chushan";
+  const tried = (exp.inlineTries || []).some((t) => Boolean(t.completedAt));
+  const revised = (exp.thoughtRevisions || []).length >= 2;
+  if (tried || revised) return "jinshan";
+  return "kanshan";
+}
+
+function compactTitle(title: string): string {
+  const clean = title
+    .replace(/^[「『《【("]+/, "")
+    .replace(/[？?！!。，,]+$/g, "")
+    .trim();
+  return clean.length > 8 ? `${clean.slice(0, 8)}…` : clean;
+}
+
+function buildSmoothCurve(points: Array<{ x: number; y: number }>): string {
+  if (points.length === 0) return "";
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+  let d = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i];
+    const p1 = points[i + 1];
+    const midX = Math.round((p0.x + p1.x) / 2);
+    d += ` C ${midX} ${p0.y}, ${midX} ${p1.y}, ${p1.x} ${p1.y}`;
+  }
+  return d;
+}
+
 export default function FootprintView({
   explorations,
   onBack,
@@ -35,6 +74,8 @@ export default function FootprintView({
 }: Props) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState("");
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
 
   const withThought = explorations.filter((e) => Boolean(latestThoughtText(e))).length;
   const totalTries = explorations.reduce(
@@ -45,6 +86,45 @@ export default function FootprintView({
     (n, e) => n + e.independentAttempts.length,
     0,
   );
+
+  // Build chronological mountain trajectory (oldest left -> newest climbing right, up to 8 peaks)
+  const peaks: FootprintPeak[] = useMemo(() => {
+    const ordered = [...explorations].slice(0, 8).reverse();
+    if (ordered.length === 0) return [];
+    const startX = ordered.length === 1 ? 360 : 84;
+    const endX = ordered.length === 1 ? 360 : 636;
+    return ordered.map((exp, idx) => {
+      const t = ordered.length === 1 ? 0.5 : idx / (ordered.length - 1);
+      const stage = explorationStage(exp);
+      const x = Math.round(startX + (endX - startX) * t);
+      const baseY = stage === "chushan" ? 64 : stage === "jinshan" ? 102 : 134;
+      const gentleSlope = Math.round((0.5 - t) * 14);
+      const ridgeWave = Math.round(Math.sin(idx * 1.6) * 8);
+      const y = Math.max(54, Math.min(148, baseY + gentleSlope + ridgeWave));
+      return {
+        exp,
+        stage,
+        shortLabel: compactTitle(exp.questionTitle),
+        x,
+        y,
+      };
+    });
+  }, [explorations]);
+
+  const hasAnyChushan = totalAttempts > 0;
+  const latestPeak = peaks[peaks.length - 1] || null;
+  const trailPathD = buildSmoothCurve(peaks);
+
+  function scrollToFootprint(id: string) {
+    setFocusedId(id);
+    const el = cardRefs.current.get(id);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    setTimeout(() => {
+      setFocusedId((cur) => (cur === id ? null : cur));
+    }, 2000);
+  }
 
   async function handleDelete(id: string) {
     if (deletingId) return;
@@ -69,19 +149,139 @@ export default function FootprintView({
         </button>
       </div>
 
-      <section className="js-card js-footprint-hero">
+      {/* Cohesive Shanshui Mountain Footprint Stage */}
+      <section className="js-card js-footprint-hero js-fp-stage-card">
         <div className="js-footprint-hero-top">
-          <div>
-            <h1 className="js-q-title">我的足迹</h1>
-            <p className="js-muted" style={{ margin: "4px 0 0", fontSize: 14 }}>
-              记录你每一次停下来写下的真实判断、推演与出山试答。
-            </p>
+          <h1 className="js-q-title">我的足迹</h1>
+          <div className="js-fp-legend" aria-label="足迹图例">
+            <span className="js-fp-leg-item">
+              <i className="js-fp-leg-dot is-kanshan" />
+              看山
+            </span>
+            <span className="js-fp-leg-item">
+              <i className="js-fp-leg-dot is-jinshan" />
+              进山
+            </span>
+            <span className="js-fp-leg-item">
+              <i className="js-fp-leg-dot is-chushan" />
+              出山
+            </span>
           </div>
-          <img
-            src="/kanshan/idle.gif"
-            alt="刘看山"
-            className="js-kanshan-avatar-sm"
-          />
+        </div>
+
+        <div className="js-fp-mountain" aria-label="山形足迹轨迹">
+          <svg
+            className="js-trail-svg"
+            viewBox="0 0 720 190"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="jsFpSky" x1="0" y1="0" x2="0" y2="1">
+                <stop
+                  offset="0%"
+                  stopColor={hasAnyChushan ? "#FFF7E2" : "#E5F0FF"}
+                />
+                <stop offset="68%" stopColor="#F4F9FF" />
+                <stop offset="100%" stopColor="#FFFFFF" />
+              </linearGradient>
+              <radialGradient id="jsFpSun" cx="88%" cy="22%" r="44%">
+                <stop
+                  offset="0%"
+                  stopColor="#FFE18C"
+                  stopOpacity={hasAnyChushan ? 0.85 : 0.24}
+                />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+              </radialGradient>
+              <linearGradient id="jsFpFar" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#C8DEF9" />
+                <stop offset="100%" stopColor="#EFF6FE" />
+              </linearGradient>
+              <linearGradient id="jsFpMid" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#A9CDF9" />
+                <stop offset="100%" stopColor="#F2F8FF" />
+              </linearGradient>
+              <linearGradient id="jsFpNear" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#8BBCFA" stopOpacity="0.56" />
+                <stop offset="100%" stopColor="#F7FAFF" stopOpacity="0.96" />
+              </linearGradient>
+            </defs>
+
+            <rect x="0" y="0" width="720" height="190" fill="url(#jsFpSky)" />
+            <rect x="0" y="0" width="720" height="190" fill="url(#jsFpSun)" />
+            <circle
+              cx="638"
+              cy="40"
+              r={hasAnyChushan ? 21 : 13}
+              fill="#FFE185"
+              opacity={hasAnyChushan ? 0.92 : 0.26}
+            />
+
+            {/* Layered Shanshui Ink-Wash Ridges */}
+            <path
+              d="M 0 156 C 72 110, 146 92, 224 116 C 292 138, 344 74, 424 84 C 498 94, 560 54, 642 46 C 678 42, 704 56, 720 66 L 720 190 L 0 190 Z"
+              fill="url(#jsFpFar)"
+              opacity="0.72"
+            />
+            <path
+              d="M 0 168 C 86 132, 162 126, 246 116 C 330 106, 404 88, 492 98 C 562 106, 622 72, 720 82 L 720 190 L 0 190 Z"
+              fill="url(#jsFpMid)"
+              opacity="0.86"
+            />
+            <path
+              d="M 0 180 C 110 152, 206 160, 318 138 C 430 116, 536 136, 636 106 C 676 94, 704 102, 720 110 L 720 190 L 0 190 Z"
+              fill="url(#jsFpNear)"
+            />
+
+            {/* Connecting Mountain Trajectory Path */}
+            {peaks.length >= 2 && (
+              <path
+                d={trailPathD}
+                fill="none"
+                stroke="#0066FF"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeDasharray="1 0"
+                opacity="0.85"
+              />
+            )}
+          </svg>
+
+          {/* Interactive Peak Waypoints */}
+          {peaks.map((pk) => {
+            const left = `${(pk.x / 720) * 100}%`;
+            const top = `${(pk.y / 190) * 100}%`;
+            return (
+              <button
+                key={pk.exp.id}
+                type="button"
+                style={{ left, top }}
+                className={`js-fp-node is-${pk.stage} ${focusedId === pk.exp.id ? "is-focused" : ""}`}
+                title={pk.exp.questionTitle}
+                onClick={() => scrollToFootprint(pk.exp.id)}
+              >
+                <span className="js-fp-dot">
+                  {pk.stage === "chushan" ? "☀" : ""}
+                </span>
+                <span className="js-fp-node-label">{pk.shortLabel}</span>
+              </button>
+            );
+          })}
+
+          {/* Liu Kanshan standing on latest ridge */}
+          <div
+            className="js-fp-kanshan"
+            style={{
+              left: latestPeak ? `${(latestPeak.x / 720) * 100}%` : "50%",
+              top: latestPeak ? `${(latestPeak.y / 190) * 100}%` : "62%",
+            }}
+            aria-hidden="true"
+          >
+            <img
+              src={hasAnyChushan ? "/kanshan/wave.gif" : "/kanshan/idle.gif"}
+              alt="刘看山"
+            />
+          </div>
         </div>
 
         <div className="js-stat-grid js-num">
@@ -105,17 +305,9 @@ export default function FootprintView({
       {explorations.length === 0 ? (
         <section
           className="js-card js-question-card"
-          style={{ alignItems: "center", textAlign: "center", padding: "40px 24px" }}
+          style={{ alignItems: "center", textAlign: "center", padding: "36px 24px" }}
         >
-          <img
-            src="/kanshan/idle.gif"
-            alt="刘看山"
-            className="js-kanshan-avatar"
-          />
-          <p style={{ margin: "6px 0 0", fontWeight: 600 }}>还没有留下足迹</p>
-          <p className="js-muted">
-            去逛一个你好奇的知乎问题，留下一句自己的想法，它会安静地存在这里。
-          </p>
+          <p style={{ margin: 0, fontWeight: 600 }}>还没有留下足迹</p>
           <button
             type="button"
             className="js-btn js-btn-primary"
@@ -133,12 +325,25 @@ export default function FootprintView({
             const tryCount = (exp.inlineTries || []).filter((t) =>
               Boolean(t.completedAt),
             ).length;
+            const stage = explorationStage(exp);
             const isDeleting = deletingId === exp.id;
 
             return (
-              <div key={exp.id} className="js-timeline-item">
-                <span className="js-timeline-dot" aria-hidden="true" />
-                <article className="js-card js-footprint-card">
+              <div
+                key={exp.id}
+                ref={(el) => {
+                  if (el) cardRefs.current.set(exp.id, el);
+                  else cardRefs.current.delete(exp.id);
+                }}
+                className="js-timeline-item"
+              >
+                <span
+                  className={`js-timeline-dot is-${stage}`}
+                  aria-hidden="true"
+                />
+                <article
+                  className={`js-card js-footprint-card ${focusedId === exp.id ? "is-highlighted" : ""}`}
+                >
                   <div className="js-row js-num" style={{ gap: 8 }}>
                     <span className="js-muted" style={{ fontSize: 13 }}>
                       {fmtTime(exp.updatedAt)}
@@ -193,7 +398,7 @@ export default function FootprintView({
 
                   {exp.independentAttempts.length > 0 && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                      <span className="js-label">出山试答过的知乎新问题</span>
+                      <span className="js-label">出山试答</span>
                       {exp.independentAttempts.map((att) => (
                         <div key={att.id} className="js-footprint-attempt">
                           <strong>{att.questionTitle}</strong>

@@ -41,6 +41,8 @@ type TrailStop =
 
 type Props = {
   exploration: LeverExploration;
+  displayedThought: string;
+  savingThought?: boolean;
   preparingTryUrl: string | null;
   submittingTryUrl: string | null;
   loadingChushan: boolean;
@@ -100,6 +102,8 @@ function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
 
 export default function MountainTrailStage({
   exploration,
+  displayedThought,
+  savingThought = false,
   preparingTryUrl,
   submittingTryUrl,
   loadingChushan,
@@ -188,7 +192,7 @@ export default function MountainTrailStage({
   }, [exploration.zhihuAnswers, comparisons]);
 
   const persistKey = `jinshan:trail:${exploration.id}`;
-  const [stepIdx, setStepIdx] = useState(0);
+  const [activeStopId, setActiveStopId] = useState<string>("start");
   const [visitedIds, setVisitedIds] = useState<string[]>(["start"]);
   const [isWalking, setIsWalking] = useState(false);
   const [stageTryOpenUrl, setStageTryOpenUrl] = useState<string | null>(null);
@@ -204,7 +208,7 @@ export default function MountainTrailStage({
     lockedAxis: "none" | "horizontal" | "vertical";
   } | null>(null);
 
-  // State restoration per exploration (zero task-resumption latency)
+  // State restoration per exploration (zero task-resumption latency, semantic stop ID)
   useEffect(() => {
     setStageTryOpenUrl(null);
     setLocalTryError("");
@@ -214,14 +218,14 @@ export default function MountainTrailStage({
       const raw = window.sessionStorage.getItem(persistKey);
       if (raw) {
         const parsed = JSON.parse(raw) as {
-          stepIdx?: number;
+          activeStopId?: string;
           visitedIds?: string[];
         };
-        if (typeof parsed.stepIdx === "number" && parsed.stepIdx >= 0) {
-          setStepIdx(parsed.stepIdx);
-        } else {
-          setStepIdx(0);
-        }
+        setActiveStopId(
+          typeof parsed.activeStopId === "string" && parsed.activeStopId
+            ? parsed.activeStopId
+            : "start",
+        );
         if (Array.isArray(parsed.visitedIds) && parsed.visitedIds.length > 0) {
           setVisitedIds(parsed.visitedIds);
         } else {
@@ -230,24 +234,18 @@ export default function MountainTrailStage({
         return;
       }
     } catch {}
-    setStepIdx(0);
+    setActiveStopId("start");
     setVisitedIds(["start"]);
   }, [exploration.id, persistKey]);
-
-  useEffect(() => {
-    if (stepIdx >= stops.length && stops.length > 0) {
-      setStepIdx(stops.length - 1);
-    }
-  }, [stops.length, stepIdx]);
 
   useEffect(() => {
     try {
       window.sessionStorage.setItem(
         persistKey,
-        JSON.stringify({ stepIdx, visitedIds }),
+        JSON.stringify({ activeStopId, visitedIds }),
       );
     } catch {}
-  }, [persistKey, stepIdx, visitedIds]);
+  }, [persistKey, activeStopId, visitedIds]);
 
   useEffect(() => {
     return () => {
@@ -257,7 +255,9 @@ export default function MountainTrailStage({
 
   if (stops.length < 3) return null;
 
-  const activeStop = stops[Math.min(stepIdx, stops.length - 1)];
+  const foundIdx = stops.findIndex((s) => s.id === activeStopId);
+  const stepIdx = foundIdx >= 0 ? foundIdx : 0;
+  const activeStop = stops[stepIdx];
   const answerStops = stops.filter(
     (s): s is Extract<TrailStop, { kind: "answer" }> => s.kind === "answer",
   );
@@ -269,12 +269,20 @@ export default function MountainTrailStage({
     triedUrls.has(s.answer.url),
   ).length;
 
-  // D-046 Causal Honesty: exact visited tracking & cognitive-shift-gated sunrise!
+  const serverThought = latestThoughtText(exploration);
+  const effectiveThought = displayedThought || serverThought;
+  const hasPendingEdit =
+    Boolean(displayedThought) && displayedThought !== serverThought;
+  const effectiveRevisionCount = hasPendingEdit
+    ? Math.max(revisions.length + 1, 2)
+    : revisions.length;
+
+  // D-046 / D-048 Causal Honesty: exact visited tracking & immediate optimistic revision reflection
   const honesty = evaluateTrailHonesty({
     answerStopIds: answerStops.map((s) => s.id),
     visitedIds,
     completedSpotlightCount: completedSpotlights,
-    thoughtRevisionCount: revisions.length,
+    thoughtRevisionCount: effectiveRevisionCount,
   });
 
   const isSummit = activeStop.kind === "summit";
@@ -295,22 +303,20 @@ export default function MountainTrailStage({
 
   function goToStep(nextIdx: number) {
     const clamped = Math.max(0, Math.min(stops.length - 1, nextIdx));
-    if (clamped === stepIdx) return;
-    setStepIdx(clamped);
-    setLocalTryError("");
     const target = stops[clamped];
-    if (target) {
-      setVisitedIds((prev) =>
-        prev.includes(target.id) ? prev : [...prev, target.id],
-      );
-      if (target.kind !== "answer" || stageTryOpenUrl !== target.answer.url) {
-        setStageTryOpenUrl(null);
-      }
-      if (target.kind === "summit" && honesty.hasGenuineCognitiveShift) {
-        triggerSubtleHaptic(12);
-      } else {
-        triggerSubtleHaptic(6);
-      }
+    if (!target || target.id === activeStop.id) return;
+    setActiveStopId(target.id);
+    setLocalTryError("");
+    setVisitedIds((prev) =>
+      prev.includes(target.id) ? prev : [...prev, target.id],
+    );
+    if (target.kind !== "answer" || stageTryOpenUrl !== target.answer.url) {
+      setStageTryOpenUrl(null);
+    }
+    if (target.kind === "summit" && honesty.hasGenuineCognitiveShift) {
+      triggerSubtleHaptic(12);
+    } else {
+      triggerSubtleHaptic(6);
     }
     setIsWalking(true);
     if (walkTimerRef.current) clearTimeout(walkTimerRef.current);
@@ -456,20 +462,20 @@ export default function MountainTrailStage({
             {isBrightSummit
               ? "出山 · 一片光明"
               : isSummit
-                ? "出山路口 · 晨光未启"
+                ? "出山路口"
                 : stepIdx === 0
-                  ? "进山步道 · 观点导航"
+                  ? "进山步道"
                   : isSpotlightStop
-                    ? "山脊岔口 · 值得停步"
-                    : `观点路标 · ${activeStop.label}`}
+                    ? "核心分歧"
+                    : activeStop.label}
           </span>
-          <span className="js-muted js-num" style={{ fontSize: 13 }}>
-            已浏览 {honesty.visitedAnswerCount}/{honesty.totalAnswerCount} 处观点
-            {completedSpotlights > 0 ? ` · 已验证 ${completedSpotlights} 处分歧` : ""}
-            {revisions.length >= 2 ? ` · 已修订想法 ${revisions.length - 1} 次` : ""}
-          </span>
+          {savingThought && (
+            <span className="js-badge" style={{ fontSize: 12 }}>
+              正在按新想法更新山路对照……
+            </span>
+          )}
         </div>
-        <div className="js-trail-step-pills js-num" title="已浏览的观点数">
+        <div className="js-trail-step-pills js-num" title="已浏览观点">
           <span>
             {honesty.visitedAnswerCount}/{honesty.totalAnswerCount}
           </span>
@@ -714,9 +720,6 @@ export default function MountainTrailStage({
               >
                 跟着刘看山进山走一走 →
               </button>
-              <span className="js-muted" style={{ fontSize: 13 }}>
-                点山上路标、左右滑动山景或按方向键都可切换
-              </span>
             </div>
           </div>
         )}
@@ -736,8 +739,7 @@ export default function MountainTrailStage({
                 {activeStop.comparison.angleTag}
               </span>
               <span className="js-muted js-num" style={{ fontSize: 13 }}>
-                {activeStop.answer.authorName ||
-                  `知乎回答 ${activeStop.answerIndex + 1}`}
+                {activeStop.answer.authorName || "知乎答主"}
                 {activeStop.answer.voteUpCount
                   ? ` · ${activeStop.answer.voteUpCount} 赞同`
                   : ""}
@@ -890,31 +892,36 @@ export default function MountainTrailStage({
               <>
                 <div className="js-summit-headline">
                   <strong>
-                    {completedSpotlights > 0 && revisions.length >= 2
+                    {completedSpotlights > 0 && effectiveRevisionCount >= 2
                       ? `已完成 ${completedSpotlights} 处分歧推演，并修订了想法`
                       : completedSpotlights > 0
                         ? `已完成 ${completedSpotlights} 处分歧推演`
                         : "已留下修订后的新判断"}
                   </strong>
                   <span className="js-muted js-num">
-                    浏览了 {honesty.visitedAnswerCount}/{honesty.totalAnswerCount} 处观点
+                    浏览 {honesty.visitedAnswerCount}/{honesty.totalAnswerCount}
                     {completedSpotlights > 0
-                      ? ` · 验证 ${completedSpotlights} 处分歧`
+                      ? ` · 推演 ${completedSpotlights}`
                       : ""}
-                    {revisions.length >= 2
-                      ? ` · 修订想法 ${revisions.length - 1} 次`
+                    {effectiveRevisionCount >= 2
+                      ? ` · 修订 ${effectiveRevisionCount - 1}`
                       : ""}
                   </span>
                 </div>
 
                 <div className="js-summit-grid">
                   <div className="js-summit-col">
-                    <span className="js-label">
-                      {revisions.length >= 2 ? "你修订后的想法" : "你当前的想法"}
-                    </span>
-                    <p className="js-summit-text">
-                      {latestThoughtText(exploration)}
-                    </p>
+                    <div className="js-row" style={{ justifyContent: "space-between", marginBottom: 4 }}>
+                      <span className="js-label" style={{ marginBottom: 0 }}>
+                        {effectiveRevisionCount >= 2 ? "你修订后的想法" : "你当前的想法"}
+                      </span>
+                      {savingThought && (
+                        <span className="js-muted" style={{ fontSize: 12 }}>
+                          更新对照中……
+                        </span>
+                      )}
+                    </div>
+                    <p className="js-summit-text">{effectiveThought}</p>
                   </div>
                   {spotlightStops.length > 0 && (
                     <div className="js-summit-col">
@@ -957,8 +964,8 @@ export default function MountainTrailStage({
                   exploration.answerableCandidates.length > 0 ? (
                   <div className="js-summit-chushan-inline">
                     <div className="js-summit-chushan-head">
-                      <span className="js-label" style={{ color: "var(--js-blue)" }}>
-                        为你找到适合独立试答的知乎新问题
+                      <span className="js-label" style={{ color: "var(--js-blue)", marginBottom: 0 }}>
+                        不妨试着用现在的理解，答一道相通的新问题
                       </span>
                       <button
                         type="button"
@@ -966,7 +973,7 @@ export default function MountainTrailStage({
                         style={{ fontSize: 12.5 }}
                         onClick={() => void onTriggerChushan()}
                       >
-                        重新找找
+                        换一批
                       </button>
                     </div>
                     <div className="js-cand-list">
@@ -978,21 +985,32 @@ export default function MountainTrailStage({
                           <div key={cand.url} className="js-cand-row">
                             <div className="js-cand-info">
                               <h3>{cand.title}</h3>
-                              <p>
-                                {done
-                                  ? done.assistedByHint
+                              {done && (
+                                <p>
+                                  {done.assistedByHint
                                     ? "已完成查看提示后试答"
-                                    : "已完成独立试答"
-                                  : "隐藏他人回答与提示，带着现在的想法直接试答"}
-                              </p>
+                                    : "已完成独立试答"}
+                                </p>
+                              )}
                             </div>
-                            <button
-                              type="button"
-                              className="js-btn js-btn-primary"
-                              onClick={() => onOpenChallenge(cand)}
-                            >
-                              {done ? "查看我的试答 →" : "不看答案，自己试答 →"}
-                            </button>
+                            <div className="js-row" style={{ gap: 10, flexShrink: 0 }}>
+                              <a
+                                className="js-link"
+                                style={{ fontSize: 13.5 }}
+                                href={cand.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                原问题 <span className="js-arrow">↗</span>
+                              </a>
+                              <button
+                                type="button"
+                                className="js-btn js-btn-primary"
+                                onClick={() => onOpenChallenge(cand)}
+                              >
+                                {done ? "查看我的试答 →" : "不看答案，自己试答 →"}
+                              </button>
+                            </div>
                           </div>
                         );
                       })}
@@ -1045,12 +1063,9 @@ export default function MountainTrailStage({
               <>
                 <div className="js-summit-headline">
                   <strong>山顶还蒙着一层薄雾</strong>
-                  <span className="js-muted js-num">
-                    已浏览 {honesty.visitedAnswerCount}/{honesty.totalAnswerCount} 处观点 · 尚未验证分歧或修订想法
-                  </span>
                 </div>
                 <p className="js-trail-speech" style={{ color: "var(--js-ink-2)" }}>
-                  走到山顶本身并不等于想法发生了变化。挑一处山路上的琥珀色分歧点亲手试一下，或者用你自己的话修订顶部想法后，这里的晨光才会亮起来。
+                  先在山路上试一处分歧，或修订一下顶部想法，晨光就会亮起来。
                 </p>
                 {loadingChushan ? (
                   <div className="js-summit-chushan-inline">
@@ -1071,15 +1086,25 @@ export default function MountainTrailStage({
                         <div key={cand.url} className="js-cand-row">
                           <div className="js-cand-info">
                             <h3>{cand.title}</h3>
-                            <p>不展示他人回答，试着用自己的话答一次</p>
                           </div>
-                          <button
-                            type="button"
-                            className="js-btn js-btn-primary"
-                            onClick={() => onOpenChallenge(cand)}
-                          >
-                            不看答案，自己试答 →
-                          </button>
+                          <div className="js-row" style={{ gap: 10, flexShrink: 0 }}>
+                            <a
+                              className="js-link"
+                              style={{ fontSize: 13.5 }}
+                              href={cand.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              原问题 <span className="js-arrow">↗</span>
+                            </a>
+                            <button
+                              type="button"
+                              className="js-btn js-btn-primary"
+                              onClick={() => onOpenChallenge(cand)}
+                            >
+                              不看答案，自己试答 →
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>

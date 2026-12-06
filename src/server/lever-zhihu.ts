@@ -4,6 +4,7 @@ import { extractZhihuQuestionUrl } from "../domain/general";
 import type {
   LeverStarter,
   ZhihuAnswerSnippet,
+  ZhihuDiscoverItem,
   ZhihuHotItem,
 } from "../domain/lever";
 import {
@@ -92,7 +93,7 @@ export type LeverSearchItem = {
   url: string;
   excerpt: string;
   voteUpCount: number;
-  source: "live_api" | "verified_starter";
+  source: "live_api" | "verified_starter" | "unverified_link";
 };
 
 export type LeverSearchResponse = {
@@ -108,6 +109,19 @@ export type ZhihuHotResponse = {
   checkedAt: number;
   note: string;
 };
+
+export type ZhihuDiscoverResponse = {
+  mode: "live_api" | "unavailable";
+  items: ZhihuDiscoverItem[];
+  batch: number;
+  checkedAt: number;
+  note: string;
+};
+
+export type ZhihuConnectionStatus =
+  | "live_verified"
+  | "configured"
+  | "unconfigured";
 
 export type AnswerPageResult = {
   mode: "live_api" | "unavailable";
@@ -132,10 +146,31 @@ export type QuestionContextResult = {
 };
 
 const hotCache = new Map<string, { expiresAt: number; result: ZhihuHotResponse }>();
+const discoverCache = new Map<
+  string,
+  { expiresAt: number; result: ZhihuDiscoverResponse }
+>();
 const answerPageCache = new Map<
   string,
   { expiresAt: number; result: AnswerPageResult }
 >();
+
+let lastZhihuLiveVerifiedAt: number | null = null;
+
+export function markZhihuLiveSuccess(ts = Date.now()): void {
+  lastZhihuLiveVerifiedAt = ts;
+}
+
+export function resetZhihuLiveStatusForTest(): void {
+  lastZhihuLiveVerifiedAt = null;
+}
+
+export function getZhihuConnectionStatus(
+  env: ZhihuEnv = process.env,
+): ZhihuConnectionStatus {
+  if (!env.ZHIHU_ACCESS_SECRET?.trim()) return "unconfigured";
+  return lastZhihuLiveVerifiedAt !== null ? "live_verified" : "configured";
+}
 type RichSearchItem = {
   title: string;
   url: string;
@@ -216,7 +251,7 @@ async function fetchRichAnswersFromSearch(options: {
         .replace(/\s*-\s*知乎\s*$/, "")
         .trim();
       const url = cleanZhihuLinkUrl(String(raw.Url || ""));
-      const summary = cleanSummaryText(raw.ContentText || "", 1200);
+      const summary = cleanSummaryText(raw.ContentText || "", 4000);
       if (!title || !url || summary.length < 24 || seenUrls.has(url)) continue;
       if (isLowQualityPromo(title)) continue;
       seenUrls.add(url);
@@ -282,6 +317,7 @@ export function findStarterByUrl(url: string | null | undefined): LeverStarter |
 
 export async function fetchZhihuHotList(options?: {
   limit?: number;
+  refresh?: boolean;
   env?: ZhihuEnv;
   runner?: ZhihuRunner;
   now?: number;
@@ -290,7 +326,7 @@ export async function fetchZhihuHotList(options?: {
   const env = options?.env ?? process.env;
   const limit = Math.min(Math.max(options?.limit ?? 12, 3), 20);
   const cacheKey = `hot:${limit}`;
-  if (!options?.runner) {
+  if (!options?.runner && !options?.refresh) {
     const hit = hotCache.get(cacheKey);
     if (hit && hit.expiresAt > now) return hit.result;
   }
@@ -348,9 +384,10 @@ export async function fetchZhihuHotList(options?: {
       checkedAt: now,
       note:
         items.length > 0
-          ? "实时同步自知乎热榜。点进任意问题，先留一句想法，再看别人怎么说。"
+          ? "实时同步自知乎热榜"
           : "当前热榜暂无可浏览的问答条目。",
     };
+    if (items.length > 0) markZhihuLiveSuccess(now);
     if (!options?.runner) {
       hotCache.set(cacheKey, { expiresAt: now + CACHE_TTL_MS, result });
     }
@@ -360,7 +397,129 @@ export async function fetchZhihuHotList(options?: {
       mode: "unavailable",
       items: [],
       checkedAt: now,
-      note: "知乎热榜暂时不可用，可以先搜索问题或逛逛精选探索。",
+      note: "知乎热榜暂时不可用，可以先试试「知乎发现」或直接搜索。",
+    };
+  }
+}
+
+const DISCOVER_BATCH_THEMES: Array<{ tag: string; query: string | null }> = [
+  { tag: "知乎推荐", query: null },
+  { tag: "生活与常识", query: "日常 反常识 科学 原理" },
+  { tag: "职场与选择", query: "职场 成长 选择 决策" },
+  { tag: "理财与消费", query: "理财 消费 房贷 经济" },
+  { tag: "思考与表达", query: "逻辑 思考 表达 心理" },
+  { tag: "科技与AI", query: "人工智能 科技 工具 趋势" },
+];
+
+/**
+ * D-048: Dynamically discovers real non-hot-list Zhihu questions via official
+ * `zhihu-cli question recommend` (personalized account feed on batch 0, rotating
+ * thematic live feeds on subsequent `换一批` refreshes). Zero hardcoded starters.
+ */
+export async function fetchZhihuDiscoverList(options?: {
+  batch?: number;
+  refresh?: boolean;
+  limit?: number;
+  env?: ZhihuEnv;
+  runner?: ZhihuRunner;
+  now?: number;
+}): Promise<ZhihuDiscoverResponse> {
+  const now = options?.now ?? Date.now();
+  const env = options?.env ?? process.env;
+  const rawBatch = Math.max(0, Math.floor(options?.batch ?? 0));
+  const themeIdx = rawBatch % DISCOVER_BATCH_THEMES.length;
+  const theme = DISCOVER_BATCH_THEMES[themeIdx];
+  const limit = Math.min(Math.max(options?.limit ?? 10, 4), 14);
+  const cacheKey = `discover:${themeIdx}:${limit}`;
+
+  if (!options?.runner && !options?.refresh) {
+    const hit = discoverCache.get(cacheKey);
+    if (hit && hit.expiresAt > now) {
+      return { ...hit.result, batch: rawBatch };
+    }
+  }
+
+  if (!env.ZHIHU_ACCESS_SECRET?.trim() && !options?.runner) {
+    return {
+      mode: "unavailable",
+      items: [],
+      batch: rawBatch,
+      checkedAt: now,
+      note: "未配置知乎接口密钥，暂无法动态抓取知乎推荐问题。",
+    };
+  }
+
+  try {
+    const runner = options?.runner ?? defaultRunner;
+    const args = theme.query
+      ? [
+          "question",
+          "recommend",
+          "--query",
+          theme.query,
+          "--count",
+          String(Math.min(limit + 4, 20)),
+          "--timeout",
+          "24s",
+        ]
+      : [
+          "question",
+          "recommend",
+          "--count",
+          String(Math.min(limit + 4, 20)),
+          "--timeout",
+          "24s",
+        ];
+    const stdout = await runner(args, env);
+    const parsed = JSON.parse(stdout) as {
+      Code?: number;
+      Data?: {
+        Items?: {
+          Title?: string;
+          Url?: string;
+        }[];
+      };
+    };
+    if (parsed.Code !== 0) throw Error("Zhihu recommend returned non-zero code");
+
+    const seen = new Set<string>();
+    const items: ZhihuDiscoverItem[] = [];
+    for (const raw of parsed.Data?.Items || []) {
+      const title = String(raw.Title || "").trim();
+      const cleaned = cleanZhihuLinkUrl(String(raw.Url || ""));
+      const url = cleaned ? extractZhihuQuestionUrl(cleaned) : null;
+      if (!title || !url || seen.has(url) || isLowQualityPromo(title)) continue;
+      seen.add(url);
+      items.push({
+        title,
+        url,
+        topicTag: theme.tag,
+      });
+      if (items.length >= limit) break;
+    }
+
+    const result: ZhihuDiscoverResponse = {
+      mode: items.length > 0 ? "live_api" : "unavailable",
+      items,
+      batch: rawBatch,
+      checkedAt: now,
+      note:
+        items.length > 0
+          ? `实时推荐 · ${theme.tag}`
+          : "这一批暂无可展示的问题，点「换一批」试试。",
+    };
+    if (items.length > 0) markZhihuLiveSuccess(now);
+    if (!options?.runner) {
+      discoverCache.set(cacheKey, { expiresAt: now + CACHE_TTL_MS, result });
+    }
+    return result;
+  } catch {
+    return {
+      mode: "unavailable",
+      items: [],
+      batch: rawBatch,
+      checkedAt: now,
+      note: "知乎推荐暂时不可用，可以点「换一批」或直接搜索。",
     };
   }
 }
@@ -467,6 +626,7 @@ export async function fetchZhihuAnswerPage(options: {
           ? "摘自知乎公开回答摘要，不等同于答主全文；可点击每条回答查看原文。"
           : "当前问题暂无可展示的公开回答摘要。",
     };
+    if (items.length > 0) markZhihuLiveSuccess(now);
     if (!options.runner) {
       answerPageCache.set(cacheKey, { expiresAt: now + CACHE_TTL_MS, result });
     }
@@ -511,9 +671,11 @@ export async function searchZhihuForLever(options: {
   const pastedUrl = extractZhihuQuestionUrl(query);
   if (pastedUrl) {
     const starter = findStarterByUrl(pastedUrl);
+    const knownTitle = knownLiveTitle(pastedUrl);
     const shareTitle = extractShareTitleFromQuery(query);
-    let title = starter?.title || knownLiveTitle(pastedUrl) || shareTitle || "";
-    let excerpt = "已识别为知乎问题链接，可直接进入浏览该问题下的真实讨论。";
+    let title = starter?.title || knownTitle || shareTitle || "";
+    let excerpt = "";
+    let liveVerified = Boolean(starter || knownTitle);
 
     if (!title || !starter) {
       const qid = pastedUrl.split("/").pop() || "";
@@ -538,10 +700,14 @@ export async function searchZhihuForLever(options: {
       const sameQ = (richRes.status === "fulfilled" ? richRes.value : []).find(
         (item) => item.questionUrl === pastedUrl,
       );
+      const pageItems =
+        pageRes.status === "fulfilled" ? pageRes.value.items : [];
+      if (sameQ || pageItems.length > 0) {
+        liveVerified = true;
+        markZhihuLiveSuccess();
+      }
       if (!title && sameQ?.title) title = sameQ.title;
-      const firstPreview =
-        sameQ?.summary ||
-        (pageRes.status === "fulfilled" ? pageRes.value.items[0]?.summary : "");
+      const firstPreview = sameQ?.summary || pageItems[0]?.summary || "";
       if (firstPreview) {
         excerpt = cleanSummaryText(firstPreview, 150);
       }
@@ -549,18 +715,26 @@ export async function searchZhihuForLever(options: {
 
     const qid = pastedUrl.split("/").pop() || "";
     return {
-      mode: "live_api",
+      mode: liveVerified ? "live_api" : "unavailable",
       query,
       items: [
         {
           title: title || `知乎问题 #${qid}`,
           url: pastedUrl,
-          excerpt,
+          excerpt:
+            excerpt ||
+            (liveVerified
+              ? "已识别知乎问题链接，点击直接进入。"
+              : "已识别链接，尚未核验到原帖内容，仍可直接打开尝试加载。"),
           voteUpCount: 0,
-          source: starter ? "verified_starter" : "live_api",
+          source: starter
+            ? "verified_starter"
+            : liveVerified
+              ? "live_api"
+              : "unverified_link",
         },
       ],
-      note: "已识别为知乎真实问题链接，点击即可直接进入。",
+      note: liveVerified ? "已识别知乎问题链接" : "已识别链接，尚未核验",
     };
   }
 
@@ -612,6 +786,7 @@ export async function searchZhihuForLever(options: {
   });
 
   if (items.length > 0) {
+    markZhihuLiveSuccess();
     return {
       mode: "live_api",
       query,
@@ -682,7 +857,7 @@ async function loadQuestionContextUncached(options: {
       lookupQuery
         ? fetchRichAnswersFromSearch({
             query: lookupQuery,
-            count: 8,
+            count: 10,
             env,
             runner: options.runner,
           })

@@ -10,6 +10,7 @@ import {
 import type { LeverStatePayload } from "../../src/server/lever-app";
 import type {
   LeverSearchResponse,
+  ZhihuDiscoverResponse,
   ZhihuHotResponse,
 } from "../../src/server/lever-zhihu";
 import ChushanChallenge from "./ChushanChallenge";
@@ -47,8 +48,8 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
 export default function JinshanWorkspace() {
   const [state, setState] = useState<LeverStatePayload | null>(null);
   const [view, setView] = useState<ViewState>({ name: "home" });
-  // D-045: Default to live Zhihu Hot List so visitors immediately experience live Zhihu
-  const [homeTab, setHomeTab] = useState<"hot" | "featured">("hot");
+  // D-048: 100% live unified Zhihu feeds (知乎热榜 + 动态知乎发现), zero hardcoded starters
+  const [homeTab, setHomeTab] = useState<"hot" | "discover">("hot");
 
   // Unlock state for remote preview mode
   const [requiresUnlock, setRequiresUnlock] = useState(false);
@@ -56,12 +57,15 @@ export default function JinshanWorkspace() {
   const [unlockError, setUnlockError] = useState("");
   const [unlockBusy, setUnlockBusy] = useState(false);
 
-  // Search & Hot list state
+  // Search, Hot List & Dynamic Discover state
   const [queryInput, setQueryInput] = useState("");
   const [searchRes, setSearchRes] = useState<LeverSearchResponse | null>(null);
   const [searchBusy, setSearchBusy] = useState(false);
   const [hotRes, setHotRes] = useState<ZhihuHotResponse | null>(null);
   const [hotBusy, setHotBusy] = useState(false);
+  const [discoverRes, setDiscoverRes] = useState<ZhihuDiscoverResponse | null>(null);
+  const [discoverBusy, setDiscoverBusy] = useState(false);
+  const [discoverBatch, setDiscoverBatch] = useState(0);
 
   // Granular non-blocking loading indicators & race-condition guards
   const [loadingAnswersId, setLoadingAnswersId] = useState<string | null>(null);
@@ -126,14 +130,6 @@ export default function JinshanWorkspace() {
     return null;
   }, [state, view]);
 
-  const activeStarterHints = useMemo(() => {
-    if (!state || !activeExploration?.questionUrl) return [];
-    return (
-      state.starters.find((s) => s.url === activeExploration.questionUrl)
-        ?.beforeHints || []
-    );
-  }, [state, activeExploration]);
-
   const postAction = useCallback(
     async <T extends { state?: LeverStatePayload }>(
       payload: Record<string, unknown>,
@@ -179,30 +175,76 @@ export default function JinshanWorkspace() {
     return () => ctrl.abort();
   }, [view.name, activeExploration?.id, activeExploration?.zhihuAnswersMode, postAction]);
 
-  // Load live Zhihu Hot List automatically on Home; gracefully fall back to 经典问题 if unavailable
-  useEffect(() => {
-    if (homeTab !== "hot" || hotRes || hotBusy || requiresUnlock || !state) return;
-    setHotBusy(true);
-    void postAction<{ hot: ZhihuHotResponse; state: LeverStatePayload }>({
-      type: "fetch_hot",
-    })
-      .then((res) => {
+  const loadHot = useCallback(
+    async (refresh = false) => {
+      setHotBusy(true);
+      try {
+        const res = await postAction<{
+          hot: ZhihuHotResponse;
+          state: LeverStatePayload;
+        }>({ type: "fetch_hot", refresh });
         setHotRes(res.hot);
-        if (res.hot.mode !== "live_api" || res.hot.items.length === 0) {
-          setHomeTab("featured");
+        if (!refresh && (res.hot.mode !== "live_api" || res.hot.items.length === 0)) {
+          setHomeTab("discover");
         }
-      })
-      .catch(() => {
+      } catch {
         setHotRes({
           mode: "unavailable",
           items: [],
           checkedAt: Date.now(),
-          note: "知乎热榜暂无法加载，已为你切换到经典问题。",
+          note: "知乎热榜暂无法加载，可切换「知乎发现」或直接搜索。",
         });
-        setHomeTab("featured");
-      })
-      .finally(() => setHotBusy(false));
-  }, [homeTab, hotRes, hotBusy, requiresUnlock, state, postAction]);
+      } finally {
+        setHotBusy(false);
+      }
+    },
+    [postAction],
+  );
+
+  const loadDiscover = useCallback(
+    async (nextBatch: number, refresh = false) => {
+      setDiscoverBusy(true);
+      try {
+        const res = await postAction<{
+          discover: ZhihuDiscoverResponse;
+          state: LeverStatePayload;
+        }>({ type: "fetch_discover", batch: nextBatch, refresh });
+        setDiscoverRes(res.discover);
+        setDiscoverBatch(nextBatch);
+      } catch {
+        setDiscoverRes({
+          mode: "unavailable",
+          items: [],
+          batch: nextBatch,
+          checkedAt: Date.now(),
+          note: "知乎发现暂无法加载，点「换一批」重试或直接搜索。",
+        });
+      } finally {
+        setDiscoverBusy(false);
+      }
+    },
+    [postAction],
+  );
+
+  // Load live Zhihu Hot List automatically on Home
+  useEffect(() => {
+    if (homeTab !== "hot" || hotRes || hotBusy || requiresUnlock || !state) return;
+    void loadHot(false);
+  }, [homeTab, hotRes, hotBusy, requiresUnlock, state, loadHot]);
+
+  // Load live non-hot-list Zhihu Discover feed on demand
+  useEffect(() => {
+    if (
+      homeTab !== "discover" ||
+      discoverRes ||
+      discoverBusy ||
+      requiresUnlock ||
+      !state
+    ) {
+      return;
+    }
+    void loadDiscover(0, false);
+  }, [homeTab, discoverRes, discoverBusy, requiresUnlock, state, loadDiscover]);
 
   function navigateHome() {
     setError("");
@@ -271,6 +313,7 @@ export default function JinshanWorkspace() {
     questionUrl?: string | null;
     questionSource?:
       | "zhihu_starter"
+      | "zhihu_discover"
       | "zhihu_search"
       | "zhihu_hot"
       | "zhihu_url"
@@ -514,11 +557,13 @@ export default function JinshanWorkspace() {
                             )}
                             <div className="js-feed-meta js-num">
                               <span>
-                                {isPasted
-                                  ? "已识别知乎问题链接"
-                                  : item.voteUpCount > 0
-                                    ? `${item.voteUpCount} 赞同`
-                                    : "知乎真实问题"}
+                                {item.source === "unverified_link"
+                                  ? "已识别链接，尚未核验"
+                                  : isPasted
+                                    ? "已识别知乎问题链接"
+                                    : item.voteUpCount > 0
+                                      ? `${item.voteUpCount} 赞同`
+                                      : ""}
                               </span>
                               <span className="js-blue-cue">
                                 带着想法进去看 <span className="js-arrow">→</span>
@@ -534,7 +579,7 @@ export default function JinshanWorkspace() {
 
               {error && <p className="js-error">{error}</p>}
 
-              {/* Main Faceted Zhihu Feed Card (知乎热榜 | 经典问题) */}
+              {/* Main Unified Live Zhihu Feed Card (知乎热榜 | 知乎发现 + 换一批) */}
               <section className="js-card" aria-label="知乎问答流">
                 <div className="js-tabs-bar" role="tablist">
                   <button
@@ -549,45 +594,85 @@ export default function JinshanWorkspace() {
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={homeTab === "featured"}
-                    className={`js-tab ${homeTab === "featured" ? "is-active" : ""}`}
-                    onClick={() => setHomeTab("featured")}
+                    aria-selected={homeTab === "discover"}
+                    className={`js-tab ${homeTab === "discover" ? "is-active" : ""}`}
+                    onClick={() => setHomeTab("discover")}
                   >
-                    经典问题
+                    知乎发现
                   </button>
+                  <div className="js-tabs-right">
+                    {homeTab === "hot" ? (
+                      <button
+                        type="button"
+                        className="js-text-btn js-refresh-btn"
+                        disabled={hotBusy}
+                        onClick={() => void loadHot(true)}
+                      >
+                        {hotBusy ? "刷新中…" : "↻ 刷新"}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="js-text-btn js-refresh-btn"
+                        disabled={discoverBusy}
+                        onClick={() => void loadDiscover(discoverBatch + 1, true)}
+                      >
+                        {discoverBusy ? "加载中…" : "↻ 换一批"}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                {homeTab === "featured" ? (
-                  <div className="js-feed-list">
-                    {(state?.starters || []).map((starter) => (
-                      <button
-                        key={starter.id}
-                        type="button"
-                        className="js-feed-item"
-                        disabled={startingQuestion}
-                        onClick={() =>
-                          void handleOpenQuestion({
-                            questionTitle: starter.title,
-                            questionUrl: starter.url,
-                            questionSource: "zhihu_starter",
-                            domainHint: starter.domain,
-                          })
-                        }
-                      >
-                        <div className="js-feed-item-top">
-                          <span className="js-domain-chip">{starter.domain}</span>
-                          <span>真实知乎讨论</span>
-                        </div>
-                        <h2 className="js-feed-title">{starter.title}</h2>
-                        <div className="js-feed-meta">
-                          <span>跨领域经典提问</span>
-                          <span className="js-blue-cue">
-                            {starter.actionCue} <span className="js-arrow">→</span>
-                          </span>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
+                {homeTab === "discover" ? (
+                  discoverBusy || !discoverRes ? (
+                    <div className="js-skeleton-card">
+                      <div className="js-skel js-skel-w90" />
+                      <div className="js-skel js-skel-w60" />
+                      <div className="js-skel js-skel-w90" />
+                    </div>
+                  ) : discoverRes.items.length > 0 ? (
+                    <div className="js-feed-list">
+                      {discoverRes.items.map((item) => (
+                        <button
+                          key={item.url}
+                          type="button"
+                          className="js-feed-item"
+                          disabled={startingQuestion}
+                          onClick={() =>
+                            void handleOpenQuestion({
+                              questionTitle: item.title,
+                              questionUrl: item.url,
+                              questionSource: "zhihu_discover",
+                              domainHint: item.topicTag,
+                            })
+                          }
+                        >
+                          <h2 className="js-feed-title">{item.title}</h2>
+                          <div className="js-feed-meta">
+                            <span className="js-domain-chip">{item.topicTag}</span>
+                            <span className="js-blue-cue">
+                              带着想法进去看 <span className="js-arrow">→</span>
+                            </span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="js-answer-card">
+                      <p className="js-muted">
+                        {discoverRes.note || "暂时未能拉取知乎推荐问题。"}
+                      </p>
+                      <div>
+                        <button
+                          type="button"
+                          className="js-btn js-btn-soft"
+                          onClick={() => void loadDiscover(discoverBatch + 1, true)}
+                        >
+                          换一批试试
+                        </button>
+                      </div>
+                    </div>
+                  )
                 ) : hotBusy || !hotRes ? (
                   <div className="js-skeleton-card">
                     <div className="js-skel js-skel-w90" />
@@ -628,8 +713,7 @@ export default function JinshanWorkspace() {
                             {item.summary && (
                               <p className="js-feed-excerpt">{item.summary}</p>
                             )}
-                            <div className="js-feed-meta">
-                              <span>实时热榜问题</span>
+                            <div className="js-feed-meta" style={{ justifyContent: "flex-end" }}>
                               <span className="js-blue-cue">
                                 带着想法进去看 <span className="js-arrow">→</span>
                               </span>
@@ -642,24 +726,41 @@ export default function JinshanWorkspace() {
                 ) : (
                   <div className="js-answer-card">
                     <p className="js-muted">
-                      {hotRes?.note || "知乎热榜暂时不可用，可以先逛逛经典问题。"}
+                      {hotRes?.note || "知乎热榜暂时不可用，可切换「知乎发现」或直接搜索。"}
                     </p>
                   </div>
                 )}
               </section>
             </div>
 
-            {/* Right Sidebar: Upgraded Single-Line Liu Kanshan Brand Card + Quick Resume */}
+            {/* Right Sidebar: Cohesive Shanshui Liu Kanshan Brand Card + Single-Line Tagline */}
             <aside className="js-side-col" aria-label="关于进山">
               <section className="js-card js-kanshan-card">
                 <div className="js-kanshan-banner">
+                  <svg
+                    className="js-banner-ridge"
+                    viewBox="0 0 340 48"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M 0 48 L 0 34 C 55 18, 108 32, 168 20 C 228 8, 285 26, 340 14 L 340 48 Z"
+                      fill="#DCEBFF"
+                      opacity="0.55"
+                    />
+                    <path
+                      d="M 0 48 L 0 40 C 78 28, 145 38, 222 26 C 278 18, 312 28, 340 24 L 340 48 Z"
+                      fill="#E8F2FF"
+                      opacity="0.82"
+                    />
+                  </svg>
                   <img
                     src="/kanshan/idle.gif"
                     alt="刘看山"
                     className="js-kanshan-avatar"
                   />
                   <p className="js-kanshan-tagline">
-                    看山无数，不如亲自进山一次。
+                    看山无数次，不如亲自进山一次。
                   </p>
                 </div>
                 <div className="js-three-stages">
@@ -710,7 +811,6 @@ export default function JinshanWorkspace() {
         {view.name === "question" && activeExploration && (
           <QuestionStreamPage
             exploration={activeExploration}
-            starterHints={activeStarterHints}
             loadingAnswers={loadingAnswersId === activeExploration.id}
             loadingMoreAnswers={loadingMoreId === activeExploration.id}
             savingThought={savingThought}
@@ -847,11 +947,21 @@ export default function JinshanWorkspace() {
                 (a) => a.questionUrl === view.candidate.url,
               ) || null
             }
+            initialHintOpened={Boolean(
+              activeExploration.openedHintUrls?.includes(view.candidate.url),
+            )}
             busy={submittingChallenge}
             error={error}
             onBack={() => {
               setError("");
               setView({ name: "question", id: activeExploration.id });
+            }}
+            onHintOpened={() => {
+              void postAction({
+                type: "mark_hint_opened",
+                id: activeExploration.id,
+                questionUrl: view.candidate.url,
+              }).catch(() => {});
             }}
             onSubmit={async (userAnswer, assistedByHint) => {
               setSubmittingChallenge(true);
@@ -899,18 +1009,41 @@ export default function JinshanWorkspace() {
             </div>
 
             <section className="js-card js-settings-status">
+              <svg
+                className="js-card-ridge-bg"
+                viewBox="0 0 720 68"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M 0 68 L 0 46 C 120 20, 230 48, 355 24 C 480 4, 595 36, 720 14 L 720 68 Z"
+                  fill="#E4F0FF"
+                  opacity="0.52"
+                />
+                <path
+                  d="M 0 68 L 0 56 C 155 38, 290 54, 445 34 C 560 20, 650 38, 720 28 L 720 68 Z"
+                  fill="#EFF6FF"
+                  opacity="0.88"
+                />
+              </svg>
               <div className="js-settings-status-top">
-                <div>
-                  <h1 className="js-q-title">模型与接口设置</h1>
-                  <p className="js-muted" style={{ margin: "4px 0 0", fontSize: 14 }}>
-                    本地密钥仅保存在本机环境配置，不会上传至外部仓库。
-                  </p>
-                </div>
+                <h1 className="js-q-title">模型与接口设置</h1>
                 <span
-                  className={`js-status-pill ${state.zhihuConfigured ? "is-ok" : "is-warn"}`}
+                  className={`js-status-pill ${
+                    state.zhihuStatus === "live_verified"
+                      ? "is-ok"
+                      : state.zhihuStatus === "configured"
+                        ? "is-configured"
+                        : "is-warn"
+                  }`}
                 >
                   <span className="js-status-dot" aria-hidden="true" />
-                  知乎接口：{state.zhihuConfigured ? "已实时连接" : "未配置"}
+                  知乎接口：
+                  {state.zhihuStatus === "live_verified"
+                    ? "已实时连接"
+                    : state.zhihuStatus === "configured"
+                      ? "已配置"
+                      : "未配置"}
                 </span>
               </div>
 

@@ -22,11 +22,14 @@ import {
   discoverAnswerablePool,
   fetchQuestionContext,
   fetchZhihuAnswerPage,
+  fetchZhihuDiscoverList,
   fetchZhihuHotList,
   findStarterByUrl,
+  getZhihuConnectionStatus,
   LEVER_STARTERS,
   searchZhihuForLever,
   warmQuestionContext,
+  type ZhihuConnectionStatus,
 } from "./lever-zhihu";
 import { accountModels, compatibility } from "./learning-model";
 import { configureModel, modelConfig, type Env } from "./model-config";
@@ -36,7 +39,19 @@ import type { ZhihuRunner } from "./zhihu/questions";
 
 const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("search_zhihu"), query: z.string().max(800) }).strict(),
-  z.object({ type: z.literal("fetch_hot") }).strict(),
+  z
+    .object({
+      type: z.literal("fetch_hot"),
+      refresh: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("fetch_discover"),
+      batch: z.number().int().min(0).max(100).optional(),
+      refresh: z.boolean().optional(),
+    })
+    .strict(),
   z
     .object({
       type: z.literal("start_question"),
@@ -45,6 +60,7 @@ const actionSchema = z.discriminatedUnion("type", [
       questionSource: z
         .enum([
           "zhihu_starter",
+          "zhihu_discover",
           "zhihu_search",
           "zhihu_hot",
           "zhihu_url",
@@ -118,6 +134,13 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("load_answerable"), id: z.string().min(1) }).strict(),
   z
     .object({
+      type: z.literal("mark_hint_opened"),
+      id: z.string().min(1),
+      questionUrl: z.string().min(1).max(500),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal("submit_independent_answer"),
       id: z.string().min(1),
       questionUrl: z.string().min(1).max(500),
@@ -143,6 +166,7 @@ export type LeverStatePayload = {
   explorations: LeverExploration[];
   starters: typeof LEVER_STARTERS;
   zhihuConfigured: boolean;
+  zhihuStatus: ZhihuConnectionStatus;
   previewMode: boolean;
   settingsLocked: boolean;
   model: ReturnType<typeof modelConfig>;
@@ -157,10 +181,12 @@ export function leverState(
 ): LeverStatePayload {
   const cfg = modelConfig(env);
   const locked = isSettingsLocked(env);
+  const zhihuStatus = getZhihuConnectionStatus(env);
   return {
     explorations: store.list(owner).map(publicExploration),
     starters: LEVER_STARTERS,
-    zhihuConfigured: Boolean(env.ZHIHU_ACCESS_SECRET?.trim()),
+    zhihuConfigured: zhihuStatus !== "unconfigured",
+    zhihuStatus,
     previewMode: isPreviewMode(env),
     settingsLocked: locked,
     model: locked
@@ -239,12 +265,28 @@ export async function leverAction(
   if (act.type === "fetch_hot") {
     const hot = await fetchZhihuHotList({
       limit: 12,
+      refresh: act.refresh,
       env,
       runner: zhihuRunner,
       now: now(),
     });
     return {
       hot,
+      state: leverState(store, usageStore, env, owner),
+    };
+  }
+
+  if (act.type === "fetch_discover") {
+    const discover = await fetchZhihuDiscoverList({
+      batch: act.batch ?? 0,
+      refresh: act.refresh,
+      limit: 10,
+      env,
+      runner: zhihuRunner,
+      now: now(),
+    });
+    return {
+      discover,
       state: leverState(store, usageStore, env, owner),
     };
   }
@@ -1326,6 +1368,26 @@ export async function leverAction(
     };
   }
 
+  if (act.type === "mark_hint_opened") {
+    const canonicalTarget = extractZhihuQuestionUrl(act.questionUrl);
+    if (!canonicalTarget) {
+      throw Error("目标知乎问题链接格式无效。");
+    }
+    const saved = store.update(act.id, owner, (latest) => {
+      const prev = latest.openedHintUrls || [];
+      if (prev.includes(canonicalTarget)) return latest;
+      return {
+        ...latest,
+        openedHintUrls: [...prev, canonicalTarget],
+        updatedAt: now(),
+      };
+    });
+    return {
+      exploration: publicExploration(saved),
+      state: leverState(store, usageStore, env, owner),
+    };
+  }
+
   if (act.type === "submit_independent_answer") {
     const exp = store.get(act.id, owner);
     if (!exp) throw Error("找不到这次探索记录。");
@@ -1348,7 +1410,9 @@ export async function leverAction(
       throw Error("该问题不在本轮已核验的推荐列表中。");
     }
 
-    const assistedByHint = Boolean(act.assistedByHint);
+    const assistedByHint = Boolean(
+      act.assistedByHint || (exp.openedHintUrls || []).includes(canonicalTarget),
+    );
     reserveQuota(usageStore, env);
     let rawReview;
     try {

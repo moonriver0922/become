@@ -12,9 +12,11 @@ type Props = {
   demonstratedInsight: string;
   candidate: AnswerableCandidate;
   existingAttempt: IndependentAttempt | null;
+  initialHintOpened?: boolean;
   busy: boolean;
   error: string;
   onBack: () => void;
+  onHintOpened?: () => void;
   onSubmit: (userAnswer: string, assistedByHint: boolean) => Promise<void>;
 };
 
@@ -23,17 +25,25 @@ export default function ChushanChallenge({
   demonstratedInsight,
   candidate,
   existingAttempt,
+  initialHintOpened = false,
   busy,
   error,
   onBack,
+  onHintOpened,
   onSubmit,
 }: Props) {
   const storageKey = `jinshan:attempt:${candidate.url}`;
   const [draft, setDraft] = useState(existingAttempt?.userAnswer || "");
   const [hintOpened, setHintOpened] = useState(
-    Boolean(existingAttempt?.assistedByHint),
+    Boolean(existingAttempt?.assistedByHint || initialHintOpened),
   );
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (initialHintOpened || existingAttempt?.assistedByHint) {
+      setHintOpened(true);
+    }
+  }, [initialHintOpened, existingAttempt?.assistedByHint]);
 
   // Restore local draft if not yet submitted
   useEffect(() => {
@@ -80,22 +90,37 @@ export default function ChushanChallenge({
         <button type="button" className="js-text-btn" onClick={onBack}>
           ← 回到刚才的问题
         </button>
-        <span className="js-badge">出山独立试答 · 已隐藏他人回答与思路提示</span>
+        <div className="js-row" style={{ gap: 12 }}>
+          <a
+            className="js-link"
+            href={candidate.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            知乎原问题 <span className="js-arrow">↗</span>
+          </a>
+          <span className="js-badge">出山独立试答</span>
+        </div>
       </div>
 
       <article className="js-card js-challenge-card">
         <h1 className="js-q-title">{candidate.title}</h1>
 
-        {/* P0-3 / D-045: Spoiler reasoning collapsed by default; opening is honestly recorded */}
+        {/* P0-3 / D-048: Collapsed by default; opening persists server-side via mark_hint_opened */}
         <details
           className="js-spoiler-toggle"
           onToggle={(e) => {
             if ((e.currentTarget as HTMLDetailsElement).open) {
-              setHintOpened(true);
+              if (!hintOpened) {
+                setHintOpened(true);
+                onHintOpened?.();
+              }
             }
           }}
         >
-          <summary>需要灵感？展开推荐缘由（展开后会如实记录为「查看提示后试答」）</summary>
+          <summary>
+            {hintOpened ? "推荐缘由（已查看提示）" : "查看推荐缘由"}
+          </summary>
           <div className="js-spoiler-body">
             <div>
               <strong>来源问题：</strong>
@@ -143,16 +168,12 @@ export default function ChushanChallenge({
                   className="js-btn js-btn-primary"
                   disabled={busy || draft.trim().length < 6}
                 >
-                  {busy ? "正在审阅你的回答……" : "提交我的试答"}
+                  {busy ? "正在审阅……" : "提交试答"}
                 </button>
                 <span className="js-muted js-num" style={{ fontSize: 13 }}>
-                  已写 {draft.trim().length} 字
-                  {draft.trim().length < 6 ? "（至少 6 字）" : " · ⌘/Ctrl + Enter 提交"}
+                  {draft.trim().length} 字{draft.trim().length < 6 ? "（至少 6 字）" : ""}
                 </span>
               </div>
-              <span className="js-muted" style={{ fontSize: 12.5 }}>
-                仅保存在本地，不会自动发布到知乎
-              </span>
             </div>
           </form>
         ) : (

@@ -10,7 +10,8 @@ import {
 } from "../src/domain/lever";
 import { LeverStore } from "../src/server/lever-store";
 import { Store } from "../src/server/store";
-import { leverAction } from "../src/server/lever-app";
+import { leverAction, leverState } from "../src/server/lever-app";
+import { resetZhihuLiveStatusForTest } from "../src/server/lever-zhihu";
 import type { LeverModelGateway } from "../src/server/lever-model";
 import type { ZhihuRunner } from "../src/server/zhihu/questions";
 
@@ -53,6 +54,14 @@ function makeRunner(options?: { delayAnswersMs?: number }): ZhihuRunner {
     if (cmd === "question answers") {
       if (options?.delayAnswersMs) {
         await new Promise((r) => setTimeout(r, options.delayAnswersMs));
+      }
+      const qUrlIdx = args.indexOf("--question-url");
+      const qUrl = qUrlIdx >= 0 ? args[qUrlIdx + 1] : "";
+      if (qUrl.includes("5500112233")) {
+        return JSON.stringify({
+          Code: 0,
+          Data: { Items: [], Paging: { IsEnd: true, NextOffset: 0, Totals: 0 } },
+        });
       }
       const offsetIdx = args.indexOf("--offset");
       const offset = offsetIdx >= 0 ? Number(args[offsetIdx + 1]) : 0;
@@ -1018,6 +1027,7 @@ describe("Jinshan Active Reading Layer & Mountain Trail Convergence (D-043 / D-0
     const gateway = makeGateway();
 
     // Pasting long >200-char App share string must NOT fail Zod max(200) and MUST recognize the exact question!
+    // D-048 honesty: when API returns no content for an unknown ID, label honestly as unverified_link
     const searchRes = await leverAction(
       { type: "search_zhihu", query: longShare },
       store,
@@ -1026,8 +1036,9 @@ describe("Jinshan Active Reading Layer & Mountain Trail Convergence (D-043 / D-0
       { gateway, zhihuRunner: runner },
       "local",
     );
-    assert.equal(searchRes.search!.mode, "live_api");
     assert.equal(searchRes.search!.items.length, 1);
+    assert.equal(searchRes.search!.items[0].source, "unverified_link");
+    assert.match(searchRes.search!.note, /尚未核验/);
     assert.equal(
       searchRes.search!.items[0].url,
       "https://www.zhihu.com/question/5500112233",
@@ -1037,7 +1048,7 @@ describe("Jinshan Active Reading Layer & Mountain Trail Convergence (D-043 / D-0
       "为什么很多人觉得越忙反而越没有成长？",
     );
 
-    // Arbitrary bare unseen Zhihu URL resolves cleanly without falling through to raw-URL keyword search
+    // Arbitrary bare unseen Zhihu URL that IS verified via API resolves as live_api
     const bareRes = await leverAction(
       { type: "search_zhihu", query: "https://www.zhihu.com/question/6600112233" },
       store,
@@ -1048,6 +1059,7 @@ describe("Jinshan Active Reading Layer & Mountain Trail Convergence (D-043 / D-0
     );
     assert.equal(bareRes.search!.mode, "live_api");
     assert.equal(bareRes.search!.items.length, 1);
+    assert.equal(bareRes.search!.items[0].source, "live_api");
     assert.equal(
       bareRes.search!.items[0].url,
       "https://www.zhihu.com/question/6600112233",
@@ -1056,6 +1068,121 @@ describe("Jinshan Active Reading Layer & Mountain Trail Convergence (D-043 / D-0
       bareRes.search!.items[0].title,
       "如果把空调室外机装在屋里，房间会变热吗？",
     );
+
+    store.close();
+    usage.close();
+  });
+
+  it("D-048 Pre-freeze honesty: dynamic fetch_discover batches, zhihuStatus configured->live_verified, and server-persisted mark_hint_opened", async () => {
+    const store = new LeverStore(":memory:");
+    const usage = new Store(":memory:");
+    const runner = makeRunner();
+    const gateway = makeGateway();
+
+    // 1. Before any real Zhihu call succeeds, status must honestly be "configured" (not "live_verified")
+    resetZhihuLiveStatusForTest();
+    assert.equal(leverState(store, usage, testEnv, "local").zhihuStatus, "configured");
+    assert.equal(
+      leverState(store, usage, { ...testEnv, ZHIHU_ACCESS_SECRET: "" }, "local")
+        .zhihuStatus,
+      "unconfigured",
+    );
+
+    // 2. Dynamic non-hot-list fetch_discover calls official `question recommend` and verifies live connectivity
+    const disc0 = await leverAction(
+      { type: "fetch_discover", batch: 0 },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    assert.equal(disc0.discover!.mode, "live_api");
+    assert.ok(disc0.discover!.items.length >= 1);
+    assert.equal(disc0.discover!.items[0].topicTag, "知乎推荐");
+    assert.equal(disc0.state!.zhihuStatus, "live_verified");
+
+    const disc1 = await leverAction(
+      { type: "fetch_discover", batch: 1, refresh: true },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    assert.equal(disc1.discover!.mode, "live_api");
+    assert.equal(disc1.discover!.batch, 1);
+    assert.equal(disc1.discover!.items[0].topicTag, "生活与常识");
+
+    // 3. Server-persisted mark_hint_opened cannot be bypassed by exiting & re-entering with assistedByHint=false
+    const started = await leverAction(
+      {
+        type: "start_question",
+        questionTitle: "把冰箱门一直敞开，能不能给整个房间降温？",
+        questionUrl: "https://www.zhihu.com/question/2089681005284176799",
+        questionSource: "zhihu_discover",
+      },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    const id = started.exploration!.id;
+    await leverAction(
+      { type: "fetch_answers", id },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    await leverAction(
+      { type: "save_thought", id, thoughtText: "散热端留在屋里反而更热。" },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    const chushan = await leverAction(
+      { type: "load_answerable", id },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    const cand = chushan.exploration!.answerableCandidates[0];
+    assert.ok(cand);
+
+    const marked = await leverAction(
+      { type: "mark_hint_opened", id, questionUrl: cand.url },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    assert.ok(marked.exploration!.openedHintUrls!.includes(cand.url));
+
+    // Even if client exits/re-enters and sends assistedByHint: false, server MUST enforce true!
+    const submitted = await leverAction(
+      {
+        type: "submit_independent_answer",
+        id,
+        questionUrl: cand.url,
+        questionTitle: cand.title,
+        userAnswer: "如果散热端没有排到室外，热量最终还是留在屋子里。",
+        assistedByHint: false,
+      },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    assert.equal(submitted.attempt!.assistedByHint, true);
 
     store.close();
     usage.close();

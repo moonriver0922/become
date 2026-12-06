@@ -12,7 +12,6 @@ import MountainTrailStage from "./MountainTrailStage";
 
 type Props = {
   exploration: LeverExploration;
-  starterHints: string[];
   loadingAnswers: boolean;
   loadingMoreAnswers: boolean;
   savingThought: boolean;
@@ -32,11 +31,10 @@ type Props = {
   onOpenChallenge: (candidate: AnswerableCandidate) => void;
 };
 
-const EXCERPT_FOLD_LEN = 260;
+const EXCERPT_FOLD_LEN = 520;
 
 export default function QuestionStreamPage({
   exploration,
-  starterHints,
   loadingAnswers,
   loadingMoreAnswers,
   savingThought,
@@ -301,21 +299,6 @@ export default function QuestionStreamPage({
               void commitThought();
             }}
           >
-            {!savedThought && starterHints.length > 0 && (
-              <div className="js-hints-row" style={{ marginBottom: 10 }}>
-                {starterHints.map((hint, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    className="js-hint-chip"
-                    onClick={() => handleDraftChange(hint)}
-                  >
-                    {hint}
-                  </button>
-                ))}
-              </div>
-            )}
-
             {reflectionCue && (
               <div className="js-editor-cue">
                 <span>刚才留给你的反问：{reflectionCue}</span>
@@ -346,7 +329,7 @@ export default function QuestionStreamPage({
                   setEditing(false);
                 }
               }}
-              placeholder="看别人怎么说之前，先留一句你的想法？（也可以直接往下看回答）"
+              placeholder="先写一句你的想法……"
             />
 
             {error && <p className="js-error">{error}</p>}
@@ -437,19 +420,16 @@ export default function QuestionStreamPage({
             alt="刘看山正在整理山路"
             className="js-kanshan-avatar-sm"
           />
-          <div>
-            <strong>刘看山正在对照下方知乎回答，挑出最值得思考的 1–2 处分歧……</strong>
-            <p className="js-muted" style={{ margin: "2px 0 0", fontSize: 13.5 }}>
-              下方真实知乎回答随时可以继续自由阅读
-            </p>
-          </div>
+          <strong>刘看山正在对照知乎回答，挑出值得推演的分歧……</strong>
         </section>
       )}
 
-      {/* D-045 Dual-Track Interactive Animated 「刘看山进山步道」 */}
-      {savedThought && comparisons.length > 0 && (
+      {/* D-045 / D-048 Dual-Track Interactive Animated 「刘看山进山步道」 */}
+      {displayedThought && comparisons.length > 0 && (
         <MountainTrailStage
           exploration={exploration}
+          displayedThought={displayedThought}
+          savingThought={savingThought || retryingComparisons}
           preparingTryUrl={preparingTryUrl}
           submittingTryUrl={submittingTryUrl}
           loadingChushan={loadingChushan}
@@ -472,9 +452,7 @@ export default function QuestionStreamPage({
             ` · ${exploration.zhihuAnswers.length} 条`}
         </h2>
         <span className="js-muted">
-          {hasEnrichedAnswers
-            ? "公开精选片段与摘要，完整阅读请查看原回答"
-            : "公开回答摘要，不等同于全文"}
+          {hasEnrichedAnswers ? "公开精选片段" : "公开摘要"}
         </span>
       </div>
 
@@ -529,7 +507,7 @@ export default function QuestionStreamPage({
                 <div className="js-answer-top js-num">
                   <div className="js-answer-author-row">
                     <span className="js-answer-author">
-                      {ans.authorName || `知乎回答 ${idx + 1}`}
+                      {ans.authorName || "知乎答主"}
                     </span>
                     {ans.voteUpCount ? (
                       <span className="js-vote-pill">
@@ -691,9 +669,6 @@ export default function QuestionStreamPage({
             />
             <div>
               <h2>出山试试 · 带着现在的想法去试答</h2>
-              <p>
-                看看知乎上有没有另一道核心机制相通的真实问题，不看别人答案，试着用你自己的话答一次。
-              </p>
             </div>
           </div>
 
@@ -717,21 +692,32 @@ export default function QuestionStreamPage({
                   <div key={cand.url} className="js-cand-row">
                     <div className="js-cand-info">
                       <h3>{cand.title}</h3>
-                      <p>
-                        {done
-                          ? done.assistedByHint
+                      {done && (
+                        <p>
+                          {done.assistedByHint
                             ? "已完成查看提示后试答"
-                            : "已完成独立试答"
-                          : "不展示他人回答与提示，看看自己的理解能走多远"}
-                      </p>
+                            : "已完成独立试答"}
+                        </p>
+                      )}
                     </div>
-                    <button
-                      type="button"
-                      className="js-btn js-btn-primary"
-                      onClick={() => onOpenChallenge(cand)}
-                    >
-                      {done ? "查看我的试答 →" : "不看答案，自己试答 →"}
-                    </button>
+                    <div className="js-row" style={{ gap: 10, flexShrink: 0 }}>
+                      <a
+                        className="js-link"
+                        style={{ fontSize: 13.5 }}
+                        href={cand.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        原问题 <span className="js-arrow">↗</span>
+                      </a>
+                      <button
+                        type="button"
+                        className="js-btn js-btn-primary"
+                        onClick={() => onOpenChallenge(cand)}
+                      >
+                        {done ? "查看我的试答 →" : "不看答案，自己试答 →"}
+                      </button>
+                    </div>
                   </div>
                 );
               })}

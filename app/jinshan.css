@@ -81,7 +81,7 @@ body {
 }
 
 .js-nav-inner {
-  max-width: 1068px;
+  max-width: 1080px;
   margin: 0 auto;
   padding: 0 20px;
   height: 60px;
@@ -226,14 +226,14 @@ body {
 
 /* Main Layouts */
 .js-main {
-  max-width: 1068px;
+  max-width: 1080px;
   margin: 0 auto;
   padding: 20px 20px 76px;
 }
 
 .js-two-col {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) 352px;
   gap: 18px;
   align-items: start;
 }
@@ -438,12 +438,30 @@ body {
 }
 
 .js-kanshan-banner {
-  padding: 18px 18px 16px;
+  position: relative;
+  overflow: hidden;
+  padding: 18px 18px 18px;
   display: flex;
   align-items: center;
   gap: 12px;
   background: linear-gradient(135deg, #e8f2ff 0%, #f5f9ff 62%, #ffffff 100%);
   border-bottom: 1px solid var(--js-border);
+}
+
+.js-kanshan-banner > *:not(.js-banner-ridge) {
+  position: relative;
+  z-index: 2;
+}
+
+.js-banner-ridge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 44px;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .js-kanshan-head {
@@ -2245,9 +2263,197 @@ body {
   color: var(--js-green);
 }
 
+.js-status-pill.is-configured {
+  background: var(--js-blue-soft);
+  color: var(--js-blue);
+}
+
 .js-status-pill.is-warn {
   background: var(--js-amber-soft);
   color: var(--js-amber);
+}
+
+/* D-048: Tabs Right Refresh Action, Cohesive Shanshui Headers & Mountain Footprint Trajectory */
+.js-tabs-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+
+.js-refresh-btn {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--js-blue);
+  padding: 6px 10px;
+  border-radius: 999px;
+}
+
+.js-settings-status {
+  position: relative;
+  overflow: hidden;
+}
+
+.js-settings-status > *:not(.js-card-ridge-bg) {
+  position: relative;
+  z-index: 2;
+}
+
+.js-card-ridge-bg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 68px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.js-fp-stage-card {
+  gap: 14px;
+}
+
+.js-fp-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12.5px;
+  color: var(--js-muted);
+}
+
+.js-fp-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.js-fp-leg-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.js-fp-leg-dot.is-kanshan {
+  background: #ffffff;
+  border: 2px solid var(--js-blue);
+}
+
+.js-fp-leg-dot.is-jinshan {
+  background: var(--js-blue);
+}
+
+.js-fp-leg-dot.is-chushan {
+  background: #f59e0b;
+  box-shadow: 0 0 0 2px #fef3c7;
+}
+
+.js-fp-mountain {
+  position: relative;
+  width: 100%;
+  height: 190px;
+  border-radius: var(--js-radius-sm);
+  overflow: hidden;
+  border: 1px solid rgba(0, 102, 255, 0.12);
+  background: #eaf2fd;
+}
+
+.js-fp-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+  touch-action: manipulation;
+}
+
+.js-fp-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  transition: transform 0.2s var(--js-spring), box-shadow 0.2s ease;
+}
+
+.js-fp-node.is-kanshan .js-fp-dot {
+  background: #ffffff;
+  border: 2.5px solid var(--js-blue);
+  box-shadow: 0 2px 6px rgba(0, 102, 255, 0.18);
+}
+
+.js-fp-node.is-jinshan .js-fp-dot {
+  background: var(--js-blue);
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 102, 255, 0.3);
+}
+
+.js-fp-node.is-chushan .js-fp-dot {
+  width: 20px;
+  height: 20px;
+  background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.28), 0 3px 10px rgba(245, 158, 11, 0.35);
+}
+
+.js-fp-node.is-focused .js-fp-dot,
+.js-fp-node:hover .js-fp-dot {
+  transform: scale(1.25);
+}
+
+.js-fp-node-label {
+  position: absolute;
+  top: 29px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--js-ink-2);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+  pointer-events: none;
+}
+
+.js-fp-kanshan {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -102%);
+  pointer-events: none;
+  z-index: 6;
+}
+
+.js-fp-kanshan img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.14));
+}
+
+.js-timeline-dot.is-jinshan {
+  background: var(--js-blue);
+  border-color: var(--js-blue);
+}
+
+.js-timeline-dot.is-chushan {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.25);
 }
 
 .js-status-dot {

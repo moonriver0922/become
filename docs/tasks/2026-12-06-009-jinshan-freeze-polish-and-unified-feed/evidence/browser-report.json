@@ -1,0 +1,43 @@
+{
+  "tabs": [
+    "知乎热榜",
+    "知乎发现"
+  ],
+  "hasHardcodedStarterCopy": false,
+  "taglineText": "看山无数次，不如亲自进山一次。",
+  "taglineHeight": 20,
+  "taglineSingleLine": true,
+  "homeOverflow": false,
+  "discoverBatch0": {
+    "tag": "知乎推荐",
+    "firstTitle": "什么事情是你去了香港才知道的？",
+    "count": 10
+  },
+  "discoverBatch1": {
+    "tag": "生活与常识",
+    "firstTitle": "理科学习到底该先大量刷题，还是先把原理想透？",
+    "count": 10
+  },
+  "pickedDiscover": "理科学习到底该先大量刷题，还是先把原理想透？",
+  "hasOldStarterChips": false,
+  "immediateSummitSync": {
+    "stillOnSummitImmediate": true,
+    "summitTextImmediate": "看完几条不同角度的回答后，我发现不能只凭单一经验下结论，必须先看适用前提和反例边界。",
+    "showsUpdatingPill": true
+  },
+  "settledSummitSync": {
+    "stillOnSummitSettled": true,
+    "summitTextSettled": "看完几条不同角度的回答后，我发现不能只凭单一经验下结论，必须先看适用前提和反例边界。",
+    "summitHeadlineSettled": "已完成 1 处分歧推演，并修订了想法"
+  },
+  "hasMountainSvg": true,
+  "peakNodeCount": 1,
+  "statTileCount": 3,
+  "footprintOverflow": false,
+  "statusPillText": "知乎接口：已实时连接",
+  "hasShanshuiRidge": true,
+  "settingsOverflow": false,
+  "mobileHome390Overflow": false,
+  "allImagesLoaded": true,
+  "consoleErrors": []
+}
