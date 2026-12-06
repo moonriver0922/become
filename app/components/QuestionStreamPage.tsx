@@ -239,21 +239,61 @@ export default function QuestionStreamPage({
 
         <h1 className="js-q-title">{exploration.questionTitle}</h1>
 
-        {/* D-049: Optional official Zhihu question background (rendered ONLY when present) */}
+        {/* D-049: Optional official Zhihu question background (with 300-char AI brief for long details) */}
         {exploration.questionDetail && (
           <div className="js-q-detail">
-            <p className={detailExpanded ? "" : "is-clamped"}>
-              {exploration.questionDetail}
-            </p>
-            {exploration.questionDetail.length > 130 && (
-              <button
-                type="button"
-                className="js-text-btn"
-                style={{ fontSize: 13, marginTop: 4 }}
-                onClick={() => setDetailExpanded((v) => !v)}
-              >
-                {detailExpanded ? "收起背景 ▴" : "展开全部背景 ▾"}
-              </button>
+            {exploration.questionDetailSummary && !detailExpanded ? (
+              <>
+                <p>
+                  <span
+                    className="js-pill"
+                    style={{
+                      marginRight: 6,
+                      fontSize: 11,
+                      padding: "1px 6px",
+                      verticalAlign: "1px",
+                    }}
+                  >
+                    背景提要
+                  </span>
+                  {exploration.questionDetailSummary}
+                </p>
+                <button
+                  type="button"
+                  className="js-text-btn"
+                  style={{ fontSize: 13, marginTop: 4 }}
+                  onClick={() => setDetailExpanded(true)}
+                >
+                  查看原背景 ▾
+                </button>
+              </>
+            ) : (
+              <>
+                <p
+                  className={
+                    detailExpanded || exploration.questionDetail.length <= 260
+                      ? ""
+                      : "is-clamped"
+                  }
+                >
+                  {exploration.questionDetail}
+                </p>
+                {(exploration.questionDetailSummary ||
+                  exploration.questionDetail.length > 260) && (
+                  <button
+                    type="button"
+                    className="js-text-btn"
+                    style={{ fontSize: 13, marginTop: 4 }}
+                    onClick={() => setDetailExpanded((v) => !v)}
+                  >
+                    {detailExpanded
+                      ? exploration.questionDetailSummary
+                        ? "返回背景提要 ▴"
+                        : "收起背景 ▴"
+                      : "展开全部背景 ▾"}
+                  </button>
+                )}
+              </>
             )}
           </div>
         )}

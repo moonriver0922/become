@@ -389,7 +389,7 @@ export async function fetchZhihuHotList(options?: {
         title,
         url: questionUrl,
         questionUrl,
-        summary: cleanSummaryText(raw.Summary || "", 600),
+        summary: cleanSummaryText(raw.Summary || "", 2000),
         thumbnailUrl: String(raw.ThumbnailUrl || "").trim(),
       });
       if (items.length >= 10) break;
@@ -947,8 +947,10 @@ async function loadQuestionContextUncached(options: {
       }
     }
 
-    // Place up to 2 high-vote same-question rich search matches first (if not already in pageItems)
+    // Place high-vote same-question rich search matches first (up to 2 on top of pageItems,
+    // or up to 6 when question_answers hits its 100/day quota and returns empty)
     const pageUrlSet = new Set(pageItems.map((a) => a.url));
+    const extraRichLimit = pageItems.length > 0 ? 2 : 6;
     const extraRich: ZhihuAnswerSnippet[] = [];
     for (const rich of richSameQuestion) {
       if (pageUrlSet.has(rich.url)) continue;
@@ -961,7 +963,7 @@ async function loadQuestionContextUncached(options: {
         commentSnippets: rich.commentSnippets,
         enrichedFromSearch: true,
       });
-      if (extraRich.length >= 2) break;
+      if (extraRich.length >= extraRichLimit) break;
     }
 
     const combined = [...extraRich, ...pageItems]

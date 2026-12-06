@@ -346,6 +346,8 @@ export type LeverExploration = {
   questionTitle: string;
   /** D-049: Optional official Zhihu question background/summary when supplied by API (e.g. Hot List) */
   questionDetail?: string | null;
+  /** Optional 200-300 char AI-distilled background summary when raw questionDetail is long (>260 chars) */
+  questionDetailSummary?: string | null;
   /** Exact Zhihu question URL ONLY when user opened/pasted a real Zhihu question (P0-2) */
   questionUrl: string | null;
   /** Separately tracked related Zhihu discussion found for a free user question (P0-2) */

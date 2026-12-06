@@ -58,7 +58,7 @@ const actionSchema = z.discriminatedUnion("type", [
     .object({
       type: z.literal("start_question"),
       questionTitle: z.string().min(1).max(500),
-      questionDetail: z.string().max(1200).optional().nullable(),
+      questionDetail: z.string().max(2400).optional().nullable(),
       questionUrl: z.string().max(800).optional().nullable(),
       questionSource: z
         .enum([
@@ -557,12 +557,38 @@ export async function leverAction(
       };
     }
 
-    const ctx = await fetchQuestionContext({
-      questionTitle: exp.questionTitle,
-      questionUrl: exp.questionUrl,
-      env,
-      runner: zhihuRunner,
-    });
+    const rawDetailForSummary = exp.questionDetail?.trim() || "";
+    const shouldSummarizeDetail = Boolean(
+      rawDetailForSummary.length > 260 &&
+        !exp.questionDetailSummary &&
+        gateway.summarizeQuestionDetail &&
+        hasLeverModelConfigured(env),
+    );
+
+    const [ctx, distilledSummary] = await Promise.all([
+      fetchQuestionContext({
+        questionTitle: exp.questionTitle,
+        questionUrl: exp.questionUrl,
+        env,
+        runner: zhihuRunner,
+      }),
+      shouldSummarizeDetail && gateway.summarizeQuestionDetail
+        ? (async () => {
+            try {
+              reserveQuota(usageStore, env);
+              return await gateway.summarizeQuestionDetail!(
+                {
+                  questionTitle: exp.questionTitle,
+                  questionDetail: rawDetailForSummary,
+                },
+                signal,
+              );
+            } catch {
+              return null;
+            }
+          })()
+        : Promise.resolve(null),
+    ]);
 
     // Atomic merge: never clobber concurrent thoughtRevisions or inlineTries
     let saved = store.update(act.id, owner, (latest) => {
@@ -578,6 +604,8 @@ export async function leverAction(
       return {
         ...latest,
         questionTitle: effectiveTitle,
+        questionDetailSummary:
+          distilledSummary ?? latest.questionDetailSummary ?? null,
         questionUrl: latest.questionUrl, // P0-2: never overwrite with a related thread!
         relatedQuestionUrl: ctx.relatedQuestionUrl ?? latest.relatedQuestionUrl,
         relatedQuestionTitle: ctx.relatedQuestionTitle ?? latest.relatedQuestionTitle,

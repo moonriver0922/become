@@ -133,6 +133,14 @@ Rules:
 - nextRefinement: 1–2 concise sentences noting one angle to sharpen before deciding whether to share on Zhihu. Never ghostwrite a Zhihu answer.`;
 
 export interface LeverModelGateway {
+  summarizeQuestionDetail?(
+    input: {
+      questionTitle: string;
+      questionDetail: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<string | null>;
+
   compareThought(
     input: {
       questionTitle: string;
@@ -415,6 +423,29 @@ export function createOpenAILeverGateway(
   fetcher?: typeof fetch,
 ): LeverModelGateway {
   return {
+    async summarizeQuestionDetail(input, signal) {
+      const schema = z
+        .object({
+          summary: z.string().min(40).max(360),
+        })
+        .strict();
+      const instruction = `Task: Distill a long Zhihu question background into ONE clean, self-contained Chinese background brief (180–300 Chinese characters).
+
+Strict rules:
+- Preserve ONLY concrete facts, timeline, parties, and key numbers actually stated in \`questionDetail\`. NEVER invent details or speculate beyond the text.
+- End cleanly with complete punctuation (。). NEVER cut off mid-sentence or end with …….
+- Plain, clear journalistic Chinese ("讲人话"), zero commentary, zero exclamation marks, zero AI filler ("该事件引发热议").`;
+      const res = await runLeverStructured(
+        "summarize_detail",
+        schema,
+        instruction,
+        input,
+        env,
+        signal,
+        fetcher,
+      );
+      return res.summary.trim() || null;
+    },
     async compareThought(input, signal) {
       return runLeverStructured(
         "compare_thought",
