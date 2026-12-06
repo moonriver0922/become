@@ -6,20 +6,31 @@ import {
   latestThoughtText,
   type LeverExploration,
 } from "../../src/domain/lever";
+import { formatExplorationMarkdown } from "../../src/domain/thought-diff";
+import {
+  IconArrowLeft,
+  IconCopy,
+  IconExternal,
+  IconSearch,
+} from "./Icons";
+import ThoughtDiffView from "./ThoughtDiffView";
 
 type Props = {
   explorations: LeverExploration[];
   onBack: () => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => Promise<void>;
+  onNotify?: (message: string) => void;
 };
 
 type MountainStage = "kanshan" | "jinshan" | "chushan";
+type StageFilter = "all" | MountainStage;
 
 type FootprintPeak = {
   exp: LeverExploration;
   stage: MountainStage;
   shortLabel: string;
+  labelBelow: boolean;
   x: number;
   y: number;
 };
@@ -37,7 +48,7 @@ function fmtTime(ts: number): string {
   }
 }
 
-function explorationStage(exp: LeverExploration): MountainStage {
+export function explorationStage(exp: LeverExploration): MountainStage {
   if (exp.independentAttempts.length > 0) return "chushan";
   const tried = (exp.inlineTries || []).some((t) => Boolean(t.completedAt));
   const revised = (exp.thoughtRevisions || []).length >= 2;
@@ -45,12 +56,18 @@ function explorationStage(exp: LeverExploration): MountainStage {
   return "kanshan";
 }
 
+function stageLabel(stage: MountainStage): string {
+  if (stage === "chushan") return "已出山";
+  if (stage === "jinshan") return "已进山";
+  return "看山中";
+}
+
 function compactTitle(title: string): string {
   const clean = title
     .replace(/^[「『《【("]+/, "")
     .replace(/[？?！!。，,]+$/g, "")
     .trim();
-  return clean.length > 8 ? `${clean.slice(0, 8)}…` : clean;
+  return clean.length > 7 ? `${clean.slice(0, 7)}…` : clean;
 }
 
 function buildSmoothCurve(points: Array<{ x: number; y: number }>): string {
@@ -71,11 +88,21 @@ export default function FootprintView({
   onBack,
   onOpen,
   onDelete,
+  onNotify,
 }: Props) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [hoveredPeakId, setHoveredPeakId] = useState<string | null>(null);
+  const [stageFilter, setStageFilter] = useState<StageFilter>("all");
+  const [keyword, setKeyword] = useState("");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
+
+  const byId = useMemo(
+    () => new Map(explorations.map((e) => [e.id, e])),
+    [explorations],
+  );
 
   const withThought = explorations.filter((e) => Boolean(latestThoughtText(e))).length;
   const totalTries = explorations.reduce(
@@ -87,40 +114,70 @@ export default function FootprintView({
     0,
   );
 
-  // Build chronological mountain trajectory (oldest left -> newest climbing right, up to 8 peaks)
+  const stageCounts = useMemo(() => {
+    const counts: Record<MountainStage, number> = {
+      kanshan: 0,
+      jinshan: 0,
+      chushan: 0,
+    };
+    for (const exp of explorations) counts[explorationStage(exp)]++;
+    return counts;
+  }, [explorations]);
+
+  // Build chronological anti-collision mountain trajectory (oldest left -> newest right, up to 12 peaks)
   const peaks: FootprintPeak[] = useMemo(() => {
-    const ordered = [...explorations].slice(0, 8).reverse();
+    const ordered = [...explorations].slice(0, 12).reverse();
     if (ordered.length === 0) return [];
-    const startX = ordered.length === 1 ? 360 : 84;
-    const endX = ordered.length === 1 ? 360 : 636;
+    const startX = ordered.length === 1 ? 360 : 72;
+    const endX = ordered.length === 1 ? 360 : 648;
+    const stagger = ordered.length >= 5;
     return ordered.map((exp, idx) => {
       const t = ordered.length === 1 ? 0.5 : idx / (ordered.length - 1);
       const stage = explorationStage(exp);
       const x = Math.round(startX + (endX - startX) * t);
       const baseY = stage === "chushan" ? 64 : stage === "jinshan" ? 102 : 134;
       const gentleSlope = Math.round((0.5 - t) * 14);
-      const ridgeWave = Math.round(Math.sin(idx * 1.6) * 8);
-      const y = Math.max(54, Math.min(148, baseY + gentleSlope + ridgeWave));
+      const ridgeWave = Math.round(Math.sin(idx * 1.65) * 9);
+      const y = Math.max(54, Math.min(144, baseY + gentleSlope + ridgeWave));
       return {
         exp,
         stage,
         shortLabel: compactTitle(exp.questionTitle),
+        labelBelow: stagger ? idx % 2 === 0 : true,
         x,
         y,
       };
     });
   }, [explorations]);
 
+  const filteredExplorations = useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    return explorations.filter((exp) => {
+      if (stageFilter !== "all" && explorationStage(exp) !== stageFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const hay = `${exp.questionTitle} ${latestThoughtText(exp)} ${exp.domainHint || ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [explorations, keyword, stageFilter]);
+
   const hasAnyChushan = totalAttempts > 0;
   const latestPeak = peaks[peaks.length - 1] || null;
+  const hoveredPeak =
+    peaks.find((p) => p.exp.id === hoveredPeakId) || null;
   const trailPathD = buildSmoothCurve(peaks);
 
   function scrollToFootprint(id: string) {
+    setStageFilter("all");
+    setKeyword("");
     setFocusedId(id);
-    const el = cardRefs.current.get(id);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
+    requestAnimationFrame(() => {
+      const el = cardRefs.current.get(id);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    });
     setTimeout(() => {
       setFocusedId((cur) => (cur === id ? null : cur));
     }, 2000);
@@ -141,11 +198,26 @@ export default function FootprintView({
     }
   }
 
+  async function handleCopyMarkdown(exp: LeverExploration) {
+    try {
+      const md = formatExplorationMarkdown(exp);
+      await navigator.clipboard.writeText(md);
+      setCopiedId(exp.id);
+      onNotify?.("已复制为 Markdown 思考笔记");
+      setTimeout(() => {
+        setCopiedId((cur) => (cur === exp.id ? null : cur));
+      }, 2000);
+    } catch {
+      setCopiedId(null);
+    }
+  }
+
   return (
     <div className="js-single-col">
       <div className="js-q-topbar">
         <button type="button" className="js-text-btn" onClick={onBack}>
-          ← 返回逛知乎
+          <IconArrowLeft size={14} />
+          <span>返回逛知乎</span>
         </button>
       </div>
 
@@ -169,10 +241,14 @@ export default function FootprintView({
           </div>
         </div>
 
-        <div className="js-fp-mountain" aria-label="山形足迹轨迹">
+        <div
+          className="js-fp-mountain"
+          aria-label="山形足迹轨迹"
+          onMouseLeave={() => setHoveredPeakId(null)}
+        >
           <svg
             className="js-trail-svg"
-            viewBox="0 0 720 190"
+            viewBox="0 0 720 198"
             preserveAspectRatio="none"
             aria-hidden="true"
           >
@@ -207,8 +283,8 @@ export default function FootprintView({
               </linearGradient>
             </defs>
 
-            <rect x="0" y="0" width="720" height="190" fill="url(#jsFpSky)" />
-            <rect x="0" y="0" width="720" height="190" fill="url(#jsFpSun)" />
+            <rect x="0" y="0" width="720" height="198" fill="url(#jsFpSky)" />
+            <rect x="0" y="0" width="720" height="198" fill="url(#jsFpSun)" />
             <circle
               cx="638"
               cy="40"
@@ -219,17 +295,17 @@ export default function FootprintView({
 
             {/* Layered Shanshui Ink-Wash Ridges */}
             <path
-              d="M 0 156 C 72 110, 146 92, 224 116 C 292 138, 344 74, 424 84 C 498 94, 560 54, 642 46 C 678 42, 704 56, 720 66 L 720 190 L 0 190 Z"
+              d="M 0 162 C 72 114, 146 96, 224 120 C 292 142, 344 76, 424 88 C 498 98, 560 56, 642 48 C 678 44, 704 58, 720 68 L 720 198 L 0 198 Z"
               fill="url(#jsFpFar)"
               opacity="0.72"
             />
             <path
-              d="M 0 168 C 86 132, 162 126, 246 116 C 330 106, 404 88, 492 98 C 562 106, 622 72, 720 82 L 720 190 L 0 190 Z"
+              d="M 0 174 C 86 138, 162 132, 246 120 C 330 110, 404 92, 492 102 C 562 110, 622 76, 720 86 L 720 198 L 0 198 Z"
               fill="url(#jsFpMid)"
               opacity="0.86"
             />
             <path
-              d="M 0 180 C 110 152, 206 160, 318 138 C 430 116, 536 136, 636 106 C 676 94, 704 102, 720 110 L 720 190 L 0 190 Z"
+              d="M 0 186 C 110 158, 206 166, 318 144 C 430 122, 536 142, 636 110 C 676 98, 704 106, 720 114 L 720 198 L 0 198 Z"
               fill="url(#jsFpNear)"
             />
 
@@ -241,23 +317,33 @@ export default function FootprintView({
                 stroke="#0066FF"
                 strokeWidth="3"
                 strokeLinecap="round"
-                strokeDasharray="1 0"
                 opacity="0.85"
               />
             )}
           </svg>
 
-          {/* Interactive Peak Waypoints */}
+          {/* Interactive Peak Waypoints with Anti-Collision Staggered Labels */}
           {peaks.map((pk) => {
             const left = `${(pk.x / 720) * 100}%`;
-            const top = `${(pk.y / 190) * 100}%`;
+            const top = `${(pk.y / 198) * 100}%`;
             return (
               <button
                 key={pk.exp.id}
                 type="button"
                 style={{ left, top }}
-                className={`js-fp-node is-${pk.stage} ${focusedId === pk.exp.id ? "is-focused" : ""}`}
+                className={[
+                  "js-fp-node",
+                  `is-${pk.stage}`,
+                  pk.labelBelow ? "is-label-below" : "is-label-above",
+                  focusedId === pk.exp.id || hoveredPeakId === pk.exp.id
+                    ? "is-focused"
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
                 title={pk.exp.questionTitle}
+                onMouseEnter={() => setHoveredPeakId(pk.exp.id)}
+                onFocus={() => setHoveredPeakId(pk.exp.id)}
                 onClick={() => scrollToFootprint(pk.exp.id)}
               >
                 <span className="js-fp-dot">
@@ -273,7 +359,7 @@ export default function FootprintView({
             className="js-fp-kanshan"
             style={{
               left: latestPeak ? `${(latestPeak.x / 720) * 100}%` : "50%",
-              top: latestPeak ? `${(latestPeak.y / 190) * 100}%` : "62%",
+              top: latestPeak ? `${(latestPeak.y / 198) * 100}%` : "62%",
             }}
             aria-hidden="true"
           >
@@ -282,6 +368,21 @@ export default function FootprintView({
               alt="刘看山"
             />
           </div>
+
+          {/* Interactive Peak Preview Bar on hover/focus */}
+          {hoveredPeak && (
+            <div className="js-fp-preview-bar" role="status">
+              <span className={`js-stage-chip is-${hoveredPeak.stage}`}>
+                {stageLabel(hoveredPeak.stage)}
+              </span>
+              <span className="js-fp-preview-title">
+                {hoveredPeak.exp.questionTitle}
+              </span>
+              <span className="js-muted js-num" style={{ fontSize: 12, flexShrink: 0 }}>
+                {fmtTime(hoveredPeak.exp.updatedAt)}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="js-stat-grid js-num">
@@ -300,6 +401,45 @@ export default function FootprintView({
         </div>
       </section>
 
+      {/* Stage Filter & Quick Search Bar */}
+      {explorations.length > 0 && (
+        <div className="js-fp-controls">
+          <div className="js-filter-bar js-num" role="tablist" aria-label="按阶段筛选足迹">
+            {(
+              [
+                { key: "all" as const, label: `全部 (${explorations.length})` },
+                { key: "chushan" as const, label: `已出山 (${stageCounts.chushan})` },
+                { key: "jinshan" as const, label: `已进山 (${stageCounts.jinshan})` },
+                { key: "kanshan" as const, label: `看山中 (${stageCounts.kanshan})` },
+              ]
+            ).map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={stageFilter === tab.key}
+                className={`js-filter-pill ${stageFilter === tab.key ? "is-active" : ""}`}
+                onClick={() => setStageFilter(tab.key)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          {explorations.length >= 2 && (
+            <div className="js-fp-search">
+              <IconSearch size={14} />
+              <input
+                type="text"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder="筛选足迹关键词…"
+                aria-label="筛选足迹关键词"
+              />
+            </div>
+          )}
+        </div>
+      )}
+
       {deleteError && <p className="js-error">{deleteError}</p>}
 
       {explorations.length === 0 ? (
@@ -317,9 +457,29 @@ export default function FootprintView({
             去逛知乎热榜
           </button>
         </section>
+      ) : filteredExplorations.length === 0 ? (
+        <section
+          className="js-card js-question-card"
+          style={{ alignItems: "center", textAlign: "center", padding: "28px 20px" }}
+        >
+          <p className="js-muted" style={{ margin: 0 }}>
+            当前筛选条件下暂无匹配记录。
+          </p>
+          <button
+            type="button"
+            className="js-btn js-btn-soft"
+            style={{ marginTop: 8 }}
+            onClick={() => {
+              setStageFilter("all");
+              setKeyword("");
+            }}
+          >
+            查看全部足迹
+          </button>
+        </section>
       ) : (
         <div className="js-timeline">
-          {explorations.map((exp) => {
+          {filteredExplorations.map((exp) => {
             const thought = latestThoughtText(exp);
             const revs = exp.thoughtRevisions || [];
             const tryCount = (exp.inlineTries || []).filter((t) =>
@@ -327,6 +487,7 @@ export default function FootprintView({
             ).length;
             const stage = explorationStage(exp);
             const isDeleting = deletingId === exp.id;
+            const parentExp = exp.parentId ? byId.get(exp.parentId) || null : null;
 
             return (
               <div
@@ -345,6 +506,9 @@ export default function FootprintView({
                   className={`js-card js-footprint-card ${focusedId === exp.id ? "is-highlighted" : ""}`}
                 >
                   <div className="js-row js-num" style={{ gap: 8 }}>
+                    <span className={`js-stage-chip is-${stage}`}>
+                      {stageLabel(stage)}
+                    </span>
                     <span className="js-muted" style={{ fontSize: 13 }}>
                       {fmtTime(exp.updatedAt)}
                     </span>
@@ -363,28 +527,35 @@ export default function FootprintView({
                     )}
                   </div>
 
+                  {parentExp && (
+                    <div className="js-chain-link-row">
+                      <span className="js-muted" style={{ fontSize: 12.5 }}>
+                        由「
+                        <button
+                          type="button"
+                          className="js-text-btn"
+                          style={{ fontSize: 12.5, padding: 0, display: "inline" }}
+                          onClick={() => scrollToFootprint(parentExp.id)}
+                        >
+                          {parentExp.questionTitle.slice(0, 26)}
+                          {parentExp.questionTitle.length > 26 ? "…" : ""}
+                        </button>
+                        」出山延伸
+                      </span>
+                    </div>
+                  )}
+
                   <h2>{exp.questionTitle}</h2>
 
                   {thought && (
                     <div className="js-footprint-thought">
                       {revs.length >= 2 ? (
-                        <div className="js-footprint-diff">
-                          <div>
-                            <span className="js-label" style={{ marginBottom: 3 }}>
-                              最初的想法
-                            </span>
-                            <p className="js-footprint-old">{revs[0].text}</p>
-                          </div>
-                          <div>
-                            <span
-                              className="js-label"
-                              style={{ marginBottom: 3, color: "var(--js-blue)" }}
-                            >
-                              修订后的想法
-                            </span>
-                            <p className="js-footprint-new">{thought}</p>
-                          </div>
-                        </div>
+                        <ThoughtDiffView
+                          before={revs[0].text}
+                          after={thought}
+                          revisionCount={revs.length}
+                          compact
+                        />
                       ) : (
                         <>
                           <span className="js-label" style={{ marginBottom: 4 }}>
@@ -420,6 +591,16 @@ export default function FootprintView({
                     >
                       打开继续看
                     </button>
+                    <button
+                      type="button"
+                      className="js-text-btn"
+                      onClick={() => void handleCopyMarkdown(exp)}
+                    >
+                      <IconCopy size={13} />
+                      <span>
+                        {copiedId === exp.id ? "已复制笔记" : "复制思考笔记"}
+                      </span>
+                    </button>
                     {exp.questionUrl && (
                       <a
                         className="js-link"
@@ -427,7 +608,8 @@ export default function FootprintView({
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        知乎原问题 <span className="js-arrow">↗</span>
+                        <span>知乎原问题</span>
+                        <IconExternal size={13} />
                       </a>
                     )}
                     <button

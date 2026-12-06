@@ -3,11 +3,15 @@ import { z } from "zod";
 import { extractZhihuQuestionUrl } from "../domain/general";
 import {
   latestThoughtText,
+  MAX_FOLLOWUPS_PER_ANSWER,
   publicExploration,
+  sanitizeAiProse,
   sanitizeAnswerComparisons,
   sanitizeAnswerableCandidates,
   sanitizeZhihuAngles,
   verifyVerbatimQuotes,
+  type ChushanRevealedEntry,
+  type DiscrepancyFollowupTurn,
   type InlineTryRecord,
   type LeverExploration,
   type LeverQuestionSource,
@@ -21,17 +25,20 @@ import {
 } from "./lever-model";
 import { LeverStore } from "./lever-store";
 import {
+  DISCOVER_BATCH_THEMES,
   discoverAnswerablePool,
   fetchQuestionContext,
   fetchZhihuAnswerPage,
   fetchZhihuDiscoverList,
   fetchZhihuHotList,
+  fetchZhihuQuota,
   findStarterByUrl,
   getZhihuConnectionStatus,
   LEVER_STARTERS,
   searchZhihuForLever,
   warmQuestionContext,
   type ZhihuConnectionStatus,
+  type ZhihuQuotaResponse,
 } from "./lever-zhihu";
 import { accountModels, compatibility } from "./learning-model";
 import { configureModel, modelConfig, type Env } from "./model-config";
@@ -153,6 +160,22 @@ const actionSchema = z.discriminatedUnion("type", [
       assistedByHint: z.boolean().optional(),
     })
     .strict(),
+  z
+    .object({
+      type: z.literal("ask_discrepancy_followup"),
+      id: z.string().min(1),
+      answerUrl: z.string().min(1).max(500),
+      userQuestion: z.string().min(2).max(240),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("reveal_chushan_answers"),
+      id: z.string().min(1),
+      questionUrl: z.string().min(1).max(500),
+    })
+    .strict(),
+  z.object({ type: z.literal("fetch_zhihu_quota") }).strict(),
   z.object({ type: z.literal("delete_exploration"), id: z.string().min(1) }).strict(),
   z.object({ type: z.literal("models") }).strict(),
   z
@@ -168,8 +191,10 @@ const actionSchema = z.discriminatedUnion("type", [
 export type LeverStatePayload = {
   explorations: LeverExploration[];
   starters: typeof LEVER_STARTERS;
+  discoverThemes: string[];
   zhihuConfigured: boolean;
   zhihuStatus: ZhihuConnectionStatus;
+  voiceAvailable: boolean;
   previewMode: boolean;
   settingsLocked: boolean;
   model: ReturnType<typeof modelConfig>;
@@ -192,8 +217,10 @@ export function leverState(
   return {
     explorations: store.list(owner).map(publicExploration),
     starters: LEVER_STARTERS,
+    discoverThemes: DISCOVER_BATCH_THEMES.map((t) => t.tag),
     zhihuConfigured: zhihuStatus !== "unconfigured",
     zhihuStatus,
+    voiceAvailable: Boolean(env.OPENAI_API_KEY?.trim()),
     previewMode: isPreviewMode(env),
     settingsLocked: locked,
     model: locked
@@ -294,6 +321,18 @@ export async function leverAction(
     });
     return {
       discover,
+      state: leverState(store, usageStore, env, owner),
+    };
+  }
+
+  if (act.type === "fetch_zhihu_quota") {
+    const quota: ZhihuQuotaResponse = await fetchZhihuQuota({
+      env,
+      runner: zhihuRunner,
+      now: now(),
+    });
+    return {
+      quota,
       state: leverState(store, usageStore, env, owner),
     };
   }
@@ -494,12 +533,12 @@ export async function leverAction(
         };
       });
 
-      // D-045 consistency fix: auto-compare newly loaded answers when a thought exists
+      // D-045 / D-051 consistency fix: auto-compare newly loaded answers on both OpenAI & OpenRouter
       const thoughtNow = latestThoughtText(saved);
       const newlyAdded = saved.zhihuAnswers.filter((a) =>
         newlyAddedUrls.includes(a.url),
       );
-      if (thoughtNow && newlyAdded.length > 0 && modelConfig(env).configured) {
+      if (thoughtNow && newlyAdded.length > 0 && hasLeverModelConfigured(env)) {
         const existingSpotlights = (saved.answerComparisons || []).filter(
           (c) => c.spotlight,
         ).length;
@@ -509,6 +548,7 @@ export async function leverAction(
           const rawResult = await gateway.compareThought(
             {
               questionTitle: saved.questionTitle,
+              questionDetail: saved.questionDetail ?? null,
               userThought: thoughtNow,
               answers: newlyAdded.slice(0, 6),
               maxSpotlights: remainingSpotlights,
@@ -631,6 +671,7 @@ export async function leverAction(
         const rawResult = await gateway.compareThought(
           {
             questionTitle: saved.questionTitle,
+            questionDetail: saved.questionDetail ?? null,
             userThought: thoughtAfterLoad,
             answers: saved.zhihuAnswers.slice(0, 8),
             maxSpotlights: 2,
@@ -698,8 +739,11 @@ export async function leverAction(
         fetchedCtx && latest.zhihuAnswers.length === 0
           ? fetchedCtx.answers
           : latest.zhihuAnswers;
+      const isPlaceholderTitle =
+        latest.questionTitle.startsWith("http") ||
+        /^知乎问题 #\d+$/.test(latest.questionTitle);
       const effectiveTitle =
-        fetchedCtx && latest.questionTitle.startsWith("http") && fetchedCtx.questionTitle
+        fetchedCtx && isPlaceholderTitle && fetchedCtx.questionTitle
           ? fetchedCtx.questionTitle
           : latest.questionTitle;
 
@@ -968,28 +1012,28 @@ export async function leverAction(
             quotedUserText: [],
           };
 
-    // Atomic merge: preserve concurrent tries while replacing any older thoughtVersion try for this answerUrl
+    // Atomic merge: preserve completed tries from earlier thoughtVersions cleanly
+    // by keying on (answerUrl, thoughtVersion) instead of overwriting prior history!
     const saved = store.update(act.id, owner, (latest) => {
       if ((latest.thoughtRevisions || []).length !== thoughtVersion) {
         return latest;
       }
       const currentTries = latest.inlineTries || [];
-      const existingIdx = currentTries.findIndex(
-        (t) => t.answerUrl === record.answerUrl,
+      const exactIdx = currentTries.findIndex(
+        (t) =>
+          t.answerUrl === record.answerUrl &&
+          (t.thoughtVersion ?? 0) === thoughtVersion,
       );
-      if (
-        existingIdx >= 0 &&
-        (currentTries[existingIdx].thoughtVersion ?? 0) === thoughtVersion
-      ) {
+      if (exactIdx >= 0) {
         return latest;
       }
-      const nextTries =
-        existingIdx >= 0
-          ? currentTries.map((t, idx) => (idx === existingIdx ? record : t))
-          : [...currentTries, record];
+      // Drop only uncompleted stale drafts for the same answerUrl; NEVER erase completed history
+      const preserved = currentTries.filter(
+        (t) => t.answerUrl !== record.answerUrl || Boolean(t.completedAt),
+      );
       return {
         ...latest,
-        inlineTries: nextTries,
+        inlineTries: [...preserved, record],
         updatedAt: now(),
       };
     });
@@ -999,12 +1043,19 @@ export async function leverAction(
     };
   }
 
-  /* --- D-043 / D-045: Commit inline prediction or rewrite & reveal outcome (P0-1, atomic) --- */
+  /* --- D-043 / D-045 / D-051: Commit inline prediction or rewrite & reveal outcome (P0-1, atomic) --- */
   if (act.type === "submit_inline_try") {
     const exp = store.get(act.id, owner);
     if (!exp) throw Error("找不到这条问题记录。");
     const tries = exp.inlineTries || [];
-    const target = tries.find((t) => t.answerUrl === act.answerUrl);
+    const currentVersion = (exp.thoughtRevisions || []).length;
+    const target =
+      tries.find(
+        (t) =>
+          t.answerUrl === act.answerUrl &&
+          (t.thoughtVersion ?? 0) === currentVersion,
+      ) ||
+      [...tries].reverse().find((t) => t.answerUrl === act.answerUrl);
     if (!target) throw Error("请先展开该回答下的试一下卡片。");
 
     let updated: InlineTryRecord;
@@ -1059,7 +1110,11 @@ export async function leverAction(
 
     const saved = store.update(act.id, owner, (latest) => {
       const currentTries = [...(latest.inlineTries || [])];
-      const idx = currentTries.findIndex((t) => t.answerUrl === updated.answerUrl);
+      const idx = currentTries.findIndex(
+        (t) =>
+          t.answerUrl === updated.answerUrl &&
+          (t.thoughtVersion ?? 0) === (updated.thoughtVersion ?? 0),
+      );
       if (idx >= 0) currentTries[idx] = updated;
       else currentTries.push(updated);
       return {
@@ -1542,6 +1597,156 @@ export async function leverAction(
 
     return {
       attempt,
+      exploration: publicExploration(saved),
+      state: leverState(store, usageStore, env, owner),
+    };
+  }
+
+  /* --- D-051: Bounded Socratic Counter-Questioning on a Specific Answer Discrepancy --- */
+  if (act.type === "ask_discrepancy_followup") {
+    const exp = store.get(act.id, owner);
+    if (!exp) throw Error("找不到这条问题记录。");
+    const targetAnswer = exp.zhihuAnswers.find((a) => a.url === act.answerUrl);
+    if (!targetAnswer) {
+      throw Error("该回答不在当前已加载的知乎讨论中。");
+    }
+    const userQuestion = act.userQuestion.trim();
+    if (userQuestion.length < 2) {
+      throw Error("请写下你想追问的问题（至少 2 个字）。");
+    }
+    const prevTurns = exp.discrepancyFollowups?.[targetAnswer.url] || [];
+    if (prevTurns.length >= MAX_FOLLOWUPS_PER_ANSWER) {
+      throw Error(
+        `这条分歧的追问已达到 ${MAX_FOLLOWUPS_PER_ANSWER} 轮上限，回到顶部用自己的话修订想法吧。`,
+      );
+    }
+    if (!gateway.answerDiscrepancyFollowup) {
+      throw Error("当前模型通道暂不支持分歧追问。");
+    }
+    const matchedCmp =
+      (exp.answerComparisons || []).find((c) => c.answerUrl === targetAnswer.url) ||
+      null;
+
+    reserveQuota(usageStore, env);
+    let reply;
+    try {
+      reply = await gateway.answerDiscrepancyFollowup(
+        {
+          questionTitle: exp.questionTitle,
+          userThought: latestThoughtText(exp),
+          answerSummary: targetAnswer.summary,
+          authorName: targetAnswer.authorName,
+          authorBadgeText: targetAnswer.authorBadgeText,
+          comparison: matchedCmp
+            ? {
+                relation: matchedCmp.relation,
+                angleTag: matchedCmp.angleTag,
+                line: matchedCmp.line,
+                tensionQuestion: matchedCmp.tensionQuestion,
+              }
+            : null,
+          previousTurns: prevTurns.map((t) => ({
+            userQuestion: t.userQuestion,
+            aiReply: t.aiReply,
+          })),
+          userQuestion,
+        },
+        signal,
+      );
+    } catch (err) {
+      throw Error(friendlyProviderFailure(err));
+    }
+
+    const verifiedExcerpt =
+      reply.groundedExcerpt &&
+      verifyVerbatimQuotes([reply.groundedExcerpt], targetAnswer.summary).length > 0
+        ? reply.groundedExcerpt.trim()
+        : null;
+
+    const turn: DiscrepancyFollowupTurn = {
+      id: randomUUID(),
+      userQuestion,
+      aiReply: sanitizeAiProse(reply.reply),
+      reflectionQuestion: reply.reflectionQuestion
+        ? sanitizeAiProse(reply.reflectionQuestion)
+        : null,
+      groundedExcerpt: verifiedExcerpt,
+      at: now(),
+    };
+
+    const saved = store.update(act.id, owner, (latest) => {
+      const map = { ...(latest.discrepancyFollowups || {}) };
+      const existing = map[targetAnswer.url] || [];
+      if (existing.length >= MAX_FOLLOWUPS_PER_ANSWER) return latest;
+      map[targetAnswer.url] = [...existing, turn];
+      return {
+        ...latest,
+        discrepancyFollowups: map,
+        updatedAt: now(),
+      };
+    });
+
+    return {
+      turn,
+      exploration: publicExploration(saved),
+      state: leverState(store, usageStore, env, owner),
+    };
+  }
+
+  /* --- D-051: Spoiler-Gated Post-Submission Community Answer Reveal on Chushan Target --- */
+  if (act.type === "reveal_chushan_answers") {
+    const exp = store.get(act.id, owner);
+    if (!exp) throw Error("找不到这次探索记录。");
+    const canonicalTarget = extractZhihuQuestionUrl(act.questionUrl);
+    if (!canonicalTarget) {
+      throw Error("目标知乎问题链接格式无效。");
+    }
+
+    // STRICT SPOILER-FREE GATE: refuse to fetch or reveal community answers BEFORE user submits!
+    const submittedAttempt = exp.independentAttempts.find(
+      (a) => a.questionUrl === canonicalTarget,
+    );
+    if (!submittedAttempt) {
+      throw Error(
+        "请先不看答案提交你的试答，交卷后再查看知乎原帖里的真实回答。",
+      );
+    }
+
+    const cached = exp.chushanRevealedAnswers?.[canonicalTarget];
+    if (cached && cached.answers.length > 0) {
+      return {
+        revealed: cached,
+        exploration: publicExploration(exp),
+        state: leverState(store, usageStore, env, owner),
+      };
+    }
+
+    const ctx = await fetchQuestionContext({
+      questionTitle: submittedAttempt.questionTitle,
+      questionUrl: canonicalTarget,
+      env,
+      runner: zhihuRunner,
+    });
+
+    const entry: ChushanRevealedEntry = {
+      questionUrl: canonicalTarget,
+      fetchedAt: now(),
+      mode: ctx.mode,
+      note: ctx.note,
+      answers: ctx.answers.slice(0, 5),
+    };
+
+    const saved = store.update(act.id, owner, (latest) => ({
+      ...latest,
+      chushanRevealedAnswers: {
+        ...(latest.chushanRevealedAnswers || {}),
+        [canonicalTarget]: entry,
+      },
+      updatedAt: now(),
+    }));
+
+    return {
+      revealed: entry,
       exploration: publicExploration(saved),
       state: leverState(store, usageStore, env, owner),
     };

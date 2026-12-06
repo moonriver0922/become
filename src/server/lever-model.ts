@@ -8,14 +8,17 @@ import {
   answerablePickSchema,
   attemptReviewSchema,
   chushanInsightSchema,
+  discrepancyFollowupAnswerSchema,
   inlineTryDesignSchema,
   prepareResultSchema,
   quickRewriteReviewSchema,
+  sanitizeAiProse,
   type AfterReview,
   type AnswerComparison,
   type AttemptReview,
   type ChushanInsight,
   type CompareThoughtResult,
+  type DiscrepancyFollowupAnswer,
   type InlineTryDesign,
   type LeverPractice,
   type PrepareResult,
@@ -132,7 +135,34 @@ Rules:
 - whatWorked: 1–2 concise sentences grounded in their actual words.
 - nextRefinement: 1–2 concise sentences noting one angle to sharpen before deciding whether to share on Zhihu. Never ghostwrite a Zhihu answer.`;
 
+const FOLLOWUP_INSTRUCTION = `Task: Answer ONE brief follow-up curiosity or counter-question from the user about a specific Zhihu answer discrepancy ("追问这处分歧").
+
+Strict rules (D-051):
+- Stay strictly grounded in \`answerSummary\`, \`questionTitle\`, \`userThought\`, and \`comparison\`. If \`answerSummary\` does not contain the facts or numbers needed to settle the user's question, say so honestly instead of inventing facts.
+- reply: 1–3 crisp, plain-spoken everyday Chinese sentences (<= 160 chars) directly addressing the user's question with concrete reasoning or a concrete counter-example. Zero exclamation marks, zero lecturing, zero AI-ese.
+- groundedExcerpt: optional short exact phrase (<= 60 chars) copied from \`answerSummary\` that directly relates to the question, or null if none fits cleanly.
+- reflectionQuestion: optional 1 short calm question (<= 48 chars, ending with ？) turning the insight back to the user's own judgment, or null.
+- NEVER write a Zhihu answer or ready-made replacement paragraph for the user to copy.`;
+
 export interface LeverModelGateway {
+  answerDiscrepancyFollowup?(
+    input: {
+      questionTitle: string;
+      userThought: string;
+      answerSummary: string;
+      authorName?: string;
+      authorBadgeText?: string;
+      comparison?: {
+        relation: AnswerComparison["relation"];
+        angleTag: string;
+        line: string;
+        tensionQuestion: string | null;
+      } | null;
+      previousTurns: Array<{ userQuestion: string; aiReply: string }>;
+      userQuestion: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<DiscrepancyFollowupAnswer>;
   summarizeQuestionDetail?(
     input: {
       questionTitle: string;
@@ -257,19 +287,31 @@ export function hasLeverModelConfigured(env: Env = process.env): boolean {
 }
 
 export function extractJsonPayload(raw: string): unknown {
-  const withoutThink = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  const withoutBom = raw.replace(/^\uFEFF/, "");
+  const withoutThink = withoutBom.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
   const fenced = withoutThink.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = (fenced ? fenced[1] : withoutThink).trim();
-  try {
-    return JSON.parse(candidate);
-  } catch {
-    const firstBrace = candidate.indexOf("{");
-    const lastBrace = candidate.lastIndexOf("}");
-    if (firstBrace >= 0 && lastBrace > firstBrace) {
-      return JSON.parse(candidate.slice(firstBrace, lastBrace + 1));
+  const tryParse = (text: string): unknown | undefined => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      const noTrailingCommas = text.replace(/,\s*([}\]])/g, "$1");
+      try {
+        return JSON.parse(noTrailingCommas);
+      } catch {
+        return undefined;
+      }
     }
-    throw new ProviderOutputError();
+  };
+  const direct = tryParse(candidate);
+  if (direct !== undefined) return direct;
+  const firstBrace = candidate.indexOf("{");
+  const lastBrace = candidate.lastIndexOf("}");
+  if (firstBrace >= 0 && lastBrace > firstBrace) {
+    const sliced = tryParse(candidate.slice(firstBrace, lastBrace + 1));
+    if (sliced !== undefined) return sliced;
   }
+  throw new ProviderOutputError();
 }
 
 async function runOpenRouterStructured<T extends z.ZodType>(
@@ -432,6 +474,24 @@ export function createOpenAILeverGateway(
   fetcher?: typeof fetch,
 ): LeverModelGateway {
   return {
+    async answerDiscrepancyFollowup(input, signal) {
+      const res = await runLeverStructured(
+        "discrepancy_followup",
+        discrepancyFollowupAnswerSchema,
+        FOLLOWUP_INSTRUCTION,
+        input,
+        env,
+        signal,
+        fetcher,
+      );
+      return {
+        reply: sanitizeAiProse(res.reply),
+        reflectionQuestion: res.reflectionQuestion
+          ? sanitizeAiProse(res.reflectionQuestion)
+          : null,
+        groundedExcerpt: res.groundedExcerpt?.trim() || null,
+      };
+    },
     async summarizeQuestionDetail(input, signal) {
       const schema = z
         .object({
@@ -453,10 +513,10 @@ Strict rules:
         signal,
         fetcher,
       );
-      return res.summary.trim() || null;
+      return sanitizeAiProse(res.summary) || null;
     },
     async compareThought(input, signal) {
-      return runLeverStructured(
+      const raw = await runLeverStructured(
         "compare_thought",
         answerComparisonsOutputSchema,
         COMPARE_INSTRUCTION,
@@ -465,6 +525,21 @@ Strict rules:
         signal,
         fetcher,
       );
+      return {
+        comparisons: raw.comparisons.map((c) => ({
+          ...c,
+          answerDigest: sanitizeAiProse(c.answerDigest),
+          line: sanitizeAiProse(c.line),
+          trailCue: sanitizeAiProse(c.trailCue),
+          tensionQuestion: c.tensionQuestion
+            ? sanitizeAiProse(c.tensionQuestion)
+            : null,
+        })),
+        synthesis: {
+          ...raw.synthesis,
+          synthesisLine: sanitizeAiProse(raw.synthesis.synthesisLine),
+        },
+      };
     },
     async designInlineTry(input, signal) {
       const wrapped = z.object({ item: inlineTryDesignSchema }).strict();

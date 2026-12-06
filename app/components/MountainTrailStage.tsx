@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   evaluateTrailHonesty,
+  findCurrentInlineTry,
   latestThoughtText,
   relationLabel,
   type AnswerableCandidate,
@@ -11,7 +12,16 @@ import {
   type LeverExploration,
   type ZhihuAnswerSnippet,
 } from "../../src/domain/lever";
+import DiscrepancyFollowupBox from "./DiscrepancyFollowupBox";
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconCheck,
+  IconExternal,
+} from "./Icons";
 import InlineTryBox from "./InlineTryBox";
+import ThinkingSteps from "./ThinkingSteps";
+import ThoughtDiffView from "./ThoughtDiffView";
 
 type TrailStop =
   | {
@@ -43,18 +53,28 @@ type Props = {
   exploration: LeverExploration;
   displayedThought: string;
   savingThought?: boolean;
+  focusStopRequest?: { answerUrl: string; seq: number } | null;
   preparingTryUrl: string | null;
   submittingTryUrl: string | null;
+  askingFollowupUrl: string | null;
   loadingChushan: boolean;
   tryError: string;
   onSelectAnswerInStream: (answerUrl: string, autoExpand?: boolean) => void;
   onPrepareTry: (answerUrl: string) => Promise<void>;
+  onPrefetchTry?: (answerUrl: string) => void;
   onSubmitTryPredict: (answerUrl: string, selectedId: string) => Promise<void>;
   onSubmitTryRewrite: (answerUrl: string, rewriteText: string) => Promise<void>;
+  onAskFollowup: (answerUrl: string, userQuestion: string) => Promise<void>;
   onOpenThoughtEditor: (reflectionCue?: string | null) => void;
   onTriggerChushan: () => Promise<void>;
   onOpenChallenge: (candidate: AnswerableCandidate) => void;
 };
+
+const CHUSHAN_SEARCH_STEPS = [
+  "提炼你亲笔写下的判断视角",
+  "从知乎实时检索跨场景新问题",
+  "过滤旧题并核验可迁移切入点",
+];
 
 const MAX_TRAIL_ANSWERS = 6;
 const SWIPE_DEADZONE_PX = 8;
@@ -104,14 +124,18 @@ export default function MountainTrailStage({
   exploration,
   displayedThought,
   savingThought = false,
+  focusStopRequest = null,
   preparingTryUrl,
   submittingTryUrl,
+  askingFollowupUrl,
   loadingChushan,
   tryError,
   onSelectAnswerInStream,
   onPrepareTry,
+  onPrefetchTry,
   onSubmitTryPredict,
   onSubmitTryRewrite,
+  onAskFollowup,
   onOpenThoughtEditor,
   onTriggerChushan,
   onOpenChallenge,
@@ -120,6 +144,8 @@ export default function MountainTrailStage({
   const inlineTries = exploration.inlineTries || [];
   const revisions = exploration.thoughtRevisions || [];
   const synthesis = exploration.thoughtSynthesis || null;
+  const followupsMap = exploration.discrepancyFollowups || {};
+  const thoughtVersion = revisions.length;
 
   const stops: TrailStop[] = useMemo(() => {
     const matched = exploration.zhihuAnswers
@@ -197,9 +223,11 @@ export default function MountainTrailStage({
   const [isWalking, setIsWalking] = useState(false);
   const [stageTryOpenUrl, setStageTryOpenUrl] = useState<string | null>(null);
   const [localTryError, setLocalTryError] = useState("");
+  const [followupError, setFollowupError] = useState("");
   const [dragNudgePx, setDragNudgePx] = useState(0);
 
   const walkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prefetchedRef = useRef<Set<string>>(new Set());
   const gestureRef = useRef<{
     active: boolean;
     pointerId: number;
@@ -207,6 +235,45 @@ export default function MountainTrailStage({
     startY: number;
     lockedAxis: "none" | "horizontal" | "vertical";
   } | null>(null);
+
+  // Sync Liu Kanshan position when user clicks "在步道上查看" from an answer card below
+  useEffect(() => {
+    if (!focusStopRequest) return;
+    const target = stops.find((s) => s.id === focusStopRequest.answerUrl);
+    if (!target) return;
+    setActiveStopId(target.id);
+    setVisitedIds((prev) => (prev.includes(target.id) ? prev : [...prev, target.id]));
+    setIsWalking(true);
+    if (walkTimerRef.current) clearTimeout(walkTimerRef.current);
+    walkTimerRef.current = setTimeout(() => setIsWalking(false), 520);
+  }, [focusStopRequest, stops]);
+
+  // Silent background pre-warm for spotlight stop when user steps onto it -> 0ms try open!
+  useEffect(() => {
+    if (!onPrefetchTry || savingThought) return;
+    const current = stops.find((s) => s.id === activeStopId);
+    if (!current || current.kind !== "answer" || !current.comparison.spotlight) return;
+    const url = current.answer.url;
+    const cacheKey = `${exploration.id}:${url}:${thoughtVersion}`;
+    if (prefetchedRef.current.has(cacheKey)) return;
+    const alreadyPreparedOrTried = inlineTries.some(
+      (t) =>
+        t.answerUrl === url &&
+        ((t.thoughtVersion ?? 0) === thoughtVersion || Boolean(t.completedAt)),
+    );
+    if (alreadyPreparedOrTried || preparingTryUrl === url) return;
+    prefetchedRef.current.add(cacheKey);
+    onPrefetchTry(url);
+  }, [
+    activeStopId,
+    exploration.id,
+    inlineTries,
+    onPrefetchTry,
+    preparingTryUrl,
+    savingThought,
+    stops,
+    thoughtVersion,
+  ]);
 
   // State restoration per exploration (zero task-resumption latency, semantic stop ID)
   useEffect(() => {
@@ -426,8 +493,19 @@ export default function MountainTrailStage({
 
   const activeTryRecord: InlineTryRecord | null =
     activeStop.kind === "answer"
-      ? inlineTries.find((t) => t.answerUrl === activeStop.answer.url) || null
+      ? findCurrentInlineTry(inlineTries, activeStop.answer.url, thoughtVersion)
       : null;
+
+  const relationCounts = useMemo(() => {
+    const counts: Record<AnswerComparison["relation"], number> = {
+      contrasts: 0,
+      adds_premise: 0,
+      deepens: 0,
+      supports: 0,
+    };
+    for (const c of comparisons) counts[c.relation]++;
+    return counts;
+  }, [comparisons]);
 
   const spriteLeftPct = (activeStop.x / 720) * 100;
   const spriteTopPct = (activeStop.y / 224) * 100;
@@ -576,7 +654,7 @@ export default function MountainTrailStage({
             opacity={
               isBrightSummit ? 0.08 : Math.max(0.18, 0.78 - genuineClarity * 0.56)
             }
-            className="js-trail-mist"
+            className="js-trail-mist js-mist-drift"
           >
             <ellipse cx="165" cy="60" rx="82" ry="15" fill="#FFFFFF" opacity="0.78" />
             <ellipse cx="385" cy="46" rx="96" ry="15" fill="#FFFFFF" opacity="0.68" />
@@ -659,7 +737,10 @@ export default function MountainTrailStage({
               onClick={() => goToStep(idx)}
             >
               <span className="js-trail-dot">
-                {isTried ? "✓" : stop.kind === "summit" ? "☀" : ""}
+                {isSpot && !isTried && (
+                  <span className="js-beacon-ring" aria-hidden="true" />
+                )}
+                {isTried ? <IconCheck size={11} /> : stop.kind === "summit" ? "☀" : ""}
               </span>
               <span className="js-trail-node-label">{stop.label}</span>
             </button>
@@ -716,14 +797,45 @@ export default function MountainTrailStage({
                 </div>
               )}
 
+            {/* Cognitive Landscape Breakdown Bar */}
+            {comparisons.length >= 2 && (
+              <div className="js-spectrum-row js-num" aria-label="社区观点分布">
+                <span className="js-vision-label">观点分布</span>
+                {(
+                  [
+                    ["contrasts", "角度不同"],
+                    ["adds_premise", "补上前提"],
+                    ["deepens", "更进一步"],
+                    ["supports", "印证了你"],
+                  ] as const
+                )
+                  .filter(([key]) => relationCounts[key] > 0)
+                  .map(([key, label]) => (
+                    <span key={key} className={`js-spectrum-chip is-${key}`}>
+                      {label} {relationCounts[key]}
+                    </span>
+                  ))}
+              </div>
+            )}
+
             <div className="js-trail-controls">
               <button
                 type="button"
                 className="js-btn js-btn-primary"
                 onClick={() => goToStep(1)}
               >
-                跟着刘看山进山走一走 →
+                <span>跟着刘看山进山走一走</span>
+                <IconArrowRight size={14} />
               </button>
+              {firstUnverifiedSpotlightIdx > 0 && (
+                <button
+                  type="button"
+                  className="js-btn js-btn-soft"
+                  onClick={() => goToStep(firstUnverifiedSpotlightIdx)}
+                >
+                  直奔第 1 处核心分歧
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -744,6 +856,9 @@ export default function MountainTrailStage({
               </span>
               <span className="js-muted js-num" style={{ fontSize: 13 }}>
                 {activeStop.answer.authorName || "知乎答主"}
+                {activeStop.answer.authorBadgeText
+                  ? ` · ${activeStop.answer.authorBadgeText}`
+                  : ""}
                 {activeStop.answer.voteUpCount
                   ? ` · ${activeStop.answer.voteUpCount} 赞同`
                   : ""}
@@ -799,13 +914,17 @@ export default function MountainTrailStage({
                   </button>
                 </div>
 
-                {stageTryOpenUrl === activeStop.answer.url && (
+                {stageTryOpenUrl === activeStop.answer.url ? (
                   <div style={{ marginTop: 10 }}>
                     <InlineTryBox
+                      key={`${activeStop.answer.url}:${thoughtVersion}`}
                       item={activeTryRecord}
                       loading={preparingTryUrl === activeStop.answer.url}
                       submitting={submittingTryUrl === activeStop.answer.url}
                       error={localTryError || tryError}
+                      followupTurns={followupsMap[activeStop.answer.url] || []}
+                      followupBusy={askingFollowupUrl === activeStop.answer.url}
+                      followupError={followupError}
                       onClose={() => setStageTryOpenUrl(null)}
                       onSubmitPredict={async (selectedId) => {
                         setLocalTryError("");
@@ -837,9 +956,41 @@ export default function MountainTrailStage({
                           );
                         }
                       }}
+                      onAskFollowup={async (q) => {
+                        setFollowupError("");
+                        try {
+                          await onAskFollowup(activeStop.answer.url, q);
+                        } catch (err) {
+                          setFollowupError(
+                            err instanceof Error
+                              ? err.message
+                              : "追问暂未完成，请重试。",
+                          );
+                        }
+                      }}
                       onUpdateMyThought={(cue) => onOpenThoughtEditor(cue)}
                     />
                   </div>
+                ) : (
+                  <DiscrepancyFollowupBox
+                    turns={followupsMap[activeStop.answer.url] || []}
+                    busy={askingFollowupUrl === activeStop.answer.url}
+                    error={followupError}
+                    angleTag={activeStop.comparison.angleTag}
+                    onAsk={async (q) => {
+                      setFollowupError("");
+                      try {
+                        await onAskFollowup(activeStop.answer.url, q);
+                      } catch (err) {
+                        setFollowupError(
+                          err instanceof Error
+                            ? err.message
+                            : "追问暂未完成，请重试。",
+                        );
+                      }
+                    }}
+                    onOpenThoughtEditor={(cue) => onOpenThoughtEditor(cue)}
+                  />
                 )}
               </>
             ) : (
@@ -860,7 +1011,8 @@ export default function MountainTrailStage({
                       className="js-btn js-btn-ghost"
                       onClick={() => goToStep(stepIdx - 1)}
                     >
-                      ← 上一步
+                      <IconArrowLeft size={14} />
+                      <span>上一步</span>
                     </button>
                   )}
                   <button
@@ -868,9 +1020,12 @@ export default function MountainTrailStage({
                     className="js-btn js-btn-primary"
                     onClick={() => goToStep(stepIdx + 1)}
                   >
-                    {stepIdx === stops.length - 2
-                      ? "走到出山路口 →"
-                      : "继续往前走 →"}
+                    <span>
+                      {stepIdx === stops.length - 2
+                        ? "走到出山路口"
+                        : "继续往前走"}
+                    </span>
+                    <IconArrowRight size={14} />
                   </button>
                   <button
                     type="button"
@@ -917,7 +1072,7 @@ export default function MountainTrailStage({
                   <div className="js-summit-col">
                     <div className="js-row" style={{ justifyContent: "space-between", marginBottom: 4 }}>
                       <span className="js-label" style={{ marginBottom: 0 }}>
-                        {effectiveRevisionCount >= 2 ? "你修订后的想法" : "你当前的想法"}
+                        {effectiveRevisionCount >= 2 ? "你的想法演进" : "你当前的想法"}
                       </span>
                       {savingThought && (
                         <span className="js-muted" style={{ fontSize: 12 }}>
@@ -925,7 +1080,16 @@ export default function MountainTrailStage({
                         </span>
                       )}
                     </div>
-                    <p className="js-summit-text">{effectiveThought}</p>
+                    {revisions.length >= 2 ? (
+                      <ThoughtDiffView
+                        before={revisions[0].text}
+                        after={effectiveThought}
+                        revisionCount={effectiveRevisionCount}
+                        compact
+                      />
+                    ) : (
+                      <p className="js-summit-text">{effectiveThought}</p>
+                    )}
                   </div>
                   {spotlightStops.length > 0 && (
                     <div className="js-summit-col">
@@ -952,17 +1116,15 @@ export default function MountainTrailStage({
                   )}
                 </div>
 
-                {/* D-047 In-Place Summit Chushan Feedback & Candidates */}
+                {/* D-047 / D-051 In-Place Summit Chushan Feedback & Candidates */}
                 {loadingChushan ? (
                   <div className="js-summit-chushan-inline">
-                    <div className="js-try-loading">
-                      <img
-                        src="/kanshan/laptop.gif"
-                        alt="正在筛选相关知乎新问题"
-                        className="js-kanshan-avatar-sm"
-                      />
-                      <span>正在从知乎筛选与你当前视角相通的新问题……</span>
-                    </div>
+                    <ThinkingSteps
+                      steps={CHUSHAN_SEARCH_STEPS}
+                      avatarSrc="/kanshan/laptop.gif"
+                      avatarAlt="正在筛选相关知乎新问题"
+                      compact
+                    />
                   </div>
                 ) : exploration.answerableStatus === "ready" &&
                   exploration.answerableCandidates.length > 0 ? (
@@ -1005,7 +1167,7 @@ export default function MountainTrailStage({
                                 target="_blank"
                                 rel="noopener noreferrer"
                               >
-                                原问题 <span className="js-arrow">↗</span>
+                                原问题 <IconExternal size={13} />
                               </a>
                               <button
                                 type="button"

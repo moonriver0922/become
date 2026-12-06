@@ -9,6 +9,16 @@ function readFlag(args: string[], flag: string): string | undefined {
   return args[idx + 1];
 }
 
+function readAllFlags(args: string[], flag: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < args.length - 1; i++) {
+    if (args[i] === flag && args[i + 1]?.trim()) {
+      out.push(args[i + 1].trim());
+    }
+  }
+  return out;
+}
+
 /**
  * Pure HTTPS implementation of the official Zhihu Open Platform API
  * (https://developer.zhihu.com/api/v1/*) matching the exact JSON envelopes of
@@ -52,11 +62,16 @@ export function createZhihuHttpRunner(
       params.set("QuestionUrl", questionUrl);
       params.set("Offset", offset);
       params.set("Limit", limit);
+    } else if (args[0] === "quota") {
+      endpoint = "/api/v1/quota";
+      const apiIds = readAllFlags(args, "--api-id");
+      if (apiIds.length > 0) params.set("APIIDs", apiIds.join(","));
     } else {
       throw Error(`Unsupported Zhihu HTTP command: ${args.join(" ")}`);
     }
 
-    const url = `${base}${endpoint}?${params.toString()}`;
+    const qs = params.toString();
+    const url = qs ? `${base}${endpoint}?${qs}` : `${base}${endpoint}`;
     const timestamp = String(Math.floor(Date.now() / 1000));
     const timeoutRaw = readFlag(args, "--timeout") || "25s";
     const timeoutSec = Math.min(

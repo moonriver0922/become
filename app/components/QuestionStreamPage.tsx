@@ -1,23 +1,43 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  findCurrentInlineTry,
   latestThoughtText,
   relationLabel,
   type AnswerableCandidate,
+  type AnswerComparison,
   type LeverExploration,
 } from "../../src/domain/lever";
+import {
+  IconArrowLeft,
+  IconComment,
+  IconCopy,
+  IconExternal,
+  IconMountain,
+  IconUpvote,
+} from "./Icons";
 import InlineTryBox from "./InlineTryBox";
 import MountainTrailStage from "./MountainTrailStage";
+import ThinkingSteps from "./ThinkingSteps";
+import ThoughtDiffView from "./ThoughtDiffView";
+import VoiceThoughtButton from "./VoiceThoughtButton";
+
+type AnswerFilter =
+  | "all"
+  | "spotlight"
+  | AnswerComparison["relation"];
 
 type Props = {
   exploration: LeverExploration;
+  voiceAvailable: boolean;
   loadingAnswers: boolean;
   loadingMoreAnswers: boolean;
   savingThought: boolean;
   retryingComparisons: boolean;
   preparingTryUrl: string | null;
   submittingTryUrl: string | null;
+  askingFollowupUrl: string | null;
   loadingChushan: boolean;
   error: string;
   onBack: () => void;
@@ -25,22 +45,45 @@ type Props = {
   onSaveThought: (text: string) => Promise<void>;
   onRetryComparisons: () => Promise<void>;
   onPrepareTry: (answerUrl: string) => Promise<void>;
+  onPrefetchTry: (answerUrl: string) => void;
   onSubmitTryPredict: (answerUrl: string, selectedId: string) => Promise<void>;
   onSubmitTryRewrite: (answerUrl: string, rewriteText: string) => Promise<void>;
+  onAskFollowup: (answerUrl: string, userQuestion: string) => Promise<void>;
   onLoadChushan: () => Promise<void>;
   onOpenChallenge: (candidate: AnswerableCandidate) => void;
+  onNotify?: (message: string) => void;
 };
 
 const EXCERPT_FOLD_LEN = 520;
 
+const THOUGHT_STARTERS = [
+  "我直觉觉得，",
+  "分情况看，关键取决于",
+  "我不太确定，主要卡在",
+];
+
+const COMPARE_STEPS = [
+  "读取真实知乎答主观点",
+  "比对你的核心前提与盲点",
+  "标出 1–2 处最值得推演的分歧",
+];
+
+const CHUSHAN_STEPS = [
+  "提炼你亲笔写下的判断视角",
+  "从知乎实时检索跨场景新问题",
+  "核验并过滤历史已看问题",
+];
+
 export default function QuestionStreamPage({
   exploration,
+  voiceAvailable,
   loadingAnswers,
   loadingMoreAnswers,
   savingThought,
   retryingComparisons,
   preparingTryUrl,
   submittingTryUrl,
+  askingFollowupUrl,
   loadingChushan,
   error,
   onBack,
@@ -48,10 +91,13 @@ export default function QuestionStreamPage({
   onSaveThought,
   onRetryComparisons,
   onPrepareTry,
+  onPrefetchTry,
   onSubmitTryPredict,
   onSubmitTryRewrite,
+  onAskFollowup,
   onLoadChushan,
   onOpenChallenge,
+  onNotify,
 }: Props) {
   const savedThought = latestThoughtText(exploration);
   const draftKey = `jinshan:thought:${exploration.id}`;
@@ -62,17 +108,25 @@ export default function QuestionStreamPage({
   const [showRevisions, setShowRevisions] = useState(false);
   const [openTryUrl, setOpenTryUrl] = useState<string | null>(null);
   const [tryError, setTryError] = useState("");
+  const [followupError, setFollowupError] = useState("");
   const [copiedThought, setCopiedThought] = useState(false);
   const [detailExpanded, setDetailExpanded] = useState(false);
   const [expandedAnswerUrls, setExpandedAnswerUrls] = useState<Record<string, boolean>>({});
   const [highlightedAnswerUrl, setHighlightedAnswerUrl] = useState<string | null>(null);
   const [reflectionCue, setReflectionCue] = useState<string | null>(null);
+  const [answerFilter, setAnswerFilter] = useState<AnswerFilter>("all");
+  const [focusStopRequest, setFocusStopRequest] = useState<{
+    answerUrl: string;
+    seq: number;
+  } | null>(null);
 
   const thoughtCardRef = useRef<HTMLElement | null>(null);
+  const trailWrapRef = useRef<HTMLDivElement | null>(null);
   const thoughtInputRef = useRef<HTMLTextAreaElement | null>(null);
   const chushanRef = useRef<HTMLElement | null>(null);
   const answerRefs = useRef<Map<string, HTMLElement>>(new Map());
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const focusSeqRef = useRef(0);
 
   // Sync when switching exploration IDs & restore unsaved local draft
   useEffect(() => {
@@ -85,6 +139,8 @@ export default function QuestionStreamPage({
     setExpandedAnswerUrls({});
     setHighlightedAnswerUrl(null);
     setReflectionCue(null);
+    setAnswerFilter("all");
+    setFollowupError("");
     try {
       const localDraft = window.localStorage.getItem(draftKey);
       if (localDraft && localDraft !== serverThought) {
@@ -112,12 +168,36 @@ export default function QuestionStreamPage({
 
   const displayedThought = optimisticThought ?? savedThought;
   const revisions = exploration.thoughtRevisions || [];
+  const thoughtVersion = revisions.length;
   const comparisons = exploration.answerComparisons || [];
   const inlineTries = exploration.inlineTries || [];
+  const followupsMap = exploration.discrepancyFollowups || {};
   const completedTryCount = inlineTries.filter((t) => Boolean(t.completedAt)).length;
   const spotlightCount = comparisons.filter((c) => c.spotlight).length;
   const canShowChushan = Boolean(displayedThought) || completedTryCount > 0;
   const hasEnrichedAnswers = exploration.zhihuAnswers.some((a) => a.enrichedFromSearch);
+
+  const comparisonByUrl = useMemo(
+    () => new Map(comparisons.map((c) => [c.answerUrl, c])),
+    [comparisons],
+  );
+
+  const filteredAnswers = useMemo(() => {
+    if (answerFilter === "all" || comparisons.length === 0) {
+      return exploration.zhihuAnswers;
+    }
+    return exploration.zhihuAnswers.filter((ans) => {
+      const cmp = comparisonByUrl.get(ans.url);
+      if (!cmp) return false;
+      if (answerFilter === "spotlight") return cmp.spotlight;
+      return cmp.relation === answerFilter;
+    });
+  }, [answerFilter, comparisonByUrl, comparisons.length, exploration.zhihuAnswers]);
+
+  function focusTrailAnswer(answerUrl: string) {
+    setFocusStopRequest({ answerUrl, seq: ++focusSeqRef.current });
+    trailWrapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
 
   function handleDraftChange(val: string) {
     setDraft(val);
@@ -202,6 +282,7 @@ export default function QuestionStreamPage({
     try {
       await navigator.clipboard.writeText(text);
       setCopiedThought(true);
+      onNotify?.("已复制你的想法，可直接粘贴到知乎原帖");
       setTimeout(() => setCopiedThought(false), 1800);
     } catch {
       setCopiedThought(false);
@@ -218,7 +299,8 @@ export default function QuestionStreamPage({
       <article className="js-card js-question-card">
         <div className="js-q-topbar">
           <button type="button" className="js-text-btn" onClick={onBack}>
-            ← 返回逛知乎
+            <IconArrowLeft size={14} />
+            <span>返回逛知乎</span>
           </button>
           <div className="js-row" style={{ gap: 12 }}>
             {exploration.domainHint && (
@@ -231,7 +313,8 @@ export default function QuestionStreamPage({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                查看知乎原问题 <span className="js-arrow">↗</span>
+                <span>查看知乎原问题</span>
+                <IconExternal size={13} />
               </a>
             )}
           </div>
@@ -394,30 +477,65 @@ export default function QuestionStreamPage({
                   setEditing(false);
                 }
               }}
-              placeholder="先写一句你的想法……"
+              placeholder="先写一句你的想法……（几句话就够，不用写完整回答）"
             />
+
+            {/* Zero-friction human posture stems when blank (never AI ghostwriting) */}
+            {!savedThought && !draft.trim() && (
+              <div className="js-hints-row" style={{ marginTop: 8 }}>
+                {THOUGHT_STARTERS.map((stem) => (
+                  <button
+                    key={stem}
+                    type="button"
+                    className="js-hint-chip"
+                    onClick={() => {
+                      handleDraftChange(stem);
+                      requestAnimationFrame(() => {
+                        const el = thoughtInputRef.current;
+                        if (!el) return;
+                        el.focus();
+                        el.setSelectionRange(stem.length, stem.length);
+                      });
+                    }}
+                  >
+                    {stem}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {error && <p className="js-error">{error}</p>}
 
-            <div className="js-row" style={{ marginTop: 10 }}>
-              <button
-                type="submit"
-                className="js-btn js-btn-primary"
-                disabled={draft.trim().length < 2 || savingThought}
-              >
-                {savedThought ? "保存更新，重新对照" : "记下想法，铺开进山步道"}
-              </button>
-              {savedThought && (
+            <div className="js-row" style={{ marginTop: 10, justifyContent: "space-between" }}>
+              <div className="js-row" style={{ gap: 8 }}>
                 <button
-                  type="button"
-                  className="js-btn js-btn-ghost"
-                  onClick={() => {
-                    setDraft(savedThought);
-                    setEditing(false);
-                  }}
+                  type="submit"
+                  className="js-btn js-btn-primary"
+                  disabled={draft.trim().length < 2 || savingThought}
                 >
-                  取消
+                  {savedThought ? "保存更新，重新对照" : "记下想法，铺开进山步道"}
                 </button>
+                {savedThought && (
+                  <button
+                    type="button"
+                    className="js-btn js-btn-ghost"
+                    onClick={() => {
+                      setDraft(savedThought);
+                      setEditing(false);
+                    }}
+                  >
+                    取消
+                  </button>
+                )}
+              </div>
+              {voiceAvailable && (
+                <VoiceThoughtButton
+                  disabled={savingThought}
+                  onTranscript={(text) => {
+                    const next = draft.trim() ? `${draft.trim()} ${text}` : text;
+                    handleDraftChange(next);
+                  }}
+                />
               )}
             </div>
           </form>
@@ -426,16 +544,11 @@ export default function QuestionStreamPage({
             <p className="js-thought-body">{displayedThought}</p>
             {showRevisions && revisions.length >= 2 && (
               <div className="js-revisions-box">
-                <div className="js-rev-item">
-                  <div className="js-rev-meta">最初的想法</div>
-                  <div>{revisions[0].text}</div>
-                </div>
-                <div className="js-rev-item">
-                  <div className="js-rev-meta">现在的想法</div>
-                  <div style={{ color: "var(--js-ink)", fontWeight: 500 }}>
-                    {revisions[revisions.length - 1].text}
-                  </div>
-                </div>
+                <ThoughtDiffView
+                  before={revisions[0].text}
+                  after={revisions[revisions.length - 1].text}
+                  revisionCount={revisions.length}
+                />
               </div>
             )}
             {exploration.questionUrl && (
@@ -445,7 +558,8 @@ export default function QuestionStreamPage({
                   className="js-text-btn"
                   onClick={() => void handleCopyThought(displayedThought)}
                 >
-                  {copiedThought ? "已复制我的想法" : "复制我的想法"}
+                  <IconCopy size={13} />
+                  <span>{copiedThought ? "已复制我的想法" : "复制我的想法"}</span>
                 </button>
                 <a
                   className="js-link"
@@ -453,7 +567,8 @@ export default function QuestionStreamPage({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  自愿去知乎原帖写回答 <span className="js-arrow">↗</span>
+                  <span>自愿去知乎原帖写回答</span>
+                  <IconExternal size={13} />
                 </a>
               </div>
             )}
@@ -477,36 +592,41 @@ export default function QuestionStreamPage({
         </div>
       )}
 
-      {/* Loading Shimmer while Mountain Trail is preparing right after thought save */}
+      {/* Stepped Loading Progress while Mountain Trail is preparing right after thought save */}
       {(savingThought || retryingComparisons) && comparisons.length === 0 && (
         <section className="js-card js-trail-loading" aria-busy="true">
-          <img
-            src="/kanshan/walk.gif"
-            alt="刘看山正在整理山路"
-            className="js-kanshan-avatar-sm"
+          <ThinkingSteps
+            steps={COMPARE_STEPS}
+            avatarSrc="/kanshan/walk.gif"
+            avatarAlt="刘看山正在整理山路"
           />
-          <strong>刘看山正在对照知乎回答，挑出值得推演的分歧……</strong>
         </section>
       )}
 
-      {/* D-045 / D-048 Dual-Track Interactive Animated 「刘看山进山步道」 */}
+      {/* D-045 / D-048 / D-051 Dual-Track Interactive Animated 「刘看山进山步道」 */}
       {displayedThought && comparisons.length > 0 && (
-        <MountainTrailStage
-          exploration={exploration}
-          displayedThought={displayedThought}
-          savingThought={savingThought || retryingComparisons}
-          preparingTryUrl={preparingTryUrl}
-          submittingTryUrl={submittingTryUrl}
-          loadingChushan={loadingChushan}
-          tryError={tryError}
-          onSelectAnswerInStream={scrollToAnswer}
-          onPrepareTry={onPrepareTry}
-          onSubmitTryPredict={onSubmitTryPredict}
-          onSubmitTryRewrite={onSubmitTryRewrite}
-          onOpenThoughtEditor={focusThoughtEditor}
-          onTriggerChushan={handleSummitTriggerChushan}
-          onOpenChallenge={onOpenChallenge}
-        />
+        <div ref={trailWrapRef}>
+          <MountainTrailStage
+            exploration={exploration}
+            displayedThought={displayedThought}
+            savingThought={savingThought || retryingComparisons}
+            focusStopRequest={focusStopRequest}
+            preparingTryUrl={preparingTryUrl}
+            submittingTryUrl={submittingTryUrl}
+            askingFollowupUrl={askingFollowupUrl}
+            loadingChushan={loadingChushan}
+            tryError={tryError}
+            onSelectAnswerInStream={scrollToAnswer}
+            onPrepareTry={onPrepareTry}
+            onPrefetchTry={onPrefetchTry}
+            onSubmitTryPredict={onSubmitTryPredict}
+            onSubmitTryRewrite={onSubmitTryRewrite}
+            onAskFollowup={onAskFollowup}
+            onOpenThoughtEditor={focusThoughtEditor}
+            onTriggerChushan={handleSummitTriggerChushan}
+            onOpenChallenge={onOpenChallenge}
+          />
+        </div>
       )}
 
       {/* Authentic Zhihu Answer Stream (Always Freely Readable, Zero Coercion) */}
@@ -520,6 +640,41 @@ export default function QuestionStreamPage({
           {hasEnrichedAnswers ? "公开精选片段" : "公开摘要"}
         </span>
       </div>
+
+      {/* Perspective Filter Bar (appears once comparisons arrive) */}
+      {comparisons.length >= 2 && (
+        <div className="js-filter-bar js-num" role="tablist" aria-label="按观点关系筛选回答">
+          {(
+            [
+              { key: "all" as const, label: `全部 (${exploration.zhihuAnswers.length})` },
+              ...(spotlightCount > 0
+                ? [{ key: "spotlight" as const, label: `核心分歧 (${spotlightCount})` }]
+                : []),
+              ...(["contrasts", "adds_premise", "deepens", "supports"] as const)
+                .map((rel) => ({
+                  key: rel,
+                  count: comparisons.filter((c) => c.relation === rel).length,
+                }))
+                .filter((item) => item.count > 0)
+                .map((item) => ({
+                  key: item.key,
+                  label: `${relationLabel(item.key)} (${item.count})`,
+                })),
+            ]
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={answerFilter === tab.key}
+              className={`js-filter-pill ${answerFilter === tab.key ? "is-active" : ""}`}
+              onClick={() => setAnswerFilter(tab.key)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {loadingAnswers && exploration.zhihuAnswers.length === 0 ? (
         <>
@@ -539,10 +694,13 @@ export default function QuestionStreamPage({
         </section>
       ) : (
         <div className="js-feed-col">
-          {exploration.zhihuAnswers.map((ans, idx) => {
-            const cmp = comparisons.find((c) => c.answerUrl === ans.url);
-            const tryRecord =
-              inlineTries.find((t) => t.answerUrl === ans.url) || null;
+          {filteredAnswers.map((ans) => {
+            const cmp = comparisonByUrl.get(ans.url);
+            const tryRecord = findCurrentInlineTry(
+              inlineTries,
+              ans.url,
+              thoughtVersion,
+            );
             const isOpen = openTryUrl === ans.url;
             const isTried = Boolean(tryRecord?.completedAt);
             const isSpotlight = Boolean(cmp?.spotlight);
@@ -574,23 +732,47 @@ export default function QuestionStreamPage({
                     <span className="js-answer-author">
                       {ans.authorName || "知乎答主"}
                     </span>
+                    {ans.authorBadgeText && (
+                      <span className="js-author-badge">{ans.authorBadgeText}</span>
+                    )}
                     {ans.voteUpCount ? (
                       <span className="js-vote-pill">
-                        ▲ {ans.voteUpCount} 赞同
+                        <IconUpvote size={11} />
+                        <span>{ans.voteUpCount} 赞同</span>
+                      </span>
+                    ) : null}
+                    {ans.commentCount ? (
+                      <span className="js-meta-stat">
+                        <IconComment size={12} />
+                        <span>{ans.commentCount}</span>
                       </span>
                     ) : null}
                     {isSpotlight && (
                       <span className="js-spotlight-pill">核心分歧点</span>
                     )}
                   </div>
-                  <a
-                    className="js-link"
-                    href={ans.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    查看原回答 <span className="js-arrow">↗</span>
-                  </a>
+                  <div className="js-row" style={{ gap: 10 }}>
+                    {cmp && displayedThought && (
+                      <button
+                        type="button"
+                        className="js-text-btn"
+                        style={{ fontSize: 12.5 }}
+                        onClick={() => focusTrailAnswer(ans.url)}
+                      >
+                        <IconMountain size={13} />
+                        <span>步道定位</span>
+                      </button>
+                    )}
+                    <a
+                      className="js-link"
+                      href={ans.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span>查看原回答</span>
+                      <IconExternal size={13} />
+                    </a>
+                  </div>
                 </div>
 
                 <div className="js-answer-text">
@@ -673,10 +855,14 @@ export default function QuestionStreamPage({
 
                 {isOpen && (
                   <InlineTryBox
+                    key={`${ans.url}:${thoughtVersion}`}
                     item={tryRecord}
                     loading={preparingTryUrl === ans.url}
                     submitting={submittingTryUrl === ans.url}
                     error={tryError}
+                    followupTurns={followupsMap[ans.url] || []}
+                    followupBusy={askingFollowupUrl === ans.url}
+                    followupError={followupError}
                     onClose={() => setOpenTryUrl(null)}
                     onSubmitPredict={async (selectedId) => {
                       setTryError("");
@@ -695,6 +881,16 @@ export default function QuestionStreamPage({
                       } catch (err) {
                         setTryError(
                           err instanceof Error ? err.message : "提交未完成，请重试。",
+                        );
+                      }
+                    }}
+                    onAskFollowup={async (q) => {
+                      setFollowupError("");
+                      try {
+                        await onAskFollowup(ans.url, q);
+                      } catch (err) {
+                        setFollowupError(
+                          err instanceof Error ? err.message : "追问暂未完成，请重试。",
                         );
                       }
                     }}
@@ -738,14 +934,12 @@ export default function QuestionStreamPage({
           </div>
 
           {loadingChushan ? (
-            <div className="js-try-loading">
-              <img
-                src="/kanshan/laptop.gif"
-                alt="正在寻找新问题"
-                className="js-kanshan-avatar-sm"
-              />
-              <span>正在从知乎筛选核心机制相通的新问题……</span>
-            </div>
+            <ThinkingSteps
+              steps={CHUSHAN_STEPS}
+              avatarSrc="/kanshan/laptop.gif"
+              avatarAlt="正在寻找新问题"
+              compact
+            />
           ) : exploration.answerableStatus === "ready" &&
             exploration.answerableCandidates.length > 0 ? (
             <div className="js-cand-list">

@@ -8,6 +8,7 @@ import type {
   ZhihuAnswerSnippet,
   ZhihuDiscoverItem,
   ZhihuHotItem,
+  ZhihuQuotaItem,
 } from "../domain/lever";
 import { shouldUseZhihuHttp, zhihuHttpRunner } from "./zhihu/http-runner";
 import {
@@ -195,11 +196,109 @@ type RichSearchItem = {
   contentType: string;
   summary: string;
   authorName?: string;
+  authorBadgeText?: string;
   voteUpCount?: number;
+  commentCount?: number;
+  editTime?: number;
+  authorityLevel?: string;
   commentSnippets?: string[];
 };
 const richSearchCache = new Map<string, { expiresAt: number; items: RichSearchItem[] }>();
+const quotaCache = new Map<string, { expiresAt: number; result: ZhihuQuotaResponse }>();
 const inFlightContext = new Map<string, Promise<QuestionContextResult>>();
+
+export type ZhihuQuotaResponse = {
+  mode: "live_api" | "unavailable";
+  items: ZhihuQuotaItem[];
+  checkedAt: number;
+  note: string;
+};
+
+/**
+ * Queries official zero-cost `GET /api/v1/quota` (or `zhihu-cli quota`) to
+ * surface real remaining daily Zhihu Open Platform quotas in Settings.
+ */
+export async function fetchZhihuQuota(options?: {
+  env?: ZhihuEnv;
+  runner?: ZhihuRunner;
+  now?: number;
+}): Promise<ZhihuQuotaResponse> {
+  const now = options?.now ?? Date.now();
+  const env = options?.env ?? process.env;
+  const cacheKey = "quota:core";
+
+  if (!options?.runner) {
+    const hit = quotaCache.get(cacheKey);
+    if (hit && hit.expiresAt > now) return hit.result;
+  }
+
+  if (!env.ZHIHU_ACCESS_SECRET?.trim() && !options?.runner) {
+    return {
+      mode: "unavailable",
+      items: [],
+      checkedAt: now,
+      note: "未配置知乎接口密钥。",
+    };
+  }
+
+  try {
+    const runner = options?.runner ?? defaultRunner;
+    const stdout = await runner(
+      [
+        "quota",
+        "--api-id",
+        "hot_list",
+        "--api-id",
+        "zhihu_search",
+        "--api-id",
+        "question_discovery",
+        "--timeout",
+        "15s",
+      ],
+      env,
+    );
+    const parsed = JSON.parse(stdout) as {
+      Code?: number;
+      Data?: Array<{
+        APIID?: string;
+        APIName?: string;
+        TotalQuota?: number;
+        TotalUsed?: number;
+        RemainingQuota?: number;
+      }>;
+    };
+    if (parsed.Code !== 0 || !Array.isArray(parsed.Data)) {
+      throw Error("Zhihu quota returned unexpected response");
+    }
+    const items: ZhihuQuotaItem[] = parsed.Data.filter(
+      (d) => typeof d.APIID === "string" && d.APIID.length > 0,
+    ).map((d) => ({
+      apiId: String(d.APIID),
+      apiName: String(d.APIName || d.APIID),
+      totalQuota: Number(d.TotalQuota || 0),
+      totalUsed: Number(d.TotalUsed || 0),
+      remainingQuota: Number(d.RemainingQuota || 0),
+    }));
+    const result: ZhihuQuotaResponse = {
+      mode: items.length > 0 ? "live_api" : "unavailable",
+      items,
+      checkedAt: now,
+      note: items.length > 0 ? "实时同步自知乎开放平台（不消耗业务额度）" : "暂无额度数据。",
+    };
+    if (items.length > 0) markZhihuLiveSuccess(now);
+    if (!options?.runner) {
+      quotaCache.set(cacheKey, { expiresAt: now + 2 * 60 * 1000, result });
+    }
+    return result;
+  } catch {
+    return {
+      mode: "unavailable",
+      items: [],
+      checkedAt: now,
+      note: "暂无法读取知乎开放平台实时额度。",
+    };
+  }
+}
 
 function cleanSummaryText(raw: string, maxLen = 1200): string {
   return String(raw || "")
@@ -254,7 +353,11 @@ async function fetchRichAnswersFromSearch(options: {
           ContentText?: string;
           Url?: string;
           VoteUpCount?: number;
+          CommentCount?: number;
           AuthorName?: string;
+          AuthorBadgeText?: string;
+          EditTime?: number;
+          AuthorityLevel?: string;
           CommentInfoList?: { Content?: string }[];
         }[];
       };
@@ -277,7 +380,11 @@ async function fetchRichAnswersFromSearch(options: {
         .filter((c) => c.length >= 6)
         .slice(0, 2);
       const voteUpCount = Number(raw.VoteUpCount || 0);
+      const commentCount = Number(raw.CommentCount || 0);
+      const editTime = Number(raw.EditTime || 0);
       const authorName = String(raw.AuthorName || "").trim();
+      const authorBadgeText = String(raw.AuthorBadgeText || "").trim();
+      const authorityLevel = String(raw.AuthorityLevel || "").trim();
       items.push({
         title,
         url,
@@ -285,7 +392,11 @@ async function fetchRichAnswersFromSearch(options: {
         contentType: String(raw.ContentType || "Answer").toLowerCase(),
         summary,
         authorName: authorName || undefined,
+        authorBadgeText: authorBadgeText || undefined,
         voteUpCount: voteUpCount > 0 ? voteUpCount : undefined,
+        commentCount: commentCount > 0 ? commentCount : undefined,
+        editTime: editTime > 0 ? editTime : undefined,
+        authorityLevel: authorityLevel || undefined,
         commentSnippets: commentSnippets.length > 0 ? commentSnippets : undefined,
       });
     }
@@ -374,6 +485,14 @@ export async function fetchZhihuHotList(options?: {
         }[];
       };
     };
+    if (parsed.Code === 30001) {
+      return {
+        mode: "unavailable",
+        items: [],
+        checkedAt: now,
+        note: "知乎热榜接口已触达今日额度或频率限制，可切换「知乎发现」或直接搜索。",
+      };
+    }
     if (parsed.Code !== 0) throw Error("Zhihu hot returned non-zero code");
 
     const items: ZhihuHotItem[] = [];
@@ -420,7 +539,7 @@ export async function fetchZhihuHotList(options?: {
   }
 }
 
-const DISCOVER_BATCH_THEMES: Array<{ tag: string; query: string | null }> = [
+export const DISCOVER_BATCH_THEMES: Array<{ tag: string; query: string | null }> = [
   { tag: "知乎推荐", query: null },
   { tag: "生活与常识", query: "日常 反常识 科学 原理" },
   { tag: "职场与选择", query: "职场 成长 选择 决策" },
@@ -638,6 +757,15 @@ export async function fetchZhihuAnswerPage(options: {
         };
       };
     };
+    if (parsed.Code === 30001) {
+      return {
+        mode: "unavailable",
+        items: [],
+        nextOffset: null,
+        isEnd: true,
+        note: "知乎回答分页接口已触达今日额度或频率限制，已自动保留站内搜索精选片段。",
+      };
+    }
     if (parsed.Code !== 0) throw Error("Zhihu answers returned non-zero code");
 
     const items: ZhihuAnswerSnippet[] = [];
@@ -886,8 +1014,11 @@ async function loadQuestionContextUncached(options: {
 
   if (exactUrl) {
     const qid = exactUrl.split("/").pop() || "";
-    const lookupQuery =
-      resolvedTitle && !resolvedTitle.startsWith("http") ? resolvedTitle : qid;
+    const isPlaceholder =
+      !resolvedTitle ||
+      resolvedTitle.startsWith("http") ||
+      /^知乎问题 #\d+$/.test(resolvedTitle);
+    const lookupQuery = !isPlaceholder ? resolvedTitle : qid;
 
     // Parallel official dual-source fetch: exact paginated `question answers` +
     // richer `search zhihu` excerpts/authors/votes strictly matched to the SAME questionUrl.
@@ -913,7 +1044,7 @@ async function loadQuestionContextUncached(options: {
       richRes.status === "fulfilled" ? richRes.value : []
     ).filter((item) => item.questionUrl === exactUrl);
 
-    if ((!resolvedTitle || resolvedTitle.startsWith("http")) && richSameQuestion[0]) {
+    if (isPlaceholder && richSameQuestion[0]) {
       resolvedTitle = richSameQuestion[0].title;
     }
 
@@ -936,7 +1067,11 @@ async function loadQuestionContextUncached(options: {
               summary:
                 rich.summary.length > a.summary.length ? rich.summary : a.summary,
               authorName: rich.authorName || a.authorName,
+              authorBadgeText: rich.authorBadgeText || a.authorBadgeText,
               voteUpCount: rich.voteUpCount ?? a.voteUpCount,
+              commentCount: rich.commentCount ?? a.commentCount,
+              editTime: rich.editTime ?? a.editTime,
+              authorityLevel: rich.authorityLevel || a.authorityLevel,
               commentSnippets: rich.commentSnippets,
               enrichedFromSearch: true,
             });
@@ -959,7 +1094,11 @@ async function loadQuestionContextUncached(options: {
         contentType: rich.contentType,
         summary: rich.summary,
         authorName: rich.authorName,
+        authorBadgeText: rich.authorBadgeText,
         voteUpCount: rich.voteUpCount,
+        commentCount: rich.commentCount,
+        editTime: rich.editTime,
+        authorityLevel: rich.authorityLevel,
         commentSnippets: rich.commentSnippets,
         enrichedFromSearch: true,
       });
@@ -1027,7 +1166,11 @@ async function loadQuestionContextUncached(options: {
           contentType: r.contentType,
           summary: r.summary,
           authorName: r.authorName,
+          authorBadgeText: r.authorBadgeText,
           voteUpCount: r.voteUpCount,
+          commentCount: r.commentCount,
+          editTime: r.editTime,
+          authorityLevel: r.authorityLevel,
           commentSnippets: r.commentSnippets,
           enrichedFromSearch: true,
         });
@@ -1044,7 +1187,11 @@ async function loadQuestionContextUncached(options: {
                   summary:
                     rich.summary.length > a.summary.length ? rich.summary : a.summary,
                   authorName: rich.authorName || a.authorName,
+                  authorBadgeText: rich.authorBadgeText || a.authorBadgeText,
                   voteUpCount: rich.voteUpCount ?? a.voteUpCount,
+                  commentCount: rich.commentCount ?? a.commentCount,
+                  editTime: rich.editTime ?? a.editTime,
+                  authorityLevel: rich.authorityLevel || a.authorityLevel,
                   commentSnippets: rich.commentSnippets,
                   enrichedFromSearch: true,
                 }
@@ -1063,7 +1210,11 @@ async function loadQuestionContextUncached(options: {
           summary: item.summary,
           contentType: item.contentType,
           authorName: item.authorName,
+          authorBadgeText: item.authorBadgeText,
           voteUpCount: item.voteUpCount,
+          commentCount: item.commentCount,
+          editTime: item.editTime,
+          authorityLevel: item.authorityLevel,
           commentSnippets: item.commentSnippets,
           enrichedFromSearch: true,
         });
@@ -1144,35 +1295,55 @@ export async function discoverAnswerablePool(options: {
       .map((u) => extractZhihuQuestionUrl(u) || u.trim()),
   );
 
-  const runs = await Promise.all(
-    cleanQueries.flatMap((q) => [
-      discoverZhihuQuestions({ query: q, count: 5, env, runner: options.runner }),
-      searchZhihuContent({ query: q, count: 5, env, runner: options.runner }),
-    ]),
-  );
-
   const seen = new Set<string>(blocked);
   const candidates: Array<{ title: string; url: string; excerpt: string }> = [];
 
-  for (const res of runs) {
-    if (res.mode !== "live_api") continue;
-    for (const item of res.items) {
-      if (item.source !== "live_api") continue;
-      const rawUrl = "questionUrl" in item ? item.questionUrl || item.url : item.url;
-      const canonical = extractZhihuQuestionUrl(rawUrl);
-      const title = String(item.title || "").trim();
-      if (!canonical || !title || seen.has(canonical) || isLowQualityPromo(title)) {
-        continue;
+  const collectFrom = (
+    runs: Array<
+      | Awaited<ReturnType<typeof searchZhihuContent>>
+      | Awaited<ReturnType<typeof discoverZhihuQuestions>>
+    >,
+  ) => {
+    for (const res of runs) {
+      if (res.mode !== "live_api") continue;
+      for (const item of res.items) {
+        if (item.source !== "live_api") continue;
+        const rawUrl = "questionUrl" in item ? item.questionUrl || item.url : item.url;
+        const canonical = extractZhihuQuestionUrl(rawUrl);
+        const title = String(item.title || "").trim();
+        if (!canonical || !title || seen.has(canonical) || isLowQualityPromo(title)) {
+          continue;
+        }
+        seen.add(canonical);
+        candidates.push({
+          title,
+          url: canonical,
+          excerpt: "excerpt" in item ? cleanSummaryText(item.excerpt, 160) : "",
+        });
+        if (candidates.length >= 10) return;
       }
-      seen.add(canonical);
-      candidates.push({
-        title,
-        url: canonical,
-        excerpt: "excerpt" in item ? cleanSummaryText(item.excerpt, 160) : "",
-      });
-      if (candidates.length >= 10) break;
     }
-    if (candidates.length >= 10) break;
+  };
+
+  // D-051 Quota Intelligence: query high-quota `zhihu_search` (5,000/day) first
+  // across all 3 queries; only touch scarce `question_discovery` (100/day) if
+  // fewer than 6 unique unblocked candidates were found.
+  const searchRuns = await Promise.all(
+    cleanQueries.map((q) =>
+      searchZhihuContent({ query: q, count: 6, env, runner: options.runner }),
+    ),
+  );
+  collectFrom(searchRuns);
+
+  if (candidates.length < 6) {
+    const discoverRuns = await Promise.all(
+      cleanQueries
+        .slice(0, 2)
+        .map((q) =>
+          discoverZhihuQuestions({ query: q, count: 5, env, runner: options.runner }),
+        ),
+    );
+    collectFrom(discoverRuns);
   }
 
   return {

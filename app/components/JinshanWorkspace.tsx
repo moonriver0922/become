@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { parseHashRoute, serializeHashRoute } from "../../src/client/hash-router";
 import { extractZhihuQuestionUrl } from "../../src/domain/general";
 import {
   latestThoughtText,
@@ -12,9 +13,19 @@ import type {
   LeverSearchResponse,
   ZhihuDiscoverResponse,
   ZhihuHotResponse,
+  ZhihuQuotaResponse,
 } from "../../src/server/lever-zhihu";
 import ChushanChallenge from "./ChushanChallenge";
-import FootprintView from "./FootprintView";
+import FootprintView, { explorationStage } from "./FootprintView";
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconClose,
+  IconCompass,
+  IconLink,
+  IconRefresh,
+  IconSearch,
+} from "./Icons";
 import QuestionStreamPage from "./QuestionStreamPage";
 
 type ViewState =
@@ -74,10 +85,15 @@ export default function JinshanWorkspace() {
   const [retryingComparisons, setRetryingComparisons] = useState(false);
   const [preparingTryUrl, setPreparingTryUrl] = useState<string | null>(null);
   const [submittingTryUrl, setSubmittingTryUrl] = useState<string | null>(null);
+  const [askingFollowupUrl, setAskingFollowupUrl] = useState<string | null>(null);
+  const [revealingCommunity, setRevealingCommunity] = useState(false);
   const [loadingChushan, setLoadingChushan] = useState(false);
   const [submittingChallenge, setSubmittingChallenge] = useState(false);
   const [startingQuestion, setStartingQuestion] = useState(false);
   const [error, setError] = useState("");
+  const [toastMsg, setToastMsg] = useState("");
+  const [zhihuQuota, setZhihuQuota] = useState<ZhihuQuotaResponse | null>(null);
+  const [quotaBusy, setQuotaBusy] = useState(false);
 
   // Settings form state
   const [apiKeyInput, setApiKeyInput] = useState("");
@@ -89,10 +105,24 @@ export default function JinshanWorkspace() {
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [settingsMsg, setSettingsMsg] = useState("");
 
-  // Scroll restoration & race-condition cancellation refs
+  // Scroll restoration, toast timer & race-condition cancellation refs
   const homeScrollRef = useRef<number>(0);
   const answersAbortRef = useRef<AbortController | null>(null);
   const searchSeqRef = useRef<number>(0);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const initialHashAppliedRef = useRef(false);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMsg(""), 2400);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const refreshState = useCallback(async () => {
     try {
@@ -246,9 +276,104 @@ export default function JinshanWorkspace() {
     void loadDiscover(0, false);
   }, [homeTab, discoverRes, discoverBusy, requiresUnlock, state, loadDiscover]);
 
+  // Sync view with URL hash on initial load & browser Back/Forward navigation
+  const resolveViewFromHash = useCallback(
+    (payload: LeverStatePayload, rawHash: string): ViewState => {
+      const parsed = parseHashRoute(rawHash);
+      if (parsed.name === "footprint") return { name: "footprint" };
+      if (parsed.name === "settings" && !payload.settingsLocked) {
+        return { name: "settings" };
+      }
+      if (parsed.name === "question") {
+        const found = payload.explorations.find((e) => e.id === parsed.id);
+        if (found) return { name: "question", id: found.id };
+      }
+      if (parsed.name === "challenge") {
+        const found = payload.explorations.find((e) => e.id === parsed.id);
+        if (found) {
+          const cand =
+            found.answerableCandidates.find((c) => c.url === parsed.candidateUrl) ||
+            found.independentAttempts
+              .filter((a) => a.questionUrl === parsed.candidateUrl)
+              .map((a) => ({
+                url: a.questionUrl,
+                title: a.questionTitle,
+                reason: a.recommendationReason,
+                source: "live_api" as const,
+              }))[0];
+          if (cand) {
+            return { name: "challenge", id: found.id, candidate: cand };
+          }
+          return { name: "question", id: found.id };
+        }
+      }
+      return { name: "home" };
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!state || initialHashAppliedRef.current) return;
+    initialHashAppliedRef.current = true;
+    const restored = resolveViewFromHash(state, window.location.hash);
+    if (restored.name !== "home") {
+      setView(restored);
+    }
+  }, [state, resolveViewFromHash]);
+
+  useEffect(() => {
+    if (!state) return;
+    const onHashChange = () => {
+      setView(resolveViewFromHash(state, window.location.hash));
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [state, resolveViewFromHash]);
+
+  const syncHashForView = useCallback((next: ViewState) => {
+    try {
+      const targetHash =
+        next.name === "challenge"
+          ? serializeHashRoute({
+              name: "challenge",
+              id: next.id,
+              candidateUrl: next.candidate.url,
+            })
+          : serializeHashRoute(next);
+      if (window.location.hash !== targetHash) {
+        window.history.pushState(null, "", targetHash);
+      }
+    } catch {}
+  }, []);
+
+  // Global keyboard shortcuts: "/" focuses search; "Esc" closes search panel
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditing =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable;
+      if (e.key === "/" && !isEditing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const input = document.getElementById("zhihu-global-search");
+        if (input) {
+          e.preventDefault();
+          input.focus();
+        }
+      } else if (e.key === "Escape" && searchRes && !isEditing) {
+        setSearchRes(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [searchRes]);
+
   function navigateHome() {
     setError("");
-    setView({ name: "home" });
+    const next: ViewState = { name: "home" };
+    setView(next);
+    syncHashForView(next);
     requestAnimationFrame(() => {
       window.scrollTo({ top: homeScrollRef.current, behavior: "auto" });
     });
@@ -260,6 +385,7 @@ export default function JinshanWorkspace() {
     }
     setError("");
     setView(next);
+    syncHashForView(next);
     window.scrollTo({ top: 0, behavior: "auto" });
   }
 
@@ -308,6 +434,35 @@ export default function JinshanWorkspace() {
     }
   }
 
+  const loadZhihuQuota = useCallback(async () => {
+    setQuotaBusy(true);
+    try {
+      const res = await postAction<{
+        quota: ZhihuQuotaResponse;
+        state: LeverStatePayload;
+      }>({ type: "fetch_zhihu_quota" });
+      setZhihuQuota(res.quota);
+    } catch {
+      setZhihuQuota(null);
+    } finally {
+      setQuotaBusy(false);
+    }
+  }, [postAction]);
+
+  useEffect(() => {
+    if (
+      view.name !== "settings" ||
+      !state ||
+      state.settingsLocked ||
+      !state.zhihuConfigured ||
+      zhihuQuota ||
+      quotaBusy
+    ) {
+      return;
+    }
+    void loadZhihuQuota();
+  }, [view.name, state, zhihuQuota, quotaBusy, loadZhihuQuota]);
+
   async function handleOpenQuestion(params: {
     questionTitle: string;
     questionDetail?: string | null;
@@ -318,8 +473,10 @@ export default function JinshanWorkspace() {
       | "zhihu_search"
       | "zhihu_hot"
       | "zhihu_url"
-      | "user_question";
+      | "user_question"
+      | "followup";
     domainHint?: string | null;
+    parentId?: string | null;
   }) {
     if (startingQuestion) return;
     setStartingQuestion(true);
@@ -335,6 +492,7 @@ export default function JinshanWorkspace() {
         questionUrl: params.questionUrl || null,
         questionSource: params.questionSource,
         domainHint: params.domainHint || null,
+        parentId: params.parentId || null,
       });
       leaveHomeTo({ name: "question", id: res.exploration.id });
     } catch (err) {
@@ -392,6 +550,79 @@ export default function JinshanWorkspace() {
     Boolean(latestThoughtText(e)),
   );
 
+  const exploredByUrl = useMemo(() => {
+    const map = new Map<string, LeverExploration>();
+    for (const exp of state?.explorations || []) {
+      if (exp.questionUrl && !map.has(exp.questionUrl)) {
+        map.set(exp.questionUrl, exp);
+      }
+    }
+    return map;
+  }, [state?.explorations]);
+
+  const detectedPastedUrl = useMemo(
+    () => extractZhihuQuestionUrl(queryInput.trim()),
+    [queryInput],
+  );
+
+  const discoverThemes = state?.discoverThemes || [
+    "知乎推荐",
+    "生活与常识",
+    "职场与选择",
+    "理财与消费",
+    "思考与表达",
+    "科技与AI",
+  ];
+  const activeDiscoverThemeIdx = discoverBatch % Math.max(1, discoverThemes.length);
+
+  function handleRandomMountain() {
+    const hotItems = hotRes?.items || [];
+    const discoverItems = discoverRes?.items || [];
+    const candidates =
+      homeTab === "hot" && hotItems.length > 0
+        ? hotItems.map((i) => ({
+            title: i.title,
+            detail: i.summary || null,
+            url: i.url,
+            source: "zhihu_hot" as const,
+            domainHint: "知乎热榜",
+          }))
+        : discoverItems.length > 0
+          ? discoverItems.map((i) => ({
+              title: i.title,
+              detail: null,
+              url: i.url,
+              source: "zhihu_discover" as const,
+              domainHint: i.topicTag,
+            }))
+          : hotItems.map((i) => ({
+              title: i.title,
+              detail: i.summary || null,
+              url: i.url,
+              source: "zhihu_hot" as const,
+              domainHint: "知乎热榜",
+            }));
+    if (candidates.length === 0) return;
+    const fresh = candidates.filter((c) => !exploredByUrl.has(c.url));
+    const pool = fresh.length > 0 ? fresh : candidates;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    void handleOpenQuestion({
+      questionTitle: pick.title,
+      questionDetail: pick.detail,
+      questionUrl: pick.url,
+      questionSource: pick.source,
+      domainHint: pick.domainHint,
+    });
+  }
+
+  function renderExploredBadge(url: string) {
+    const existing = exploredByUrl.get(url);
+    if (!existing) return null;
+    const st = explorationStage(existing);
+    const label = st === "chushan" ? "已出山" : st === "jinshan" ? "已进山" : "已留想法";
+    return <span className={`js-stage-chip is-${st}`}>{label}</span>;
+  }
+
   return (
     <div className="js-root">
       {/* Sticky Zhihu Blue-White Top Bar */}
@@ -409,25 +640,44 @@ export default function JinshanWorkspace() {
           </button>
 
           <form
-            className="js-nav-search"
+            className={`js-nav-search ${detectedPastedUrl ? "has-url" : ""}`}
             onSubmit={(e) => {
               e.preventDefault();
               void handleSearch();
             }}
           >
+            <span className="js-nav-search-icon" aria-hidden="true">
+              {detectedPastedUrl ? <IconLink size={15} /> : <IconSearch size={15} />}
+            </span>
             <input
               id="zhihu-global-search"
               type="text"
               value={queryInput}
               onChange={(e) => setQueryInput(e.target.value)}
-              placeholder="搜知乎问题、粘贴链接，或问你想弄懂的事"
+              placeholder="搜知乎问题、粘贴链接，或按 / 提问"
             />
+            {detectedPastedUrl && (
+              <span className="js-url-detected-pill">知乎链接</span>
+            )}
+            {queryInput && (
+              <button
+                type="button"
+                className="js-nav-clear-btn"
+                aria-label="清空搜索"
+                onClick={() => {
+                  setQueryInput("");
+                  setSearchRes(null);
+                }}
+              >
+                <IconClose size={13} />
+              </button>
+            )}
             <button
               type="submit"
               className="js-nav-search-btn"
               disabled={searchBusy || !queryInput.trim()}
             >
-              {searchBusy ? "搜索中" : "搜索"}
+              {searchBusy ? "搜索中" : detectedPastedUrl ? "进山" : "搜索"}
             </button>
           </form>
 
@@ -616,7 +866,8 @@ export default function JinshanWorkspace() {
                         disabled={hotBusy}
                         onClick={() => void loadHot(true)}
                       >
-                        {hotBusy ? "刷新中…" : "↻ 刷新"}
+                        <IconRefresh size={13} className={hotBusy ? "js-spin" : ""} />
+                        <span>{hotBusy ? "刷新中…" : "刷新"}</span>
                       </button>
                     ) : (
                       <button
@@ -625,11 +876,29 @@ export default function JinshanWorkspace() {
                         disabled={discoverBusy}
                         onClick={() => void loadDiscover(discoverBatch + 1, true)}
                       >
-                        {discoverBusy ? "加载中…" : "↻ 换一批"}
+                        <IconRefresh size={13} className={discoverBusy ? "js-spin" : ""} />
+                        <span>{discoverBusy ? "加载中…" : "换一批"}</span>
                       </button>
                     )}
                   </div>
                 </div>
+
+                {/* Direct Live Topic Pills for 「知乎发现」 */}
+                {homeTab === "discover" && (
+                  <div className="js-topic-pills-bar" role="navigation" aria-label="发现主题">
+                    {discoverThemes.map((tag, idx) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        className={`js-topic-pill ${activeDiscoverThemeIdx === idx ? "is-active" : ""}`}
+                        disabled={discoverBusy}
+                        onClick={() => void loadDiscover(idx, false)}
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 {homeTab === "discover" ? (
                   discoverBusy || !discoverRes ? (
@@ -657,9 +926,13 @@ export default function JinshanWorkspace() {
                         >
                           <h2 className="js-feed-title">{item.title}</h2>
                           <div className="js-feed-meta">
-                            <span className="js-domain-chip">{item.topicTag}</span>
+                            <div className="js-row" style={{ gap: 8 }}>
+                              <span className="js-domain-chip">{item.topicTag}</span>
+                              {renderExploredBadge(item.url)}
+                            </div>
                             <span className="js-blue-cue">
-                              带着想法进去看 <span className="js-arrow">→</span>
+                              <span>带着想法进去看</span>
+                              <IconArrowRight size={13} />
                             </span>
                           </div>
                         </button>
@@ -722,9 +995,18 @@ export default function JinshanWorkspace() {
                             {item.summary && (
                               <p className="js-feed-excerpt">{item.summary}</p>
                             )}
-                            <div className="js-feed-meta" style={{ justifyContent: "flex-end" }}>
+                            <div
+                              className="js-feed-meta"
+                              style={{
+                                justifyContent: exploredByUrl.has(item.url)
+                                  ? "space-between"
+                                  : "flex-end",
+                              }}
+                            >
+                              {renderExploredBadge(item.url)}
                               <span className="js-blue-cue">
-                                带着想法进去看 <span className="js-arrow">→</span>
+                                <span>带着想法进去看</span>
+                                <IconArrowRight size={13} />
                               </span>
                             </div>
                           </div>
@@ -794,22 +1076,52 @@ export default function JinshanWorkspace() {
                       <span>带着新的理解，独立试答相关新问题</span>
                     </div>
                   </div>
+                  {((hotRes?.items.length || 0) > 0 ||
+                    (discoverRes?.items.length || 0) > 0) && (
+                    <button
+                      type="button"
+                      className="js-btn js-btn-soft js-random-btn"
+                      disabled={startingQuestion}
+                      onClick={handleRandomMountain}
+                    >
+                      <IconCompass size={15} />
+                      <span>随便挑一座山进去看</span>
+                    </button>
+                  )}
                 </div>
               </section>
 
               {recentFootprints.length > 0 && (
                 <section className="js-card js-side-recent">
-                  <h2 className="js-side-heading">继续上次的想法</h2>
-                  {recentFootprints.slice(0, 3).map((exp) => (
+                  <div className="js-row" style={{ justifyContent: "space-between" }}>
+                    <h2 className="js-side-heading">继续上次的想法</h2>
                     <button
-                      key={exp.id}
                       type="button"
-                      className="js-side-link"
-                      onClick={() => leaveHomeTo({ name: "question", id: exp.id })}
+                      className="js-text-btn"
+                      style={{ fontSize: 12.5 }}
+                      onClick={() => leaveHomeTo({ name: "footprint" })}
                     >
-                      {exp.questionTitle}
+                      全部足迹
                     </button>
-                  ))}
+                  </div>
+                  {recentFootprints.slice(0, 4).map((exp) => {
+                    const st = explorationStage(exp);
+                    return (
+                      <button
+                        key={exp.id}
+                        type="button"
+                        className="js-side-link js-side-recent-item"
+                        onClick={() => leaveHomeTo({ name: "question", id: exp.id })}
+                      >
+                        <span
+                          className={`js-fp-leg-dot is-${st}`}
+                          aria-hidden="true"
+                          style={{ marginTop: 6, flexShrink: 0 }}
+                        />
+                        <span>{exp.questionTitle}</span>
+                      </button>
+                    );
+                  })}
                 </section>
               )}
             </aside>
@@ -820,12 +1132,14 @@ export default function JinshanWorkspace() {
         {view.name === "question" && activeExploration && (
           <QuestionStreamPage
             exploration={activeExploration}
+            voiceAvailable={Boolean(state?.voiceAvailable)}
             loadingAnswers={loadingAnswersId === activeExploration.id}
             loadingMoreAnswers={loadingMoreId === activeExploration.id}
             savingThought={savingThought}
             retryingComparisons={retryingComparisons}
             preparingTryUrl={preparingTryUrl}
             submittingTryUrl={submittingTryUrl}
+            askingFollowupUrl={askingFollowupUrl}
             loadingChushan={loadingChushan}
             error={error}
             onBack={navigateHome}
@@ -887,6 +1201,14 @@ export default function JinshanWorkspace() {
                 setPreparingTryUrl((cur) => (cur === answerUrl ? null : cur));
               }
             }}
+            onPrefetchTry={(answerUrl) => {
+              // Silent background pre-warm when stepping onto a spotlight stop
+              void postAction({
+                type: "prepare_inline_try",
+                id: activeExploration.id,
+                answerUrl,
+              }).catch(() => {});
+            }}
             onSubmitTryPredict={async (answerUrl, selectedId) => {
               setSubmittingTryUrl(answerUrl);
               try {
@@ -913,6 +1235,19 @@ export default function JinshanWorkspace() {
                 setSubmittingTryUrl((cur) => (cur === answerUrl ? null : cur));
               }
             }}
+            onAskFollowup={async (answerUrl, userQuestion) => {
+              setAskingFollowupUrl(answerUrl);
+              try {
+                await postAction({
+                  type: "ask_discrepancy_followup",
+                  id: activeExploration.id,
+                  answerUrl,
+                  userQuestion,
+                });
+              } finally {
+                setAskingFollowupUrl((cur) => (cur === answerUrl ? null : cur));
+              }
+            }}
             onLoadChushan={async () => {
               setLoadingChushan(true);
               setError("");
@@ -930,14 +1265,17 @@ export default function JinshanWorkspace() {
               }
             }}
             onOpenChallenge={(candidate) => {
-              setError("");
-              setView({
+              const next: ViewState = {
                 name: "challenge",
                 id: activeExploration.id,
                 candidate,
-              });
+              };
+              setError("");
+              setView(next);
+              syncHashForView(next);
               window.scrollTo({ top: 0, behavior: "auto" });
             }}
+            onNotify={showToast}
           />
         )}
 
@@ -956,14 +1294,24 @@ export default function JinshanWorkspace() {
                 (a) => a.questionUrl === view.candidate.url,
               ) || null
             }
+            revealedCommunity={
+              activeExploration.chushanRevealedAnswers?.[view.candidate.url] || null
+            }
             initialHintOpened={Boolean(
               activeExploration.openedHintUrls?.includes(view.candidate.url),
             )}
+            voiceAvailable={Boolean(state?.voiceAvailable)}
             busy={submittingChallenge}
+            revealingCommunity={revealingCommunity}
             error={error}
             onBack={() => {
+              const next: ViewState = {
+                name: "question",
+                id: activeExploration.id,
+              };
               setError("");
-              setView({ name: "question", id: activeExploration.id });
+              setView(next);
+              syncHashForView(next);
             }}
             onHintOpened={() => {
               void postAction({
@@ -993,6 +1341,28 @@ export default function JinshanWorkspace() {
                 setSubmittingChallenge(false);
               }
             }}
+            onRevealCommunity={async () => {
+              setRevealingCommunity(true);
+              try {
+                await postAction({
+                  type: "reveal_chushan_answers",
+                  id: activeExploration.id,
+                  questionUrl: view.candidate.url,
+                });
+              } finally {
+                setRevealingCommunity(false);
+              }
+            }}
+            onContinueAsNewMountain={async () => {
+              await handleOpenQuestion({
+                questionTitle: view.candidate.title,
+                questionUrl: view.candidate.url,
+                questionSource: "followup",
+                domainHint: "出山延伸",
+                parentId: activeExploration.id,
+              });
+            }}
+            onNotify={showToast}
           />
         )}
 
@@ -1005,6 +1375,7 @@ export default function JinshanWorkspace() {
             onDelete={async (id) => {
               await postAction({ type: "delete_exploration", id });
             }}
+            onNotify={showToast}
           />
         )}
 
@@ -1013,7 +1384,8 @@ export default function JinshanWorkspace() {
           <div className="js-single-col">
             <div className="js-q-topbar">
               <button type="button" className="js-text-btn" onClick={navigateHome}>
-                ← 返回逛知乎
+                <IconArrowLeft size={14} />
+                <span>返回逛知乎</span>
               </button>
             </div>
 
@@ -1077,6 +1449,61 @@ export default function JinshanWorkspace() {
                   />
                 </div>
               </div>
+
+              {/* Official Zero-Cost Zhihu Open Platform Live Quota Telemetry */}
+              {state.zhihuConfigured && (
+                <div className="js-zhihu-quota-section">
+                  <div className="js-row" style={{ justifyContent: "space-between" }}>
+                    <span className="js-label" style={{ marginBottom: 0 }}>
+                      知乎开放平台今日剩余额度
+                    </span>
+                    <button
+                      type="button"
+                      className="js-text-btn"
+                      style={{ fontSize: 12.5 }}
+                      disabled={quotaBusy}
+                      onClick={() => void loadZhihuQuota()}
+                    >
+                      <IconRefresh size={12} className={quotaBusy ? "js-spin" : ""} />
+                      <span>{quotaBusy ? "刷新中…" : "刷新额度"}</span>
+                    </button>
+                  </div>
+                  {zhihuQuota && zhihuQuota.items.length > 0 ? (
+                    <div className="js-zhihu-quota-grid js-num">
+                      {zhihuQuota.items.map((item) => {
+                        const remainPct = Math.min(
+                          100,
+                          Math.round(
+                            (item.remainingQuota / Math.max(1, item.totalQuota)) * 100,
+                          ),
+                        );
+                        return (
+                          <div key={item.apiId} className="js-zhihu-quota-tile">
+                            <div className="js-zhihu-quota-row">
+                              <span>{item.apiName}</span>
+                              <strong>
+                                剩 {item.remainingQuota} / {item.totalQuota}
+                              </strong>
+                            </div>
+                            <div className="js-quota-track" aria-hidden="true">
+                              <div
+                                className={`js-quota-fill ${remainPct <= 20 ? "is-warn" : ""}`}
+                                style={{ width: `${remainPct}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="js-muted" style={{ fontSize: 12.5, margin: 0 }}>
+                      {quotaBusy
+                        ? "正在读取知乎开放平台实时额度……"
+                        : zhihuQuota?.note || "点击「刷新额度」查看今日剩余次数。"}
+                    </p>
+                  )}
+                </div>
+              )}
             </section>
 
             <section className="js-card js-question-card" style={{ gap: 16 }}>
@@ -1222,6 +1649,12 @@ export default function JinshanWorkspace() {
           </div>
         )}
       </main>
+
+      {toastMsg && (
+        <div className="js-toast" role="status" aria-live="polite">
+          {toastMsg}
+        </div>
+      )}
     </div>
   );
 }

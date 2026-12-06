@@ -7,7 +7,11 @@ export const zhihuAnswerSnippetSchema = z
     summary: z.string().min(1),
     contentType: z.string().optional(),
     authorName: z.string().optional(),
+    authorBadgeText: z.string().optional(),
     voteUpCount: z.number().optional(),
+    commentCount: z.number().optional(),
+    editTime: z.number().optional(),
+    authorityLevel: z.string().optional(),
     commentSnippets: z.array(z.string()).optional(),
     enrichedFromSearch: z.boolean().optional(),
   })
@@ -253,6 +257,45 @@ export const chushanInsightSchema = z
 
 export type ChushanInsight = z.infer<typeof chushanInsightSchema>;
 
+export const discrepancyFollowupAnswerSchema = z
+  .object({
+    reply: z.string().min(8).max(320),
+    reflectionQuestion: z.string().min(6).max(96).nullable(),
+    groundedExcerpt: z.string().max(140).nullable(),
+  })
+  .strict();
+
+export type DiscrepancyFollowupAnswer = z.infer<
+  typeof discrepancyFollowupAnswerSchema
+>;
+
+export type DiscrepancyFollowupTurn = {
+  id: string;
+  userQuestion: string;
+  aiReply: string;
+  reflectionQuestion: string | null;
+  groundedExcerpt: string | null;
+  at: number;
+};
+
+export type ChushanRevealedEntry = {
+  questionUrl: string;
+  fetchedAt: number;
+  mode: "live_api" | "unavailable";
+  note: string;
+  answers: ZhihuAnswerSnippet[];
+};
+
+export type ZhihuQuotaItem = {
+  apiId: string;
+  apiName: string;
+  totalQuota: number;
+  totalUsed: number;
+  remainingQuota: number;
+};
+
+export const MAX_FOLLOWUPS_PER_ANSWER = 3;
+
 export type ThoughtRevision = {
   text: string;
   at: number;
@@ -383,6 +426,10 @@ export type LeverExploration = {
   answerableCandidates: AnswerableCandidate[];
   /** D-048: Server-persisted canonical Zhihu URLs where the user opened Chushan hints */
   openedHintUrls?: string[];
+  /** D-051: Bounded Socratic follow-up turns keyed by answerUrl (read-only, max 3/answer) */
+  discrepancyFollowups?: Record<string, DiscrepancyFollowupTurn[]>;
+  /** D-051: Community answers revealed ONLY AFTER user submits an independent Chushan attempt */
+  chushanRevealedAnswers?: Record<string, ChushanRevealedEntry>;
   independentAttempts: IndependentAttempt[];
   stage: "before" | "direct_fact" | "action" | "reviewed";
 };
@@ -569,6 +616,38 @@ export function latestThoughtText(exp: LeverExploration): string {
   const revs = exp.thoughtRevisions;
   if (revs && revs.length > 0) return revs[revs.length - 1].text;
   return exp.afterText || exp.beforeText || "";
+}
+
+/**
+ * Deterministic AI-copy hygiene (D-051): removes stray exclamation marks from
+ * model-generated Chinese copy while NEVER touching user-authored strings.
+ */
+export function sanitizeAiProse(raw: string): string {
+  return String(raw || "")
+    .replace(/！+/g, "。")
+    .replace(/!+/g, "。")
+    .replace(/。{2,}/g, "。")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Resolves the InlineTryRecord matching the current thoughtVersion first,
+ * falling back to any completed legacy try for the same answerUrl only when
+ * checking historical completion.
+ */
+export function findCurrentInlineTry(
+  tries: InlineTryRecord[] | undefined,
+  answerUrl: string,
+  thoughtVersion: number,
+): InlineTryRecord | null {
+  if (!tries || tries.length === 0) return null;
+  const exact = tries.find(
+    (t) =>
+      t.answerUrl === answerUrl && (t.thoughtVersion ?? 0) === thoughtVersion,
+  );
+  if (exact) return exact;
+  return tries.find((t) => t.answerUrl === answerUrl) || null;
 }
 
 export function relationLabel(relation: AnswerComparison["relation"]): string {

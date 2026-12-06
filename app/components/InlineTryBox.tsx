@@ -1,18 +1,32 @@
 "use client";
 
 import { useState } from "react";
-import type { InlineTryRecord } from "../../src/domain/lever";
+import type {
+  DiscrepancyFollowupTurn,
+  InlineTryRecord,
+} from "../../src/domain/lever";
+import DiscrepancyFollowupBox from "./DiscrepancyFollowupBox";
+import ThinkingSteps from "./ThinkingSteps";
 
 type Props = {
   item: InlineTryRecord | null;
   loading: boolean;
   submitting: boolean;
   error: string;
+  followupTurns?: DiscrepancyFollowupTurn[];
+  followupBusy?: boolean;
+  followupError?: string;
   onClose: () => void;
   onSubmitPredict: (selectedId: string) => Promise<void>;
   onSubmitRewrite: (rewriteText: string) => Promise<void>;
+  onAskFollowup?: (question: string) => Promise<void>;
   onUpdateMyThought: (reflectionCue?: string | null) => void;
 };
+
+const TRY_PREP_STEPS = [
+  "提取你的原前提与答主的新条件",
+  "构造 15 秒条件推演卡片",
+];
 
 function stanceMeta(stance?: "hold" | "qualify" | "flip" | "unsure"): {
   tag: string;
@@ -45,9 +59,13 @@ export default function InlineTryBox({
   loading,
   submitting,
   error,
+  followupTurns = [],
+  followupBusy = false,
+  followupError = "",
   onClose,
   onSubmitPredict,
   onSubmitRewrite,
+  onAskFollowup,
   onUpdateMyThought,
 }: Props) {
   const [pickedId, setPickedId] = useState<string | null>(
@@ -58,14 +76,12 @@ export default function InlineTryBox({
   if (loading && !item) {
     return (
       <div className="js-try-box" aria-live="polite">
-        <div className="js-try-loading">
-          <img
-            src="/kanshan/laptop.gif"
-            alt="刘看山正在准备"
-            className="js-kanshan-avatar-sm"
-          />
-          <span>正在针对这处分歧准备情境推演……</span>
-        </div>
+        <ThinkingSteps
+          steps={TRY_PREP_STEPS}
+          avatarSrc="/kanshan/laptop.gif"
+          avatarAlt="刘看山正在准备"
+          compact
+        />
       </div>
     );
   }
@@ -231,7 +247,7 @@ export default function InlineTryBox({
 
       {error && <p className="js-error">{error}</p>}
 
-      {/* D-046 Zero AI Ghostwriting: show outcome + reflective question inviting user's OWN edit */}
+      {/* D-046 Zero AI Ghostwriting + D-051 Bounded Socratic Follow-up */}
       {isDone && item.revealedOutcome && (
         <div className="js-try-reveal">
           <strong>{item.revealedOutcome}</strong>
@@ -257,6 +273,17 @@ export default function InlineTryBox({
               不会替你代写，保留你自己的原话
             </span>
           </div>
+
+          {onAskFollowup && (
+            <DiscrepancyFollowupBox
+              turns={followupTurns}
+              busy={followupBusy}
+              error={followupError}
+              angleTag={item.sourceAngleTag}
+              onAsk={onAskFollowup}
+              onOpenThoughtEditor={onUpdateMyThought}
+            />
+          )}
         </div>
       )}
     </div>
