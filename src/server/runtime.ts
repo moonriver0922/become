@@ -7,12 +7,19 @@ export function getStore() {
 }
 
 import { LearningStore } from "./learning-store";
+import { LeverStore } from "./lever-store";
 const generalGlobal = globalThis as typeof globalThis & {
   learningStore?: LearningStore;
+  leverStore?: LeverStore;
   usageStore?: Store;
 };
 export function getLearningStore() {
   return (generalGlobal.learningStore ??= new LearningStore(
+    process.env.BECOME_DB_PATH || ".data/become.sqlite",
+  ));
+}
+export function getLeverStore() {
+  return (generalGlobal.leverStore ??= new LeverStore(
     process.env.BECOME_DB_PATH || ".data/become.sqlite",
   ));
 }

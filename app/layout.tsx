@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
-import "./globals.css";
+import "./lever.css";
+
 export const metadata: Metadata = {
-  title: "Become · 把好奇变成能力",
-  description: "从一个问题出发，练习、独立表达，留下看得见的成长。",
+  title: "become. · 从一个想问的问题，到一个能回答的问题",
+  description:
+    "以知乎真实问题与多元讨论为起点，通过一次低门槛的微实践，让知识真正变成你自己的理解与表达能力。",
 };
+
 export default function RootLayout({
   children,
 }: {

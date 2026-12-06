@@ -1,4 +1,5 @@
-import Become from "./workspace";
+import LeverWorkspace from "./components/LeverWorkspace";
+
 export default function Page() {
-  return <Become />;
+  return <LeverWorkspace />;
 }
