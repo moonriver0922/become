@@ -37,3 +37,9 @@
 ### Handoff & Next Steps
 - Live OpenRouter (`minimax/minimax-m4`) inference and live DigitalOcean HTTPS reachability will be verified once the owner places their OpenRouter key and Zhihu Access Secret into `.env.production` on the DigitalOcean Droplet and brings up `docker-compose.prod.yml`.
 - Next deliverable ready to draft immediately: S3 final product plan (and optional demo video script).
+
+## R002 — One-Click Interactive DigitalOcean Bootstrap Script (`scripts/setup-digitalocean.sh`)
+
+- Time: `2026-12-06 22:30 HKT`
+- Change: Added executable [scripts/setup-digitalocean.sh](../../../scripts/setup-digitalocean.sh) automating Docker/Compose installation, UFW 80/443 allowance, public IPv4 auto-detection with `<ip>.sslip.io` fixed HTTPS default, masked secret prompts for `OPENROUTER_API_KEY` (`minimax/minimax-m4` verified live via OpenRouter `/api/v1/models`) and `ZHIHU_ACCESS_SECRET`, `chmod 600 .env.production` generation, and initial `docker compose up -d --build`.
+- Verification: `bash -n scripts/setup-digitalocean.sh` passed; live OpenRouter `/api/v1/models` verified exact slug `minimax/minimax-m4` (`MiniMax: MiniMax M4`, `1,000,000` context).
