@@ -67,6 +67,7 @@ export default function QuestionStreamPage({
   const [copiedThought, setCopiedThought] = useState(false);
   const [expandedAnswerUrls, setExpandedAnswerUrls] = useState<Record<string, boolean>>({});
   const [highlightedAnswerUrl, setHighlightedAnswerUrl] = useState<string | null>(null);
+  const [reflectionCue, setReflectionCue] = useState<string | null>(null);
 
   const thoughtCardRef = useRef<HTMLElement | null>(null);
   const thoughtInputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -83,6 +84,7 @@ export default function QuestionStreamPage({
     setTryError("");
     setExpandedAnswerUrls({});
     setHighlightedAnswerUrl(null);
+    setReflectionCue(null);
     try {
       const localDraft = window.localStorage.getItem(draftKey);
       if (localDraft && localDraft !== serverThought) {
@@ -146,16 +148,10 @@ export default function QuestionStreamPage({
     }
   }
 
-  function focusThoughtEditor(suggestedAddition?: string | null) {
-    const base = (displayedThought || "").trim();
-    let nextDraft = base;
-    const addition = suggestedAddition?.trim();
-    if (addition && !base.includes(addition)) {
-      nextDraft = base ? `${base.replace(/[。！!；;]+$/, "")}；${addition}` : addition;
-      handleDraftChange(nextDraft);
-    } else {
-      setDraft(base);
-    }
+  // D-046 Zero AI Ghostwriting: never inject AI text into user's draft; show reflection prompt as quiet cue only
+  function focusThoughtEditor(cue?: string | null) {
+    setDraft(displayedThought || "");
+    setReflectionCue(cue?.trim() || null);
     setEditing(true);
     thoughtCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     setTimeout(() => {
@@ -167,15 +163,18 @@ export default function QuestionStreamPage({
     }, 260);
   }
 
-  function scrollToAnswer(answerUrl: string) {
+  function scrollToAnswer(answerUrl: string, autoExpand = false) {
+    if (autoExpand) {
+      setExpandedAnswerUrls((prev) => ({ ...prev, [answerUrl]: true }));
+    }
     const el = answerRefs.current.get(answerUrl);
     if (!el) return;
     setHighlightedAnswerUrl(answerUrl);
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
     if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
     highlightTimerRef.current = setTimeout(() => {
       setHighlightedAnswerUrl((cur) => (cur === answerUrl ? null : cur));
-    }, 2200);
+    }, 2400);
   }
 
   async function handleToggleTry(answerUrl: string) {
@@ -320,6 +319,20 @@ export default function QuestionStreamPage({
               </div>
             )}
 
+            {reflectionCue && (
+              <div className="js-editor-cue">
+                <span>刚才留给你的反问：{reflectionCue}</span>
+                <button
+                  type="button"
+                  className="js-text-btn"
+                  style={{ fontSize: 12.5 }}
+                  onClick={() => setReflectionCue(null)}
+                >
+                  关闭
+                </button>
+              </div>
+            )}
+
             <textarea
               ref={thoughtInputRef}
               id="my-thought-input"
@@ -448,7 +461,7 @@ export default function QuestionStreamPage({
           onPrepareTry={onPrepareTry}
           onSubmitTryPredict={onSubmitTryPredict}
           onSubmitTryRewrite={onSubmitTryRewrite}
-          onFoldIntoThought={focusThoughtEditor}
+          onOpenThoughtEditor={focusThoughtEditor}
           onTriggerChushan={handleSummitTriggerChushan}
         />
       )}
@@ -679,9 +692,9 @@ export default function QuestionStreamPage({
               className="js-kanshan-avatar"
             />
             <div>
-              <h2>出山试试 · 轮到你回答了</h2>
+              <h2>出山试试 · 带着现在的想法去试答</h2>
               <p>
-                带着你刚才检验过的理解，看看知乎上有没有另一道核心机制相通的真实问题，现在的你已经能自己回答。
+                看看知乎上有没有另一道核心机制相通的真实问题，不看别人答案，试着用你自己的话答一次。
               </p>
             </div>
           </div>

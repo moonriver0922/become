@@ -159,13 +159,14 @@ export const attemptReviewSchema = z
 
 export type AttemptReview = z.infer<typeof attemptReviewSchema>;
 
-/* --- D-043 / D-045 Active Reading Layer & Mountain Trail Contracts (进山 · Become) --- */
+/* --- D-043 / D-045 / D-046 Active Reading Layer & Honest Mountain Trail Contracts (进山 · Become) --- */
 
 export const answerComparisonItemSchema = z
   .object({
     answerUrl: z.string().min(1),
     relation: z.enum(["adds_premise", "contrasts", "supports", "deepens"]),
     angleTag: z.string().min(2).max(18),
+    answerDigest: z.string().min(10).max(110),
     line: z.string().min(4).max(80),
     spotlight: z.boolean(),
     tensionQuestion: z.string().max(76).nullable(),
@@ -208,7 +209,7 @@ export const inlineTryDesignSchema = z.discriminatedUnion("mode", [
               stance: z.enum(["hold", "qualify", "flip", "unsure"]),
               outcome: z.string().min(4).max(120),
               explanation: z.string().min(8).max(220),
-              suggestedAddition: z.string().max(72).nullable(),
+              reflectionPrompt: z.string().min(8).max(88),
             })
             .strict(),
         )
@@ -274,7 +275,7 @@ export type InlineTryRecord = {
   /** Server-only hidden reveals stripped by publicExploration() until user commits prediction (P0-1) */
   privateReveals?: Record<
     string,
-    { outcome: string; explanation: string; suggestedAddition?: string | null }
+    { outcome: string; explanation: string; reflectionPrompt?: string | null }
   >;
   originalSnippet?: string;
   placeholder?: string;
@@ -284,7 +285,7 @@ export type InlineTryRecord = {
   completedAt?: number | null;
   revealedOutcome?: string | null;
   revealedExplanation?: string | null;
-  revealedSuggestedAddition?: string | null;
+  revealedReflectionPrompt?: string | null;
   quotedUserText?: string[];
 };
 
@@ -461,6 +462,7 @@ export function sanitizeAnswerComparisons(
       answerUrl: url,
       relation: c.relation,
       angleTag: (c.angleTag || relationLabel(c.relation)).trim(),
+      answerDigest: (c.answerDigest || c.line).trim(),
       line: c.line.trim(),
       spotlight: Boolean(c.spotlight),
       tensionQuestion: cleanTension,
@@ -591,4 +593,53 @@ export function attemptVerdictLabel(
     default:
       return "这是一次有价值的试答，值得再拆一层";
   }
+}
+
+export type TrailHonestySummary = {
+  visitedAnswerCount: number;
+  totalAnswerCount: number;
+  /** Highest index along [start, ...answerStops, summit] reached contiguously without skipping */
+  contiguousVisitedEnd: number;
+  /** True ONLY when the user completed >=1 spotlight verification OR revised their own thought */
+  hasGenuineCognitiveShift: boolean;
+};
+
+/**
+ * D-046 Causal Trail Honesty: jumping straight to Summit must never fabricate
+ * skipped views, solid unwalked paths, or a false sunrise celebration.
+ */
+export function evaluateTrailHonesty(input: {
+  answerStopIds: string[];
+  visitedIds: string[];
+  completedSpotlightCount: number;
+  thoughtRevisionCount: number;
+}): TrailHonestySummary {
+  const visited = new Set(input.visitedIds);
+  let visitedAnswerCount = 0;
+  for (const id of input.answerStopIds) {
+    if (visited.has(id)) visitedAnswerCount++;
+  }
+  let contiguousVisitedEnd = 0;
+  for (let i = 0; i < input.answerStopIds.length; i++) {
+    if (visited.has(input.answerStopIds[i])) {
+      contiguousVisitedEnd = i + 1;
+    } else {
+      break;
+    }
+  }
+  const hasGenuineCognitiveShift =
+    input.completedSpotlightCount > 0 || input.thoughtRevisionCount >= 2;
+  if (
+    contiguousVisitedEnd === input.answerStopIds.length &&
+    visited.has("summit") &&
+    hasGenuineCognitiveShift
+  ) {
+    contiguousVisitedEnd = input.answerStopIds.length + 1;
+  }
+  return {
+    visitedAnswerCount,
+    totalAnswerCount: input.answerStopIds.length,
+    contiguousVisitedEnd,
+    hasGenuineCognitiveShift,
+  };
 }

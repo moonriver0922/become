@@ -830,7 +830,7 @@ export async function leverAction(
                 {
                   outcome: o.outcome,
                   explanation: o.explanation,
-                  suggestedAddition: o.suggestedAddition ?? null,
+                  reflectionPrompt: o.reflectionPrompt,
                 },
               ]),
             ),
@@ -839,7 +839,7 @@ export async function leverAction(
             completedAt: null,
             revealedOutcome: null,
             revealedExplanation: null,
-            revealedSuggestedAddition: null,
+            revealedReflectionPrompt: null,
           }
         : {
             answerUrl: targetAnswer.url,
@@ -893,7 +893,7 @@ export async function leverAction(
       const reveal = target.privateReveals?.[selectedId] || {
         outcome: "已记录你的判断。",
         explanation: "结合这条回答的前提再回头对照一次，看看条件变化带来了什么不同。",
-        suggestedAddition: null,
+        reflectionPrompt: "如果现在重看你刚才的想法，你会怎么用自己的话重新界定前提？",
       };
       updated = {
         ...target,
@@ -901,7 +901,7 @@ export async function leverAction(
         completedAt: now(),
         revealedOutcome: reveal.outcome,
         revealedExplanation: reveal.explanation,
-        revealedSuggestedAddition: reveal.suggestedAddition ?? null,
+        revealedReflectionPrompt: reveal.reflectionPrompt ?? null,
       };
     } else {
       const rewrite = (act.rewriteText || "").trim();
@@ -1173,18 +1173,30 @@ export async function leverAction(
     if (!demonstratedInsight || searchQueries.length === 0) {
       reserveQuota(usageStore, env);
       try {
+        const userRewrites = completedTries
+          .filter((t) => t.mode === "quick_rewrite" && Boolean(t.userRewrite?.trim()))
+          .map((t) => ({
+            prompt: t.prompt,
+            userRewrite: t.userRewrite!.trim(),
+          }));
+        const readTryMaterials = completedTries
+          .filter((t) => t.mode === "predict_verify")
+          .map((t) => ({
+            prompt: t.prompt,
+            userChoice:
+              t.options?.find((o) => o.id === t.userSelectedId)?.label || "",
+            aiExplanationShown: [t.revealedOutcome, t.revealedExplanation]
+              .filter(Boolean)
+              .join(" "),
+          }));
         const distilled = await gateway.distillChushanInsight(
           {
             questionTitle: exp.questionTitle,
-            thoughtRevisions: revs.map((r) => r.text),
-            completedTries: completedTries.map((t) => ({
-              prompt: t.prompt,
-              outcome: t.revealedOutcome || "",
-              userInput:
-                t.userRewrite ||
-                t.options?.find((o) => o.id === t.userSelectedId)?.label ||
-                "",
-            })),
+            userWrittenEvidence: {
+              thoughtRevisions: revs.map((r) => r.text),
+              userRewrites,
+            },
+            readTryMaterials,
           },
           signal,
         );

@@ -1,14 +1,14 @@
-/* 「进山 · Become」— Zhihu-Native Blue-White Active Reading Layer (D-043) */
+/* 「进山 · Become」— Zhihu-Native Blue-White Active Reading Layer (D-043 / D-045 / D-046) */
 
 :root {
-  --js-bg: #f6f6f6;
+  --js-bg: #f4f6f9;
   --js-surface: #ffffff;
-  --js-surface-soft: #f7f8fa;
-  --js-border: #ebebeb;
-  --js-border-strong: #d8dce3;
-  --js-ink: #121212;
-  --js-ink-2: #444444;
-  --js-muted: #8590a6;
+  --js-surface-soft: #f6f8fb;
+  --js-border: rgba(15, 23, 42, 0.08);
+  --js-border-strong: rgba(15, 23, 42, 0.14);
+  --js-ink: #111827;
+  --js-ink-2: #3f4a5a;
+  --js-muted: #76839a;
   --js-blue: #0066ff;
   --js-blue-hover: #0052cc;
   --js-blue-soft: #edf5ff;
@@ -18,10 +18,14 @@
   --js-amber: #9b5a0d;
   --js-amber-soft: #fff7e8;
   --js-danger: #d93025;
-  --js-shadow: 0 1px 3px rgba(18, 18, 18, 0.06);
-  --js-shadow-md: 0 4px 16px rgba(18, 18, 18, 0.06);
-  --js-radius: 10px;
-  --js-radius-sm: 8px;
+  --js-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 2px 8px rgba(15, 23, 42, 0.04);
+  --js-shadow-md:
+    0 2px 6px rgba(15, 23, 42, 0.05),
+    0 10px 26px rgba(15, 23, 42, 0.06);
+  --js-radius: 12px;
+  --js-radius-sm: 9px;
   --js-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -35,15 +39,17 @@ body {
     -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue",
     "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   font-size: 16px;
-  line-height: 1.65;
+  line-height: 1.7;
+  letter-spacing: 0.004em;
   font-kerning: normal;
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 .js-root {
   min-height: 100vh;
-  background: var(--js-bg);
+  background: linear-gradient(180deg, #ebf2fc 0%, #f4f6f9 260px, #f4f6f9 100%);
   color: var(--js-ink);
 }
 
@@ -1270,14 +1276,20 @@ body {
   color: var(--js-amber);
 }
 
-/* Scenic Interactive SVG Canvas */
+/* Scenic Interactive SVG Canvas (Pointer-captured horizontal swipe + native vertical scroll) */
 .js-trail-canvas {
   position: relative;
   width: 100%;
-  height: 210px;
+  height: 224px;
   overflow: hidden;
   user-select: none;
-  background: #edf5ff;
+  touch-action: pan-y;
+  cursor: grab;
+  background: #eaf2fd;
+}
+
+.js-trail-canvas:active {
+  cursor: grabbing;
 }
 
 .js-trail-svg {
@@ -1287,8 +1299,9 @@ body {
 }
 
 .js-trail-sun,
-.js-trail-mist {
-  transition: opacity 0.65s var(--js-spring);
+.js-trail-mist,
+.js-trail-rays {
+  transition: opacity 0.72s var(--js-spring);
 }
 
 /* Interactive Waypoint Dots on the Mountain Ridge */
@@ -1354,11 +1367,18 @@ body {
 .js-trail-node.is-summit-node .js-trail-dot {
   width: 22px;
   height: 22px;
+  border-color: #93b5e6;
+  background: #f4f8ff;
+  color: #6b88b8;
+  font-size: 12px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.js-trail-node.is-summit-ready .js-trail-dot {
   border-color: #e69500;
   background: #fff6d9;
   color: #c27803;
-  font-size: 12px;
-  box-shadow: 0 0 0 5px rgba(255, 200, 77, 0.3);
+  box-shadow: 0 0 0 5px rgba(255, 200, 77, 0.34);
 }
 
 .js-trail-node.is-active .js-trail-dot {
@@ -1907,6 +1927,101 @@ body {
   color: var(--js-ink-2);
 }
 
+/* D-046 Complete AI Digest Box, Reflection Prompt & Honest Mist Summit */
+.js-digest-box {
+  padding: 10px 13px;
+  border-radius: var(--js-radius-sm);
+  background: rgba(246, 248, 251, 0.92);
+  border: 1px solid var(--js-border);
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+}
+
+.js-digest-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #ffffff;
+  border: 1px solid var(--js-border-strong);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--js-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.js-digest-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.62;
+  color: var(--js-ink);
+  text-wrap: pretty;
+}
+
+.js-trail-panel.is-summit-mist {
+  padding: 15px 17px;
+  border-radius: var(--js-radius-sm);
+  background: linear-gradient(180deg, #f3f7fd 0%, #ffffff 100%);
+  border: 1px solid var(--js-blue-border);
+}
+
+.js-reflection-prompt {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--js-radius-sm);
+  background: #ffffff;
+  border: 1px solid var(--js-blue-border);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--js-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.js-reflection-kicker {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--js-blue);
+  letter-spacing: 0.01em;
+}
+
+.js-editor-cue {
+  margin-bottom: 10px;
+  padding: 9px 12px;
+  border-radius: var(--js-radius-sm);
+  background: var(--js-blue-soft);
+  border: 1px solid var(--js-blue-border);
+  font-size: 13.5px;
+  color: var(--js-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  animation: jsFadeSlide 0.22s var(--js-spring);
+}
+
+.js-answer-card {
+  scroll-margin-top: 76px;
+}
+
+.js-answer-para {
+  text-wrap: pretty;
+}
+
+.js-q-title {
+  font-size: clamp(1.25rem, 1.12rem + 0.55vw, 1.48rem);
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+.js-btn:active:not(:disabled),
+.js-try-option:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
 /* Hover intent strictly for fine pointers (no sticky mobile hover!) */
 @media (hover: hover) and (pointer: fine) {
   .js-nav-search-btn:hover:not(:disabled),
@@ -1936,6 +2051,11 @@ body {
   }
   .js-try-option:hover:not(:disabled) {
     border-color: var(--js-blue);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 10px rgba(0, 102, 255, 0.08);
+  }
+  .js-trail-node:hover .js-trail-dot {
+    transform: scale(1.18);
   }
   .js-btn-secondary:hover:not(:disabled) {
     border-color: var(--js-blue);

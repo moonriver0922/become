@@ -46,7 +46,8 @@ Strict rules:
     - "supports": aligns with or backs up the user's thought;
     - "deepens": shares a similar direction and pushes one layer deeper.
   - angleTag: ultra-short 3–8 Chinese char dimension tag (e.g. "现金流安全垫", "利差对比", "景区合规边界", "岗位自主权").
-  - line: ONE sharp, natural Chinese sentence (14–36 chars) showing the exact concrete difference or connection.
+  - answerDigest: ONE complete, self-contained, natural Chinese summary sentence (24–54 chars, ending cleanly with 。, NEVER cut mid-sentence or ending with ……) summarizing what THIS author actually argues and their core reason/evidence from answerSummary.
+  - line: ONE sharp, natural Chinese sentence (14–36 chars) showing the exact concrete difference or connection vs userThought.
   - spotlight: boolean. Mark AT MOST 1 or 2 answers as spotlight=true (if maxSpotlights is provided, obey <= maxSpotlights strictly!). Choose ONLY the 1–2 answers with the sharpest genuine blind spot or cognitive tension vs userThought. All other answers MUST have spotlight=false.
   - tensionQuestion: REQUIRED for spotlight=true (14–48 chars): ONE crisp condition-testing question directly expressing the cognitive tension between userThought and this answer (e.g. "如果提前还贷后只剩1个月生活费，原判断还成立吗？"). MUST be null when spotlight=false.
   - trailCue: ONE warm, brief 10–28 char companion whisper Liu Kanshan says when walking past this stop (e.g. for ordinary stops: "这位答主和你想得接近，顺路看看就行"; for spotlight stops: "等等，这里好像漏了一个挺关键的条件").
@@ -72,7 +73,7 @@ Choose ONE of 2 modes:
      - For EACH option, provide:
        - outcome: 1 crisp sentence directly addressing that choice.
        - explanation: 1–2 concise sentences (<= 95 chars) revealing what happens under this condition shift and why.
-       - suggestedAddition: ONE concise 8–30 char clause the user can 1-click fold into their own thought (e.g. "前提是还完后仍留足6个月应急现金"), or null if unnecessary.
+       - reflectionPrompt: ONE short calm reflection question (14–44 chars, ending with ？) inviting the user to decide in their OWN words how or whether to update their thought (e.g. "回头看你刚才的想法，如果把波动和费用算进去，你会怎么重新界定前提？"). NEVER write a ready-made answer for the user to copy!
 2) "quick_rewrite" (ONLY for writing, communication, or rhetoric answers):
    - focusGap: crisp 6–24 char label naming the missing audience premise/gap.
    - prompt: 1 crisp 1-line invite.
@@ -87,13 +88,15 @@ Rules:
 - explanation: 1–2 concise sentences pointing out what worked and one optional sharper angle. Never write a full replacement answer.
 - quotedUserText: 1–2 exact verbatim substrings directly copied from userRewrite.`;
 
-const CHUSHAN_INSIGHT_INSTRUCTION = `Task: Honestly judge whether the user's thought revisions and completed inline verifications demonstrate enough genuine, transferable understanding to recommend a new Zhihu question ("出山试试").
+const CHUSHAN_INSIGHT_INSTRUCTION = `Task: Honestly judge whether the user's OWN written expressions demonstrate enough genuine, transferable understanding to invite them to try answering a related Zhihu question ("出山试试").
 
-Strict honesty rules:
-- Set evidenceSufficient=false if the user has ONLY written a vague one-liner, pure confusion, or an unexamined surface opinion with ZERO completed inline verifications AND ZERO thoughtful revision explaining a condition/mechanism.
-  - When evidenceSufficient=false: set insufficientReason to 1 calm Chinese sentence (e.g. "目前还只有一句初步直觉，先挑山路上标出的分歧点试一下，或补充你的判断依据，再出山匹配会更准。"), set demonstratedInsight="" and answerableQueries=[].
-- Set evidenceSufficient=true ONLY when the user genuinely articulated a reusable decision condition, trade-off, or causal mechanism (either through a clear reasoned thought + revision, or through completing at least one inline verification).
-  - When evidenceSufficient=true: set insufficientReason=null, write demonstratedInsight (15–60 chars) stating strictly what the user demonstrated, and provide 2 short plain Chinese Zhihu search queries (4–12 chars each, no punctuation) targeting OTHER real Zhihu questions sharing the EXACT SAME core decision mechanism.`;
+Strict evidence separation rules (D-046):
+- PRIMARY EVIDENCE is ONLY \`userWrittenEvidence\` (the user's own \`thoughtRevisions\` and own \`userRewrites\`).
+- \`readTryMaterials\` ONLY lists multiple-choice options clicked and AI explanations the user READ. Reading an AI explanation is NOT proof the user can explain or apply the mechanism themselves! NEVER credit \`aiExplanationShown\` as the user's own insight unless the user actually articulated a clear transferable condition, trade-off, or mechanism in \`userWrittenEvidence\`.
+- Set evidenceSufficient=false if \`userWrittenEvidence\` only contains a vague one-liner, pure confusion, or an unexamined guess (even if \`readTryMaterials\` is non-empty).
+  - When evidenceSufficient=false: set insufficientReason to 1 calm Chinese sentence inviting them to put their own updated judgment into words (e.g. "你刚看过的推演很有启发，不妨先用自己的话更新一下「我的想法」，再带着自己的判断出山试答。"), set demonstratedInsight="" and answerableQueries=[].
+- Set evidenceSufficient=true ONLY when \`userWrittenEvidence\` itself articulates a clear reusable decision condition, trade-off, or causal mechanism.
+  - When evidenceSufficient=true: set insufficientReason=null, write demonstratedInsight (15–60 chars) grounded strictly in \`userWrittenEvidence\`, and provide 2 short plain Chinese Zhihu search queries (4–12 chars each, no punctuation) targeting OTHER real Zhihu questions sharing the EXACT SAME core decision mechanism.`;
 
 const PREPARE_INSTRUCTION = `Task: Analyze the user's question, the real retrieved Zhihu answer summaries (if any), and the user's initial judgment (Before), then produce ONE focused micro-practice (or a direct_fact answer if pure factual lookup).
 
@@ -169,8 +172,15 @@ export interface LeverModelGateway {
   distillChushanInsight(
     input: {
       questionTitle: string;
-      thoughtRevisions: string[];
-      completedTries: Array<{ prompt: string; outcome: string; userInput: string }>;
+      userWrittenEvidence: {
+        thoughtRevisions: string[];
+        userRewrites: Array<{ prompt: string; userRewrite: string }>;
+      };
+      readTryMaterials: Array<{
+        prompt: string;
+        userChoice: string;
+        aiExplanationShown: string;
+      }>;
     },
     signal?: AbortSignal,
   ): Promise<ChushanInsight>;

@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  evaluateTrailHonesty,
   publicExploration,
   sanitizeAnswerComparisons,
   sanitizeZhihuAngles,
@@ -173,6 +174,7 @@ function makeRunner(options?: { delayAnswersMs?: number }): ZhihuRunner {
 function makeGateway(overrides?: {
   onDesignInlineTry?: (input: Parameters<LeverModelGateway["designInlineTry"]>[0]) => void;
   onCompareThought?: (input: Parameters<LeverModelGateway["compareThought"]>[0]) => void;
+  onDistillChushan?: (input: Parameters<LeverModelGateway["distillChushanInsight"]>[0]) => void;
   onReviewAttempt?: (input: Parameters<LeverModelGateway["reviewAttempt"]>[0]) => void;
   failCompare?: boolean;
   insufficientChushan?: boolean;
@@ -188,6 +190,10 @@ function makeGateway(overrides?: {
         answerUrl: a.url,
         relation: (idx === 0 ? "adds_premise" : "deepens") as AnswerComparison["relation"],
         angleTag: idx === 0 ? "背面散热边界" : "能量守恒",
+        answerDigest:
+          idx === 0
+            ? "答主指出冰箱背面的散热与压缩机耗电全排在同屋，密闭空间里反而会越开越热。"
+            : "答主从封闭系统能量守恒出发，说明电能最终都会变成室内热能。",
         line:
           idx === 0
             ? "补上了你没算进来的背面散热与压缩机耗电发热。"
@@ -209,6 +215,7 @@ function makeGateway(overrides?: {
             answerUrl: "https://www.zhihu.com/question/2089681005284176799/answer/9999",
             relation: "contrasts",
             angleTag: "伪造",
+            answerDigest: "伪造的回答摘要。",
             line: "伪造的回答链接，必须被严格剔除。",
             spotlight: true,
             tensionQuestion: "不应出现的伪造问题",
@@ -241,7 +248,7 @@ function makeGateway(overrides?: {
             stance: "flip",
             outcome: "抓住了散热边界这个关键前提。",
             explanation: "热量不再排回屋内，冰箱就相当于一台简陋的穿墙空调。",
-            suggestedAddition: "只有把散热端隔到室外，房间才可能整体降温",
+            reflectionPrompt: "如果把散热端位置算进去，你会怎么用自己的话修改最初的想法？",
           },
           {
             id: "same",
@@ -249,7 +256,7 @@ function makeGateway(overrides?: {
             stance: "hold",
             outcome: "散热移到窗外后，情况其实反过来了。",
             explanation: "此时热端不再加热房间，屋内热量能被持续搬运出去。",
-            suggestedAddition: "散热端位置决定了热量是留在屋内还是排出屋外",
+            reflectionPrompt: "现在再看密闭房间和开放排热的区别，你想怎么调整表述？",
           },
           {
             id: "unsure",
@@ -257,7 +264,7 @@ function makeGateway(overrides?: {
             stance: "unsure",
             outcome: "沿着热量去向看就很清楚。",
             explanation: "热端在室外时，室内只剩吸热端，房间整体温度会下降。",
-            suggestedAddition: null,
+            reflectionPrompt: "理清热量去向后，你会用哪句话概括能否降温的条件？",
           },
         ],
         boundaryNote: "不考虑门窗漏风与室外高温倒灌。",
@@ -270,7 +277,8 @@ function makeGateway(overrides?: {
         quotedUserText: [],
       };
     },
-    async distillChushanInsight() {
+    async distillChushanInsight(input) {
+      overrides?.onDistillChushan?.(input);
       if (overrides?.insufficientChushan) {
         return {
           evidenceSufficient: false,
@@ -489,15 +497,15 @@ describe("Jinshan Active Reading Layer & Mountain Trail Convergence (D-043 / D-0
     const pubTry = prep.exploration!.inlineTries![0];
     assert.equal(pubTry.completedAt, null);
     assert.equal(pubTry.revealedOutcome, null);
-    assert.equal(pubTry.revealedSuggestedAddition, null);
+    assert.equal(pubTry.revealedReflectionPrompt, null);
     assert.equal(pubTry.userPremise, "冷气吹出能让房间凉快");
     assert.equal(
       "privateReveals" in pubTry,
       false,
-      "Unrevealed outcomes & suggestedAddition must never leak to client before user predicts (P0-1)",
+      "Unrevealed outcomes & reflectionPrompt must never leak to client before user predicts (P0-1)",
     );
 
-    // Committing user prediction reveals tailored outcome + 1-click suggestedAddition immediately
+    // Committing user prediction reveals tailored outcome + reflective question (ZERO AI ghostwriting)
     const done = await leverAction(
       { type: "submit_inline_try", id, answerUrl: ansUrl, selectedId: "cool" },
       store,
@@ -509,7 +517,7 @@ describe("Jinshan Active Reading Layer & Mountain Trail Convergence (D-043 / D-0
     const revealed = done.exploration!.inlineTries![0];
     assert.ok(revealed.completedAt);
     assert.match(revealed.revealedOutcome || "", /散热边界/);
-    assert.match(revealed.revealedSuggestedAddition || "", /散热端隔到室外/);
+    assert.match(revealed.revealedReflectionPrompt || "", /自己的话/);
 
     // Pure deterministic cap check: even if LLM marks 4 spotlights, sanitizeAnswerComparisons caps at <= 2
     const capped = sanitizeAnswerComparisons(
@@ -517,6 +525,7 @@ describe("Jinshan Active Reading Layer & Mountain Trail Convergence (D-043 / D-0
         answerUrl: `https://www.zhihu.com/question/100/answer/${n}`,
         relation: n >= 3 ? "contrasts" : "supports",
         angleTag: `视角${n}`,
+        answerDigest: `完整的一句话答主观点摘要 ${n}。`,
         line: `对照说明 ${n}`,
         spotlight: true,
         tensionQuestion: `检验问题 ${n}？`,
@@ -858,6 +867,7 @@ describe("Jinshan Active Reading Layer & Mountain Trail Convergence (D-043 / D-0
           answerUrl: "https://www.zhihu.com/question/100/answer/999",
           relation: "supports",
           angleTag: "标签",
+          answerDigest: "完整摘要句子。",
           line: "x",
           spotlight: false,
           tensionQuestion: null,
@@ -868,6 +878,118 @@ describe("Jinshan Active Reading Layer & Mountain Trail Convergence (D-043 / D-0
     );
     assert.equal(strictCmp.length, 0);
     assert.equal(publicExploration(chushan.exploration!).id, freeId);
+
+    store.close();
+    usage.close();
+  });
+
+  it("D-046 Causal Trail Honesty & Strict User-Written vs Read-Only Chushan Evidence Separation", async () => {
+    // 1. Direct jump to summit without exploring or shifting NEVER fakes progress or bright sunrise
+    const skippedJump = evaluateTrailHonesty({
+      answerStopIds: ["a1", "a2", "a3"],
+      visitedIds: ["start", "summit"],
+      completedSpotlightCount: 0,
+      thoughtRevisionCount: 1,
+    });
+    assert.equal(skippedJump.visitedAnswerCount, 0);
+    assert.equal(skippedJump.contiguousVisitedEnd, 0);
+    assert.equal(skippedJump.hasGenuineCognitiveShift, false);
+
+    // 2. Partial exploration + 1 completed spotlight genuinely unlocks sunrise with exact honest counts
+    const partialVerified = evaluateTrailHonesty({
+      answerStopIds: ["a1", "a2", "a3"],
+      visitedIds: ["start", "a1", "a2", "summit"],
+      completedSpotlightCount: 1,
+      thoughtRevisionCount: 1,
+    });
+    assert.equal(partialVerified.visitedAnswerCount, 2);
+    assert.equal(partialVerified.contiguousVisitedEnd, 2);
+    assert.equal(partialVerified.hasGenuineCognitiveShift, true);
+
+    // 3. Skipping a1 while revising thought keeps contiguousVisitedEnd at 0 (no fake blue line over a1)
+    const skippedFirstRevised = evaluateTrailHonesty({
+      answerStopIds: ["a1", "a2", "a3"],
+      visitedIds: ["start", "a2", "summit"],
+      completedSpotlightCount: 0,
+      thoughtRevisionCount: 2,
+    });
+    assert.equal(skippedFirstRevised.visitedAnswerCount, 1);
+    assert.equal(skippedFirstRevised.contiguousVisitedEnd, 0);
+    assert.equal(skippedFirstRevised.hasGenuineCognitiveShift, true);
+
+    // 4. distillChushanInsight receives userWrittenEvidence strictly separated from readTryMaterials
+    const store = new LeverStore(":memory:");
+    const usage = new Store(":memory:");
+    const runner = makeRunner();
+    const capturedDistill: Array<
+      Parameters<LeverModelGateway["distillChushanInsight"]>[0]
+    > = [];
+    const gateway = makeGateway({
+      onDistillChushan: (inp) => capturedDistill.push(inp),
+    });
+
+    const started = await leverAction(
+      {
+        type: "start_question",
+        questionTitle: "把冰箱门一直敞开，能不能给整个房间降温？",
+        questionUrl: "https://www.zhihu.com/question/2089681005284176799",
+      },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    const id = started.exploration!.id;
+    await leverAction(
+      { type: "fetch_answers", id },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    await leverAction(
+      { type: "save_thought", id, thoughtText: "冷气出来可能降温。" },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    const ansUrl = "https://www.zhihu.com/question/2089681005284176799/answer/1001";
+    await leverAction(
+      { type: "prepare_inline_try", id, answerUrl: ansUrl },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    await leverAction(
+      { type: "submit_inline_try", id, answerUrl: ansUrl, selectedId: "cool" },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    await leverAction(
+      { type: "load_answerable", id },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+
+    const dist = capturedDistill[0];
+    assert.ok(dist);
+    assert.deepEqual(dist.userWrittenEvidence.thoughtRevisions, ["冷气出来可能降温。"]);
+    assert.equal(dist.userWrittenEvidence.userRewrites.length, 0);
+    assert.equal(dist.readTryMaterials.length, 1);
+    assert.equal(dist.readTryMaterials[0].userChoice, "房间有可能整体降温");
+    assert.match(dist.readTryMaterials[0].aiExplanationShown, /散热边界/);
 
     store.close();
     usage.close();

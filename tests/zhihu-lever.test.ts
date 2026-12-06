@@ -120,7 +120,7 @@ function makeFakeGateway(overrides?: Partial<LeverModelGateway>): LeverModelGate
             stance: "flip",
             outcome: "这个判断抓住了关键边界。",
             explanation: "热量真正被排到室外后，屋内净热量开始减少。",
-            suggestedAddition: "前提是散热端必须排到屋外",
+            reflectionPrompt: "如果把散热端位置算进来，你会怎么用自己的话重写开头判断？",
           },
           {
             id: "unsure",
@@ -128,7 +128,7 @@ function makeFakeGateway(overrides?: Partial<LeverModelGateway>): LeverModelGate
             stance: "unsure",
             outcome: "沿着热量去向看一眼。",
             explanation: "散热端放室外时，热量不再回流屋内，整体可降温。",
-            suggestedAddition: null,
+            reflectionPrompt: "现在重看冰箱降温这件事，你觉得最关键的条件是什么？",
           },
         ],
         boundaryNote: null,

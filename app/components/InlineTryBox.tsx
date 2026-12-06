@@ -11,7 +11,7 @@ type Props = {
   onClose: () => void;
   onSubmitPredict: (selectedId: string) => Promise<void>;
   onSubmitRewrite: (rewriteText: string) => Promise<void>;
-  onUpdateMyThought: (suggestedAddition?: string | null) => void;
+  onUpdateMyThought: (reflectionCue?: string | null) => void;
 };
 
 function stanceMeta(stance?: "hold" | "qualify" | "flip" | "unsure"): {
@@ -30,6 +30,14 @@ function stanceMeta(stance?: "hold" | "qualify" | "flip" | "unsure"): {
     default:
       return null;
   }
+}
+
+function pulseHaptic() {
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(10);
+    }
+  } catch {}
 }
 
 export default function InlineTryBox({
@@ -80,7 +88,7 @@ export default function InlineTryBox({
         </button>
       </div>
 
-      {/* Visual Premise × Condition Stress-Test Strip (D-045) */}
+      {/* Visual Premise × Condition Stress-Test Strip */}
       {item.mode === "predict_verify" &&
         item.userPremise &&
         item.shiftCondition && (
@@ -145,7 +153,11 @@ export default function InlineTryBox({
                 type="button"
                 className="js-btn js-btn-primary"
                 disabled={!pickedId || submitting}
-                onClick={() => pickedId && void onSubmitPredict(pickedId)}
+                onClick={() => {
+                  if (!pickedId) return;
+                  pulseHaptic();
+                  void onSubmitPredict(pickedId);
+                }}
               >
                 {submitting ? "正在推演……" : "锁定判断，看推演结果"}
               </button>
@@ -173,6 +185,7 @@ export default function InlineTryBox({
               onSubmit={(e) => {
                 e.preventDefault();
                 if (rewrite.trim().length < 4 || submitting) return;
+                pulseHaptic();
                 void onSubmitRewrite(rewrite.trim());
               }}
             >
@@ -185,6 +198,7 @@ export default function InlineTryBox({
                   if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                     e.preventDefault();
                     if (rewrite.trim().length >= 4 && !submitting) {
+                      pulseHaptic();
                       void onSubmitRewrite(rewrite.trim());
                     }
                   }
@@ -217,24 +231,31 @@ export default function InlineTryBox({
 
       {error && <p className="js-error">{error}</p>}
 
-      {/* Outcome revealed ONLY AFTER user commits prediction or rewrite */}
+      {/* D-046 Zero AI Ghostwriting: show outcome + reflective question inviting user's OWN edit */}
       {isDone && item.revealedOutcome && (
         <div className="js-try-reveal">
           <strong>{item.revealedOutcome}</strong>
           <p>{item.revealedExplanation}</p>
           {item.boundaryNote && <p className="js-muted">{item.boundaryNote}</p>}
+          {item.revealedReflectionPrompt && (
+            <p className="js-reflection-prompt">
+              <span className="js-reflection-kicker">留给你的反问</span>
+              {item.revealedReflectionPrompt}
+            </p>
+          )}
           <div className="js-row" style={{ marginTop: 8, gap: 10 }}>
             <button
               type="button"
               className="js-btn js-btn-soft"
               onClick={() =>
-                onUpdateMyThought(item.revealedSuggestedAddition || null)
+                onUpdateMyThought(item.revealedReflectionPrompt || null)
               }
             >
-              {item.revealedSuggestedAddition
-                ? "把这个前提融入我的想法 ↑"
-                : "顺手更新我的想法 ↑"}
+              去修改我的想法 ↑
             </button>
+            <span className="js-muted" style={{ fontSize: 12.5 }}>
+              不会替你代写，保留你自己的原话
+            </span>
           </div>
         </div>
       )}

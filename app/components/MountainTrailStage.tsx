@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  evaluateTrailHonesty,
   latestThoughtText,
   relationLabel,
   type AnswerComparison,
@@ -43,19 +44,29 @@ type Props = {
   submittingTryUrl: string | null;
   loadingChushan: boolean;
   tryError: string;
-  onSelectAnswerInStream: (answerUrl: string) => void;
+  onSelectAnswerInStream: (answerUrl: string, autoExpand?: boolean) => void;
   onPrepareTry: (answerUrl: string) => Promise<void>;
   onSubmitTryPredict: (answerUrl: string, selectedId: string) => Promise<void>;
   onSubmitTryRewrite: (answerUrl: string, rewriteText: string) => Promise<void>;
-  onFoldIntoThought: (addition?: string | null) => void;
+  onOpenThoughtEditor: (reflectionCue?: string | null) => void;
   onTriggerChushan: () => Promise<void>;
 };
 
 const MAX_TRAIL_ANSWERS = 6;
+const SWIPE_DEADZONE_PX = 8;
+const SWIPE_COMMIT_PX = 34;
+
+function triggerSubtleHaptic(duration = 8) {
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(duration);
+    }
+  } catch {}
+}
 
 /**
- * Generates smooth ascending mountain coordinates along a 720x210 SVG ridge
- * from foothill (left) through scenic mid-slope/peaks to the sunlit summit (right).
+ * Generates smooth ascending mountain coordinates along a 720x224 SVG ridge
+ * from foothill (left) through scenic mid-slope/peaks to the summit clearing (right).
  */
 function buildTrailCoordinates(totalStops: number): Array<{ x: number; y: number }> {
   const startX = 68;
@@ -64,10 +75,9 @@ function buildTrailCoordinates(totalStops: number): Array<{ x: number; y: number
   for (let i = 0; i < totalStops; i++) {
     const t = totalStops <= 1 ? 0 : i / (totalStops - 1);
     const x = Math.round(startX + (endX - startX) * t);
-    // Gentle organic climbing curve with a scenic ridge dip before the bright summit
-    const baseClimb = 156 - t * 92;
-    const ridgeWave = Math.sin(t * Math.PI * 2.15) * 14 * (1 - t * 0.45);
-    const y = Math.round(Math.max(54, Math.min(162, baseClimb - ridgeWave)));
+    const baseClimb = 166 - t * 98;
+    const ridgeWave = Math.sin(t * Math.PI * 2.1) * 14 * (1 - t * 0.42);
+    const y = Math.round(Math.max(56, Math.min(172, baseClimb - ridgeWave)));
     coords.push({ x, y });
   }
   return coords;
@@ -96,7 +106,7 @@ export default function MountainTrailStage({
   onPrepareTry,
   onSubmitTryPredict,
   onSubmitTryRewrite,
-  onFoldIntoThought,
+  onOpenThoughtEditor,
   onTriggerChushan,
 }: Props) {
   const comparisons = exploration.answerComparisons || [];
@@ -121,24 +131,21 @@ export default function MountainTrailStage({
         } => Boolean(entry),
       );
 
-    // Ensure spotlight answers are always included within the <= 6 trail cap
     const spotlights = matched.filter((m) => m.comparison.spotlight);
     const ordinary = matched.filter((m) => !m.comparison.spotlight);
-    const chosen: typeof matched = [];
-    // Weave ordinary approach stops with spotlight forks on the upper ridge for dramatic pacing
     const ordinaryCap = Math.max(0, MAX_TRAIL_ANSWERS - spotlights.length);
     const pickedOrdinary = ordinary.slice(0, ordinaryCap);
     const firstHalfOrd = pickedOrdinary.slice(0, Math.ceil(pickedOrdinary.length / 2));
     const secondHalfOrd = pickedOrdinary.slice(Math.ceil(pickedOrdinary.length / 2));
 
-    chosen.push(...firstHalfOrd);
+    const chosen: typeof matched = [...firstHalfOrd];
     if (spotlights[0]) chosen.push(spotlights[0]);
     chosen.push(...secondHalfOrd);
     for (const extraSpot of spotlights.slice(1)) {
       if (chosen.length < MAX_TRAIL_ANSWERS) chosen.push(extraSpot);
     }
 
-    const total = chosen.length + 2; // start + answer stops + summit
+    const total = chosen.length + 2;
     const coords = buildTrailCoordinates(total);
 
     const result: TrailStop[] = [
@@ -177,27 +184,67 @@ export default function MountainTrailStage({
     return result;
   }, [exploration.zhihuAnswers, comparisons]);
 
+  const persistKey = `jinshan:trail:${exploration.id}`;
   const [stepIdx, setStepIdx] = useState(0);
   const [visitedIds, setVisitedIds] = useState<string[]>(["start"]);
   const [isWalking, setIsWalking] = useState(false);
   const [stageTryOpenUrl, setStageTryOpenUrl] = useState<string | null>(null);
   const [localTryError, setLocalTryError] = useState("");
-  const walkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [dragNudgePx, setDragNudgePx] = useState(0);
 
-  // Reset cleanly when switching explorations or when stop count shrinks
+  const walkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const gestureRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    lockedAxis: "none" | "horizontal" | "vertical";
+  } | null>(null);
+
+  // State restoration per exploration (zero task-resumption latency)
   useEffect(() => {
-    setStepIdx(0);
-    setVisitedIds(["start"]);
     setStageTryOpenUrl(null);
     setLocalTryError("");
     setIsWalking(false);
-  }, [exploration.id]);
+    setDragNudgePx(0);
+    try {
+      const raw = window.sessionStorage.getItem(persistKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          stepIdx?: number;
+          visitedIds?: string[];
+        };
+        if (typeof parsed.stepIdx === "number" && parsed.stepIdx >= 0) {
+          setStepIdx(parsed.stepIdx);
+        } else {
+          setStepIdx(0);
+        }
+        if (Array.isArray(parsed.visitedIds) && parsed.visitedIds.length > 0) {
+          setVisitedIds(parsed.visitedIds);
+        } else {
+          setVisitedIds(["start"]);
+        }
+        return;
+      }
+    } catch {}
+    setStepIdx(0);
+    setVisitedIds(["start"]);
+  }, [exploration.id, persistKey]);
 
   useEffect(() => {
-    if (stepIdx >= stops.length) {
-      setStepIdx(Math.max(0, stops.length - 1));
+    if (stepIdx >= stops.length && stops.length > 0) {
+      setStepIdx(stops.length - 1);
     }
   }, [stops.length, stepIdx]);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        persistKey,
+        JSON.stringify({ stepIdx, visitedIds }),
+      );
+    } catch {}
+  }, [persistKey, stepIdx, visitedIds]);
 
   useEffect(() => {
     return () => {
@@ -205,27 +252,43 @@ export default function MountainTrailStage({
     };
   }, []);
 
-  if (stops.length < 3) return null; // Need at least 1 real compared answer
+  if (stops.length < 3) return null;
 
   const activeStop = stops[Math.min(stepIdx, stops.length - 1)];
-  const progressRatio = stops.length <= 1 ? 0 : stepIdx / (stops.length - 1);
-  const isSummit = activeStop.kind === "summit";
-  const isSpotlightStop =
-    activeStop.kind === "answer" && activeStop.comparison.spotlight;
-
-  const fullPathD = buildSmoothPath(stops);
-  const walkedPathD = buildSmoothPath(stops.slice(0, stepIdx + 1));
-
+  const answerStops = stops.filter(
+    (s): s is Extract<TrailStop, { kind: "answer" }> => s.kind === "answer",
+  );
+  const spotlightStops = answerStops.filter((s) => s.comparison.spotlight);
   const triedUrls = new Set(
     inlineTries.filter((t) => Boolean(t.completedAt)).map((t) => t.answerUrl),
-  );
-  const spotlightStops = stops.filter(
-    (s): s is Extract<TrailStop, { kind: "answer" }> =>
-      s.kind === "answer" && s.comparison.spotlight,
   );
   const completedSpotlights = spotlightStops.filter((s) =>
     triedUrls.has(s.answer.url),
   ).length;
+
+  // D-046 Causal Honesty: exact visited tracking & cognitive-shift-gated sunrise!
+  const honesty = evaluateTrailHonesty({
+    answerStopIds: answerStops.map((s) => s.id),
+    visitedIds,
+    completedSpotlightCount: completedSpotlights,
+    thoughtRevisionCount: revisions.length,
+  });
+
+  const isSummit = activeStop.kind === "summit";
+  const isBrightSummit = isSummit && honesty.hasGenuineCognitiveShift;
+  const isSpotlightStop =
+    activeStop.kind === "answer" && activeStop.comparison.spotlight;
+
+  // Sky clarity reflects real visited exploration + genuine shift, NEVER skipped jumps
+  const genuineClarity =
+    (honesty.visitedAnswerCount / Math.max(1, honesty.totalAnswerCount)) * 0.55 +
+    (honesty.hasGenuineCognitiveShift ? 0.45 : 0);
+
+  const fullPathD = buildSmoothPath(stops);
+  const contiguousPathD =
+    honesty.contiguousVisitedEnd > 0
+      ? buildSmoothPath(stops.slice(0, honesty.contiguousVisitedEnd + 1))
+      : "";
 
   function goToStep(nextIdx: number) {
     const clamped = Math.max(0, Math.min(stops.length - 1, nextIdx));
@@ -240,12 +303,76 @@ export default function MountainTrailStage({
       if (target.kind !== "answer" || stageTryOpenUrl !== target.answer.url) {
         setStageTryOpenUrl(null);
       }
+      if (target.kind === "summit" && honesty.hasGenuineCognitiveShift) {
+        triggerSubtleHaptic(12);
+      } else {
+        triggerSubtleHaptic(6);
+      }
     }
     setIsWalking(true);
     if (walkTimerRef.current) clearTimeout(walkTimerRef.current);
     walkTimerRef.current = setTimeout(() => {
       setIsWalking(false);
-    }, 580);
+    }, 560);
+  }
+
+  // Pointer-captured horizontal swipe with touch tolerance, vertical scroll disambiguation & rubber-band resistance
+  function handleCanvasPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if ((e.target as HTMLElement).closest("button")) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    gestureRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lockedAxis: "none",
+    };
+  }
+
+  function handleCanvasPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const g = gestureRef.current;
+    if (!g || !g.active || g.pointerId !== e.pointerId) return;
+    const dx = e.clientX - g.startX;
+    const dy = e.clientY - g.startY;
+    if (g.lockedAxis === "none") {
+      if (Math.hypot(dx, dy) < SWIPE_DEADZONE_PX) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.35) {
+        g.lockedAxis = "horizontal";
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {}
+      } else {
+        g.lockedAxis = "vertical";
+        return;
+      }
+    }
+    if (g.lockedAxis === "horizontal") {
+      const resistance = Math.min(24, Math.log1p(Math.abs(dx)) * 6.2);
+      setDragNudgePx(Math.sign(dx) * resistance);
+    }
+  }
+
+  function finishCanvasGesture(
+    e: React.PointerEvent<HTMLDivElement>,
+    cancelled: boolean,
+  ) {
+    const g = gestureRef.current;
+    if (!g || !g.active || g.pointerId !== e.pointerId) return;
+    const dx = e.clientX - g.startX;
+    const wasHorizontal = g.lockedAxis === "horizontal";
+    gestureRef.current = null;
+    setDragNudgePx(0);
+    if (wasHorizontal) {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {}
+      if (!cancelled && Math.abs(dx) >= SWIPE_COMMIT_PX) {
+        // Swipe left -> advance forward along trail; swipe right -> step back
+        goToStep(dx < 0 ? stepIdx + 1 : stepIdx - 1);
+      }
+    }
   }
 
   async function handleOpenStageTry(answerUrl: string) {
@@ -267,10 +394,10 @@ export default function MountainTrailStage({
     }
   }
 
-  // Choose the 4-state official Liu Kanshan motion sprite
+  // Honest 4-state Liu Kanshan sprite (waves at summit ONLY after genuine cognitive shift!)
   const kanshanSprite = isWalking
     ? "/kanshan/walk.gif"
-    : isSummit
+    : isBrightSummit
       ? "/kanshan/wave.gif"
       : isSpotlightStop
         ? "/kanshan/laptop.gif"
@@ -278,8 +405,8 @@ export default function MountainTrailStage({
 
   const kanshanAlt = isWalking
     ? "刘看山正在山路上行走"
-    : isSummit
-      ? "刘看山在山顶挥手庆祝出山"
+    : isBrightSummit
+      ? "刘看山在晨光中挥手迎接出山"
       : isSpotlightStop
         ? "刘看山停下来提醒关键分歧"
         : "刘看山陪伴看山";
@@ -290,12 +417,17 @@ export default function MountainTrailStage({
       : null;
 
   const spriteLeftPct = (activeStop.x / 720) * 100;
-  const spriteTopPct = (activeStop.y / 210) * 100;
-  const answerStopCount = stops.length - 2;
+  const spriteTopPct = (activeStop.y / 224) * 100;
+  const firstUnverifiedSpotlightIdx = stops.findIndex(
+    (s) =>
+      s.kind === "answer" &&
+      s.comparison.spotlight &&
+      !triedUrls.has(s.answer.url),
+  );
 
   return (
     <section
-      className={`js-card js-trail-card ${isSummit ? "is-summit" : ""}`}
+      className={`js-card js-trail-card ${isBrightSummit ? "is-summit" : ""}`}
       aria-label="刘看山进山步道"
       tabIndex={0}
       onKeyDown={(e) => {
@@ -318,133 +450,177 @@ export default function MountainTrailStage({
       <div className="js-trail-head">
         <div className="js-trail-head-left">
           <span className="js-trail-kicker">
-            {isSummit
+            {isBrightSummit
               ? "出山 · 一片光明"
-              : stepIdx === 0
-                ? "进山步道"
-                : isSpotlightStop
-                  ? "山脊岔口 · 值得停步"
-                  : `进山途中 · 第 ${stepIdx}/${answerStopCount} 处观点`}
+              : isSummit
+                ? "出山路口 · 晨光未启"
+                : stepIdx === 0
+                  ? "进山步道 · 观点导航"
+                  : isSpotlightStop
+                    ? "山脊岔口 · 值得停步"
+                    : `观点路标 · ${activeStop.label}`}
           </span>
           <span className="js-muted js-num" style={{ fontSize: 13 }}>
-            {spotlightStops.length > 0
-              ? `已挑出 ${spotlightStops.length} 处最值得检验的分歧 · 下方回答随时可自由阅读`
-              : `共 ${answerStopCount} 处真实观点路标 · 随时可跳点或跳过`}
+            已浏览 {honesty.visitedAnswerCount}/{honesty.totalAnswerCount} 处观点
+            {completedSpotlights > 0 ? ` · 已验证 ${completedSpotlights} 处分歧` : ""}
+            {revisions.length >= 2 ? ` · 已修订想法 ${revisions.length - 1} 次` : ""}
           </span>
         </div>
-        <div className="js-trail-step-pills js-num" aria-hidden="true">
+        <div className="js-trail-step-pills js-num" title="已浏览的观点数">
           <span>
-            {stepIdx}/{stops.length - 1}
+            {honesty.visitedAnswerCount}/{honesty.totalAnswerCount}
           </span>
         </div>
       </div>
 
-      {/* Animated SVG Mountain Landscape + 4-State Liu Kanshan Sprite */}
-      <div className={`js-trail-canvas ${isSummit ? "is-bright" : ""}`}>
+      {/* Layered Ink-Wash (Shanshui) SVG Landscape + Pointer-Captured Swipe Surface */}
+      <div
+        className={`js-trail-canvas ${isBrightSummit ? "is-bright" : ""}`}
+        onPointerDown={handleCanvasPointerDown}
+        onPointerMove={handleCanvasPointerMove}
+        onPointerUp={(e) => finishCanvasGesture(e, false)}
+        onPointerCancel={(e) => finishCanvasGesture(e, true)}
+      >
         <svg
           className="js-trail-svg"
-          viewBox="0 0 720 210"
+          viewBox="0 0 720 224"
           preserveAspectRatio="none"
           aria-hidden="true"
         >
           <defs>
             <linearGradient id="jsSkyMist" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={isSummit ? "#DDF0FF" : "#EAF3FF"} />
-              <stop offset="65%" stopColor={isSummit ? "#FFF5DE" : "#F5F9FF"} />
-              <stop offset="100%" stopColor="#FFFFFF" />
-            </linearGradient>
-            <radialGradient id="jsSunriseGlow" cx="88%" cy="22%" r="42%">
               <stop
                 offset="0%"
-                stopColor="#FFE599"
-                stopOpacity={isSummit ? 0.85 : 0.14 + progressRatio * 0.25}
+                stopColor={isBrightSummit ? "#D4ECFF" : "#E6F0FD"}
               />
               <stop
-                offset="55%"
-                stopColor="#FFD27D"
-                stopOpacity={isSummit ? 0.32 : 0.04}
+                offset="60%"
+                stopColor={isBrightSummit ? "#FFF4DB" : "#F3F8FF"}
+              />
+              <stop offset="100%" stopColor="#FFFFFF" />
+            </linearGradient>
+            <radialGradient id="jsSunriseGlow" cx="89%" cy="22%" r="48%">
+              <stop
+                offset="0%"
+                stopColor="#FFE18C"
+                stopOpacity={isBrightSummit ? 0.92 : 0.08 + genuineClarity * 0.24}
+              />
+              <stop
+                offset="52%"
+                stopColor="#FFD07B"
+                stopOpacity={isBrightSummit ? 0.36 : 0.03}
               />
               <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
             </radialGradient>
-            <linearGradient id="jsMountainFar" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={isSummit ? "#B7D9FF" : "#C9E0FF"} />
-              <stop offset="100%" stopColor="#EEF5FF" />
+            <linearGradient id="jsShanshuiFar" x1="0" y1="0" x2="0" y2="1">
+              <stop
+                offset="0%"
+                stopColor={isBrightSummit ? "#BBD8FB" : "#CDDEF6"}
+              />
+              <stop offset="100%" stopColor="#EFF5FC" />
             </linearGradient>
-            <linearGradient id="jsMountainNear" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={isSummit ? "#9BC7FF" : "#B4D4FF"} />
-              <stop offset="100%" stopColor="#F5F9FF" />
+            <linearGradient id="jsShanshuiMid" x1="0" y1="0" x2="0" y2="1">
+              <stop
+                offset="0%"
+                stopColor={isBrightSummit ? "#9EC8FB" : "#B2CFF7"}
+              />
+              <stop offset="100%" stopColor="#F2F7FE" />
+            </linearGradient>
+            <linearGradient id="jsShanshuiNear" x1="0" y1="0" x2="0" y2="1">
+              <stop
+                offset="0%"
+                stopColor={isBrightSummit ? "#84BAFA" : "#9CC2F6"}
+                stopOpacity="0.62"
+              />
+              <stop offset="100%" stopColor="#F7FAFE" stopOpacity="0.96" />
             </linearGradient>
           </defs>
 
-          {/* Dynamic Sky & Sunrise Atmosphere */}
-          <rect x="0" y="0" width="720" height="210" fill="url(#jsSkyMist)" />
-          <rect x="0" y="0" width="720" height="210" fill="url(#jsSunriseGlow)" />
+          {/* Dynamic Atmospheric Sky */}
+          <rect x="0" y="0" width="720" height="224" fill="url(#jsSkyMist)" />
+          <rect x="0" y="0" width="720" height="224" fill="url(#jsSunriseGlow)" />
 
-          {/* Rising Sun Disc (softly appears as user approaches summit) */}
+          {/* Subtle Golden Dawn Rays (appear ONLY on genuine cognitive-shift summit) */}
+          <g opacity={isBrightSummit ? 0.42 : 0} className="js-trail-rays">
+            <polygon points="646,48 525,0 578,0" fill="#FFE8A6" />
+            <polygon points="646,48 612,0 662,0" fill="#FFE8A6" />
+            <polygon points="646,48 720,0 720,38" fill="#FFE8A6" />
+            <polygon points="646,48 455,48 475,20" fill="#FFE8A6" opacity="0.55" />
+          </g>
+
+          {/* Sun Disc */}
           <circle
             cx="646"
-            cy="46"
-            r={isSummit ? 24 : 16}
-            fill="#FFE28A"
-            opacity={isSummit ? 0.92 : 0.18 + progressRatio * 0.32}
+            cy="48"
+            r={isBrightSummit ? 25 : 15}
+            fill="#FFE185"
+            opacity={isBrightSummit ? 0.96 : 0.14 + genuineClarity * 0.28}
             className="js-trail-sun"
           />
 
-          {/* Subtle Drifting Mountain Mist (fades away into clarity at summit) */}
+          {/* Layered Organic Mountain Mist (clears honestly with genuine exploration) */}
           <g
-            opacity={Math.max(0.06, 0.72 - progressRatio * 0.66)}
+            opacity={
+              isBrightSummit ? 0.08 : Math.max(0.18, 0.78 - genuineClarity * 0.56)
+            }
             className="js-trail-mist"
           >
-            <ellipse cx="180" cy="58" rx="74" ry="15" fill="#FFFFFF" opacity="0.72" />
-            <ellipse cx="395" cy="44" rx="88" ry="14" fill="#FFFFFF" opacity="0.62" />
-            <ellipse cx="530" cy="72" rx="64" ry="12" fill="#FFFFFF" opacity="0.55" />
+            <ellipse cx="165" cy="60" rx="82" ry="15" fill="#FFFFFF" opacity="0.78" />
+            <ellipse cx="385" cy="46" rx="96" ry="15" fill="#FFFFFF" opacity="0.68" />
+            <ellipse cx="555" cy="74" rx="70" ry="13" fill="#FFFFFF" opacity="0.58" />
           </g>
 
-          {/* Far Mountain Silhouette */}
+          {/* Shanshui Ink-Wash Ridge Layer 1 (Far Atmospheric Peaks) */}
           <path
-            d="M 0 185 L 95 122 L 195 148 L 315 88 L 430 130 L 548 70 L 660 54 L 720 74 L 720 210 L 0 210 Z"
-            fill="url(#jsMountainFar)"
-            opacity="0.7"
+            d="M 0 182 C 70 132, 130 112, 198 138 C 258 160, 305 84, 372 94 C 435 104, 488 122, 545 78 C 598 38, 662 46, 720 74 L 720 224 L 0 224 Z"
+            fill="url(#jsShanshuiFar)"
+            opacity="0.72"
           />
 
-          {/* Near Mountain Silhouette */}
+          {/* Shanshui Ink-Wash Ridge Layer 2 (Mid Slopes) */}
           <path
-            d="M 0 198 L 76 154 L 188 140 L 296 116 L 408 112 L 516 94 L 648 64 L 720 82 L 720 210 L 0 210 Z"
-            fill="url(#jsMountainNear)"
-            opacity="0.88"
+            d="M 0 198 C 68 156, 138 148, 212 138 C 288 128, 342 106, 422 114 C 492 122, 560 88, 646 66 C 680 58, 704 68, 720 82 L 720 224 L 0 224 Z"
+            fill="url(#jsShanshuiMid)"
+            opacity="0.86"
+          />
+
+          {/* Shanshui Ink-Wash Ridge Layer 3 (Foreground Contour) */}
+          <path
+            d="M 0 212 C 95 178, 175 184, 272 162 C 378 138, 466 154, 578 118 C 642 98, 686 106, 720 118 L 720 224 L 0 224 Z"
+            fill="url(#jsShanshuiNear)"
           />
 
           {/* Full Unwalked Dotted Trail */}
           <path
             d={fullPathD}
             fill="none"
-            stroke="#94BAEE"
-            strokeWidth="3"
+            stroke="#8FB6EA"
+            strokeWidth="2.8"
             strokeDasharray="6 6"
             strokeLinecap="round"
           />
 
-          {/* Walked Illuminated Solid Trail */}
-          {stepIdx > 0 && (
+          {/* Honestly Walked Contiguous Solid Trail (never fakes skipped segments!) */}
+          {contiguousPathD && (
             <path
-              d={walkedPathD}
+              d={contiguousPathD}
               fill="none"
-              stroke={isSummit ? "#0066FF" : "#0066FF"}
+              stroke="#0066FF"
               strokeWidth="3.5"
               strokeLinecap="round"
             />
           )}
         </svg>
 
-        {/* Interactive Waypoint Buttons Positioned Exactly on Trail Coordinates */}
+        {/* Interactive Waypoint Buttons */}
         {stops.map((stop, idx) => {
           const isActive = idx === stepIdx;
-          const isVisited = idx <= stepIdx || visitedIds.includes(stop.id);
+          const isVisited = visitedIds.includes(stop.id);
           const isSpot = stop.kind === "answer" && stop.comparison.spotlight;
           const isTried =
             stop.kind === "answer" && triedUrls.has(stop.answer.url);
           const left = `${(stop.x / 720) * 100}%`;
-          const top = `${(stop.y / 210) * 100}%`;
+          const top = `${(stop.y / 224) * 100}%`;
 
           return (
             <button
@@ -458,6 +634,9 @@ export default function MountainTrailStage({
                 isSpot ? "is-spotlight" : "",
                 isTried ? "is-tried" : "",
                 stop.kind === "summit" ? "is-summit-node" : "",
+                stop.kind === "summit" && honesty.hasGenuineCognitiveShift
+                  ? "is-summit-ready"
+                  : "",
               ]
                 .filter(Boolean)
                 .join(" ")}
@@ -474,11 +653,11 @@ export default function MountainTrailStage({
           );
         })}
 
-        {/* Animated 4-State Official Liu Kanshan Walking Sprite */}
+        {/* Animated 4-State Official Liu Kanshan Walking Sprite with Rubber-Band Nudge */}
         <div
-          className={`js-trail-walker ${isWalking ? "is-walking" : ""} ${isSummit ? "is-celebrating" : ""}`}
+          className={`js-trail-walker ${isWalking ? "is-walking" : ""} ${isBrightSummit ? "is-celebrating" : ""}`}
           style={{
-            left: `${spriteLeftPct}%`,
+            left: `calc(${spriteLeftPct}% + ${dragNudgePx}px)`,
             top: `${spriteTopPct}%`,
           }}
           aria-hidden="true"
@@ -487,14 +666,14 @@ export default function MountainTrailStage({
         </div>
       </div>
 
-      {/* Contextual Story Dock Beneath the Mountain (Zero Quiz Spam!) */}
+      {/* Contextual Story Dock Beneath the Mountain */}
       <div className="js-trail-dock">
-        {/* START STOP: Overview & Vision Coverage */}
+        {/* START STOP */}
         {activeStop.kind === "start" && (
           <div className="js-trail-panel">
             <p className="js-trail-speech">
               {synthesis?.synthesisLine ||
-                "已经把下方知乎回答对照到你的想法上了，跟着刘看山沿着山路走一圈，看看哪些视角最值得停下来想。"}
+                "已经把下方知乎回答对照到你的想法上了。可以跟着刘看山沿着山路逐个看观点，也可以随时自由浏览下方回答。"}
             </p>
 
             {synthesis &&
@@ -533,13 +712,13 @@ export default function MountainTrailStage({
                 跟着刘看山进山走一走 →
               </button>
               <span className="js-muted" style={{ fontSize: 13 }}>
-                点山上任意路标也能直接跳转
+                点山上路标、左右滑动山景或按方向键都可切换
               </span>
             </div>
           </div>
         )}
 
-        {/* ANSWER STOP: Ordinary Light Glide OR Spotlight Blind-Spot Fork */}
+        {/* ANSWER STOP: Complete AI Digest + Auto-Expanding Handoff to Full Answer Below */}
         {activeStop.kind === "answer" && (
           <div
             className={`js-trail-panel ${activeStop.comparison.spotlight ? "is-fork" : ""}`}
@@ -572,10 +751,12 @@ export default function MountainTrailStage({
                   {activeStop.comparison.tensionQuestion ||
                     activeStop.comparison.line}
                 </p>
-                <p className="js-trail-excerpt">
-                  「{activeStop.answer.summary.slice(0, 118)}
-                  {activeStop.answer.summary.length > 118 ? "……" : ""}」
-                </p>
+                <div className="js-digest-box">
+                  <span className="js-digest-badge">要点摘要</span>
+                  <p className="js-digest-text">
+                    {activeStop.comparison.answerDigest}
+                  </p>
+                </div>
 
                 <div className="js-trail-controls">
                   <button
@@ -595,15 +776,17 @@ export default function MountainTrailStage({
                     onClick={() => goToStep(stepIdx + 1)}
                   >
                     {stepIdx === stops.length - 2
-                      ? "记下了，继续出山 →"
-                      : "记下了，继续往前走 →"}
+                      ? "先记下，去出山路口 →"
+                      : "先记下，继续往前走 →"}
                   </button>
                   <button
                     type="button"
                     className="js-text-btn"
-                    onClick={() => onSelectAnswerInStream(activeStop.answer.url)}
+                    onClick={() =>
+                      onSelectAnswerInStream(activeStop.answer.url, true)
+                    }
                   >
-                    定位下方原回答 ↓
+                    查看下方完整回答 ↓
                   </button>
                 </div>
 
@@ -645,9 +828,7 @@ export default function MountainTrailStage({
                           );
                         }
                       }}
-                      onUpdateMyThought={(addition) =>
-                        onFoldIntoThought(addition)
-                      }
+                      onUpdateMyThought={(cue) => onOpenThoughtEditor(cue)}
                     />
                   </div>
                 )}
@@ -657,10 +838,12 @@ export default function MountainTrailStage({
                 <p className="js-trail-speech">
                   {activeStop.comparison.trailCue} — {activeStop.comparison.line}
                 </p>
-                <p className="js-trail-excerpt">
-                  「{activeStop.answer.summary.slice(0, 108)}
-                  {activeStop.answer.summary.length > 108 ? "……" : ""}」
-                </p>
+                <div className="js-digest-box">
+                  <span className="js-digest-badge">要点摘要</span>
+                  <p className="js-digest-text">
+                    {activeStop.comparison.answerDigest}
+                  </p>
+                </div>
                 <div className="js-trail-controls">
                   {stepIdx > 0 && (
                     <button
@@ -677,15 +860,17 @@ export default function MountainTrailStage({
                     onClick={() => goToStep(stepIdx + 1)}
                   >
                     {stepIdx === stops.length - 2
-                      ? "翻过山脊，准备出山 →"
+                      ? "走到出山路口 →"
                       : "继续往前走 →"}
                   </button>
                   <button
                     type="button"
                     className="js-text-btn"
-                    onClick={() => onSelectAnswerInStream(activeStop.answer.url)}
+                    onClick={() =>
+                      onSelectAnswerInStream(activeStop.answer.url, true)
+                    }
                   >
-                    定位下方原回答 ↓
+                    查看下方完整回答 ↓
                   </button>
                 </div>
               </>
@@ -693,79 +878,126 @@ export default function MountainTrailStage({
           </div>
         )}
 
-        {/* SUMMIT STOP: Bright Clearing 「出山 · 一片光明」 Summary */}
+        {/* SUMMIT STOP: Honest Cognitive-Shift Gate (Bright Dawn ONLY After Genuine Shift!) */}
         {activeStop.kind === "summit" && (
-          <div className="js-trail-panel is-summit-panel">
-            <div className="js-summit-headline">
-              <strong>翻过山脊，视野已经打开了</strong>
-              <span className="js-muted js-num">
-                走完 {answerStopCount} 处知乎观点
-                {completedSpotlights > 0
-                  ? ` · 亲手验证了 ${completedSpotlights} 处关键分歧`
-                  : ""}
-              </span>
-            </div>
-
-            <div className="js-summit-grid">
-              <div className="js-summit-col">
-                <span className="js-label">
-                  {revisions.length >= 2 ? "你现在的想法" : "你出发时的想法"}
-                </span>
-                <p className="js-summit-text">
-                  {latestThoughtText(exploration)}
-                </p>
-              </div>
-              {spotlightStops.length > 0 && (
-                <div className="js-summit-col">
-                  <span className="js-label">山路上重点核对的盲区</span>
-                  <ul className="js-summit-list">
-                    {spotlightStops.map((s) => {
-                      const done = triedUrls.has(s.answer.url);
-                      return (
-                        <li key={s.id}>
-                          <span
-                            className={`js-summit-check ${done ? "is-done" : ""}`}
-                          >
-                            {done ? "✓" : "·"}
-                          </span>
-                          <span>
-                            <strong>{s.comparison.angleTag}</strong>：
-                            {s.comparison.line}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
+          <div
+            className={`js-trail-panel ${isBrightSummit ? "is-summit-panel" : "is-summit-mist"}`}
+          >
+            {isBrightSummit ? (
+              <>
+                <div className="js-summit-headline">
+                  <strong>你已经把自己的想法往前推了一步</strong>
+                  <span className="js-muted js-num">
+                    浏览了 {honesty.visitedAnswerCount}/{honesty.totalAnswerCount} 处观点
+                    {completedSpotlights > 0
+                      ? ` · 亲手验证 ${completedSpotlights} 处分歧`
+                      : ""}
+                    {revisions.length >= 2
+                      ? ` · 修订想法 ${revisions.length - 1} 次`
+                      : ""}
+                  </span>
                 </div>
-              )}
-            </div>
 
-            <div className="js-trail-controls">
-              <button
-                type="button"
-                className="js-btn js-btn-primary"
-                disabled={loadingChushan}
-                onClick={() => void onTriggerChushan()}
-              >
-                {loadingChushan
-                  ? "正在寻找适合你的知乎新问题……"
-                  : "出山 · 试答一道知乎新问题 →"}
-              </button>
-              <button
-                type="button"
-                className="js-btn js-btn-soft"
-                onClick={() => onFoldIntoThought(null)}
-              >
-                顺手完善我的想法 ↑
-              </button>
-              <button
-                type="button"
-                className="js-text-btn"
-                onClick={() => goToStep(0)}
-              >
-                重新走一遍
-              </button>
-            </div>
+                <div className="js-summit-grid">
+                  <div className="js-summit-col">
+                    <span className="js-label">
+                      {revisions.length >= 2 ? "你修订后的想法" : "你当前的想法"}
+                    </span>
+                    <p className="js-summit-text">
+                      {latestThoughtText(exploration)}
+                    </p>
+                  </div>
+                  {spotlightStops.length > 0 && (
+                    <div className="js-summit-col">
+                      <span className="js-label">山路上重点核对的分歧</span>
+                      <ul className="js-summit-list">
+                        {spotlightStops.map((s) => {
+                          const done = triedUrls.has(s.answer.url);
+                          return (
+                            <li key={s.id}>
+                              <span
+                                className={`js-summit-check ${done ? "is-done" : ""}`}
+                              >
+                                {done ? "✓" : "·"}
+                              </span>
+                              <span>
+                                <strong>{s.comparison.angleTag}</strong>：
+                                {s.comparison.line}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                <div className="js-trail-controls">
+                  <button
+                    type="button"
+                    className="js-btn js-btn-primary"
+                    disabled={loadingChushan}
+                    onClick={() => void onTriggerChushan()}
+                  >
+                    {loadingChushan
+                      ? "正在筛选机制相通的新问题……"
+                      : "带着现在的想法，试答知乎新问题 →"}
+                  </button>
+                  <button
+                    type="button"
+                    className="js-btn js-btn-soft"
+                    onClick={() => onOpenThoughtEditor(null)}
+                  >
+                    继续修改我的想法 ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="js-text-btn"
+                    onClick={() => goToStep(0)}
+                  >
+                    回到起点
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="js-summit-headline">
+                  <strong>山顶还蒙着一层薄雾</strong>
+                  <span className="js-muted js-num">
+                    已浏览 {honesty.visitedAnswerCount}/{honesty.totalAnswerCount} 处观点 · 尚未验证分歧或修订想法
+                  </span>
+                </div>
+                <p className="js-trail-speech" style={{ color: "var(--js-ink-2)" }}>
+                  走到山顶本身并不等于想法发生了变化。挑一处山路上的琥珀色分歧点亲手试一下，或者用你自己的话修订顶部想法后，这里的晨光才会真正亮起来。
+                </p>
+                <div className="js-trail-controls">
+                  {firstUnverifiedSpotlightIdx > 0 && (
+                    <button
+                      type="button"
+                      className="js-btn js-btn-primary"
+                      onClick={() => goToStep(firstUnverifiedSpotlightIdx)}
+                    >
+                      去看看山脊上的核心分歧 →
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="js-btn js-btn-soft"
+                    onClick={() => onOpenThoughtEditor(null)}
+                  >
+                    用自己的话补充想法 ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="js-text-btn"
+                    disabled={loadingChushan}
+                    onClick={() => void onTriggerChushan()}
+                  >
+                    直接去看看相关新问题
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>
