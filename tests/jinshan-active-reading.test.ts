@@ -4,6 +4,7 @@ import {
   publicExploration,
   sanitizeAnswerComparisons,
   sanitizeZhihuAngles,
+  type AnswerComparison,
 } from "../src/domain/lever";
 import { LeverStore } from "../src/server/lever-store";
 import { Store } from "../src/server/store";
@@ -18,7 +19,11 @@ const testEnv = {
   ZHIHU_ACCESS_SECRET: "test-zhihu-secret",
 };
 
-function makeRunner(): ZhihuRunner {
+const LONG_RICH_EXCERPT =
+  "不能给整个房间降温，反而会让封闭房间越来越热。".repeat(18) +
+  "真正决定室内净温度变化的，是冰箱背面的冷凝散热端有没有和房间隔开。如果散热端留在同一间封闭屋子里，压缩机每消耗一度电，这部分电能最终也会全部转化为室内热能。";
+
+function makeRunner(options?: { delayAnswersMs?: number }): ZhihuRunner {
   return async (args) => {
     const cmd = args.slice(0, 2).join(" ");
     if (args[0] === "hot") {
@@ -34,9 +39,9 @@ function makeRunner(): ZhihuRunner {
               ThumbnailUrl: "",
             },
             {
-              Title: "一篇专栏文章应被过滤出问答流",
-              Url: "https://zhuanlan.zhihu.com/p/999888",
-              Summary: "",
+              Title: "一篇专栏文章应被过滤",
+              Url: "https://zhuanlan.zhihu.com/p/99887766",
+              Summary: "文章摘要",
               ThumbnailUrl: "",
             },
           ],
@@ -44,6 +49,9 @@ function makeRunner(): ZhihuRunner {
       });
     }
     if (cmd === "question answers") {
+      if (options?.delayAnswersMs) {
+        await new Promise((r) => setTimeout(r, options.delayAnswersMs));
+      }
       const offsetIdx = args.indexOf("--offset");
       const offset = offsetIdx >= 0 ? Number(args[offsetIdx + 1]) : 0;
       if (offset === 0) {
@@ -54,15 +62,15 @@ function makeRunner(): ZhihuRunner {
               {
                 Url: "https://www.zhihu.com/question/2089681005284176799/answer/1001",
                 ContentType: "answer",
-                Summary: "冰箱吸热的同时背面在放热，且压缩机耗电最终全留在同一间屋子里。",
+                Summary: "不能，冰箱背后一直在散热，且压缩机耗电全部变成室内热量。",
               },
               {
                 Url: "https://www.zhihu.com/question/2089681005284176799/answer/1002",
                 ContentType: "answer",
-                Summary: "唯一能让房间降温的前提，是把背面散热排到室外，类似空调室外机。",
+                Summary: "除非把冰箱背面的散热端放到室外，否则只会越开越热。",
               },
             ],
-            Paging: { IsEnd: false, NextOffset: 2 },
+            Paging: { IsEnd: false, NextOffset: 2, Totals: 3 },
           },
         });
       }
@@ -73,14 +81,46 @@ function makeRunner(): ZhihuRunner {
             {
               Url: "https://www.zhihu.com/question/2089681005284176799/answer/1003",
               ContentType: "answer",
-              Summary: "门口局部吹到冷风只是短时体感，整屋平均温度会缓慢上升。",
+              Summary: "第三条分页回答：密闭空间能量守恒，电能最终都变成热能。",
             },
           ],
-          Paging: { IsEnd: true, NextOffset: 3 },
+          Paging: { IsEnd: true, NextOffset: 3, Totals: 3 },
         },
       });
     }
     if (cmd === "search zhihu") {
+      const qIdx = args.indexOf("--query");
+      const query = qIdx >= 0 ? args[qIdx + 1] : "";
+      if (query.includes("冰箱")) {
+        return JSON.stringify({
+          Code: 0,
+          Data: {
+            Items: [
+              {
+                Title: "把冰箱门一直敞开，能不能给整个房间降温？ - 知乎",
+                ContentType: "Answer",
+                ContentID: "rich-1001",
+                ContentText: LONG_RICH_EXCERPT,
+                Url: "https://www.zhihu.com/question/2089681005284176799/answer/1001?utm_medium=openapi_platform",
+                VoteUpCount: 245,
+                AuthorName: "热力学观察者",
+                CommentInfoList: [
+                  { Content: "把热量搬运和能量守恒讲透了。" },
+                ],
+              },
+              {
+                Title: "为什么其他不相关问题不应混入？",
+                ContentType: "Answer",
+                ContentID: "other-q",
+                ContentText: "另一个问题的长回答，绝不能混进冰箱问题。",
+                Url: "https://www.zhihu.com/question/9999999999/answer/8888",
+                VoteUpCount: 500,
+                AuthorName: "无关答主",
+              },
+            ],
+          },
+        });
+      }
       return JSON.stringify({
         Code: 0,
         Data: {
@@ -130,44 +170,94 @@ function makeRunner(): ZhihuRunner {
   };
 }
 
-function makeGateway(): LeverModelGateway {
+function makeGateway(overrides?: {
+  onDesignInlineTry?: (input: Parameters<LeverModelGateway["designInlineTry"]>[0]) => void;
+  onCompareThought?: (input: Parameters<LeverModelGateway["compareThought"]>[0]) => void;
+  onReviewAttempt?: (input: Parameters<LeverModelGateway["reviewAttempt"]>[0]) => void;
+  failCompare?: boolean;
+  insufficientChushan?: boolean;
+  delayTryMs?: number;
+}): LeverModelGateway {
   return {
-    async compareThought() {
-      return [
-        {
-          answerUrl: "https://www.zhihu.com/question/2089681005284176799/answer/1001",
-          relation: "adds_premise",
-          line: "补上了你没算进来的背面散热与压缩机耗电发热。",
+    async compareThought(input) {
+      overrides?.onCompareThought?.(input);
+      if (overrides?.failCompare) {
+        throw Error("simulated compare provider failure");
+      }
+      const dynamic = input.answers.map((a, idx) => ({
+        answerUrl: a.url,
+        relation: (idx === 0 ? "adds_premise" : "deepens") as AnswerComparison["relation"],
+        angleTag: idx === 0 ? "背面散热边界" : "能量守恒",
+        line:
+          idx === 0
+            ? "补上了你没算进来的背面散热与压缩机耗电发热。"
+            : "进一步从封闭系统能量守恒解释为什么会变热。",
+        spotlight: idx === 0 && (input.maxSpotlights ?? 2) > 0,
+        tensionQuestion:
+          idx === 0 && (input.maxSpotlights ?? 2) > 0
+            ? "如果把冰箱背面散热端放到窗外，其他条件不变，房间会怎样？"
+            : null,
+        trailCue:
+          idx === 0
+            ? "等等，这里补上了你没算进来的散热端条件"
+            : "这条顺着你的思路多往前推了一步",
+      }));
+      return {
+        comparisons: [
+          ...dynamic,
+          {
+            answerUrl: "https://www.zhihu.com/question/2089681005284176799/answer/9999",
+            relation: "contrasts",
+            angleTag: "伪造",
+            line: "伪造的回答链接，必须被严格剔除。",
+            spotlight: true,
+            tensionQuestion: "不应出现的伪造问题",
+            trailCue: "伪造提示",
+          },
+        ],
+        synthesis: {
+          coveredAngles: ["正面冷气直觉"],
+          missingAngles: ["背面散热端位置", "压缩机耗电产热"],
+          synthesisLine: "你关注到了正面制冷，高赞回答重点补上了背面散热与封闭空间边界。",
         },
-        {
-          answerUrl: "https://www.zhihu.com/question/2089681005284176799/answer/9999",
-          relation: "contrasts",
-          line: "伪造的回答链接，必须被严格剔除。",
-        },
-      ];
+      };
     },
-    async designInlineTry() {
+    async designInlineTry(input) {
+      overrides?.onDesignInlineTry?.(input);
+      if (overrides?.delayTryMs) {
+        await new Promise((r) => setTimeout(r, overrides.delayTryMs));
+      }
       return {
         mode: "predict_verify",
-        prompt: "如果把冰箱背面散热端放到窗外，其他条件不变，房间会怎样？",
+        userPremise: "冷气吹出能让房间凉快",
+        shiftCondition: "把冰箱背面散热端放到窗外",
+        prompt:
+          input.comparison?.tensionQuestion ||
+          "如果把冰箱背面散热端放到窗外，其他条件不变，房间会怎样？",
         options: [
           {
             id: "cool",
             label: "房间有可能整体降温",
+            stance: "flip",
             outcome: "抓住了散热边界这个关键前提。",
             explanation: "热量不再排回屋内，冰箱就相当于一台简陋的穿墙空调。",
+            suggestedAddition: "只有把散热端隔到室外，房间才可能整体降温",
           },
           {
             id: "same",
             label: "还是会升温",
+            stance: "hold",
             outcome: "散热移到窗外后，情况其实反过来了。",
             explanation: "此时热端不再加热房间，屋内热量能被持续搬运出去。",
+            suggestedAddition: "散热端位置决定了热量是留在屋内还是排出屋外",
           },
           {
             id: "unsure",
             label: "还不确定",
+            stance: "unsure",
             outcome: "沿着热量去向看就很清楚。",
             explanation: "热端在室外时，室内只剩吸热端，房间整体温度会下降。",
+            suggestedAddition: null,
           },
         ],
         boundaryNote: "不考虑门窗漏风与室外高温倒灌。",
@@ -181,7 +271,18 @@ function makeGateway(): LeverModelGateway {
       };
     },
     async distillChushanInsight() {
+      if (overrides?.insufficientChushan) {
+        return {
+          evidenceSufficient: false,
+          insufficientReason:
+            "目前只有一句初步猜测，先挑山路上的分歧点试一下再出山会更准。",
+          demonstratedInsight: "",
+          answerableQueries: [],
+        };
+      }
       return {
+        evidenceSufficient: true,
+        insufficientReason: null,
         demonstratedInsight: "判断制冷设备能否给整屋降温，要看热量有没有排到房间之外。",
         answerableQueries: ["空调室外机 房间 降温", "移动空调 排热管"],
       };
@@ -198,7 +299,8 @@ function makeGateway(): LeverModelGateway {
         reason: "你刚才已经理清了热量必须排出封闭空间的边界。",
       }));
     },
-    async reviewAttempt() {
+    async reviewAttempt(input) {
+      overrides?.onReviewAttempt?.(input);
       return {
         verdict: "applied",
         quotedUserText: ["热量排到窗外"],
@@ -210,12 +312,15 @@ function makeGateway(): LeverModelGateway {
   };
 }
 
-describe("Jinshan Active Reading Layer (D-043 & P0-1/2/3)", () => {
-  it("supports live Zhihu hot list, paginated answers, single evolving thought, and exact-URL 1-line comparison", async () => {
+describe("Jinshan Active Reading Layer & Mountain Trail Convergence (D-043 / D-045)", () => {
+  it("supports live Zhihu hot list, dual-source rich answer enrichment, pagination + loadMore auto-compare, and single evolving thought", async () => {
     const store = new LeverStore(":memory:");
     const usage = new Store(":memory:");
     const runner = makeRunner();
-    const gateway = makeGateway();
+    const compareBatches: number[] = [];
+    const gateway = makeGateway({
+      onCompareThought: (inp) => compareBatches.push(inp.answers.length),
+    });
 
     const hotRes = await leverAction(
       { type: "fetch_hot" },
@@ -244,7 +349,8 @@ describe("Jinshan Active Reading Layer (D-043 & P0-1/2/3)", () => {
     );
     const id = started.exploration!.id;
 
-    // Fetch first page + load more pagination
+    // Fetch first page -> enriched in-place from same-question search zhihu (600+ chars, author, votes, comments)
+    // and strictly excludes unrelated question 9999999999 (P0-2)
     const p1 = await leverAction(
       { type: "fetch_answers", id },
       store,
@@ -256,19 +362,14 @@ describe("Jinshan Active Reading Layer (D-043 & P0-1/2/3)", () => {
     assert.equal(p1.exploration!.zhihuAnswers.length, 2);
     assert.equal(p1.exploration!.answersIsEnd, false);
     assert.equal(p1.exploration!.answersNextOffset, 2);
+    const enriched = p1.exploration!.zhihuAnswers[0];
+    assert.equal(enriched.authorName, "热力学观察者");
+    assert.equal(enriched.voteUpCount, 245);
+    assert.equal(enriched.enrichedFromSearch, true);
+    assert.ok(enriched.summary.length > 460, "Rich search excerpt must preserve >460 chars");
+    assert.equal(enriched.commentSnippets?.[0], "把热量搬运和能量守恒讲透了。");
 
-    const p2 = await leverAction(
-      { type: "fetch_answers", id, loadMore: true },
-      store,
-      usage,
-      testEnv,
-      { gateway, zhihuRunner: runner },
-      "local",
-    );
-    assert.equal(p2.exploration!.zhihuAnswers.length, 3);
-    assert.equal(p2.exploration!.answersIsEnd, true);
-
-    // Save thought -> optimistic single evolving thought + P0-2 strict exact-URL comparison
+    // Save thought -> synthesis + exact-URL comparisons (fabricated 9999 stripped)
     const t1 = await leverAction(
       {
         type: "save_thought",
@@ -282,11 +383,29 @@ describe("Jinshan Active Reading Layer (D-043 & P0-1/2/3)", () => {
       "local",
     );
     assert.equal(t1.exploration!.thoughtRevisions!.length, 1);
-    assert.equal(
-      t1.exploration!.answerComparisons!.length,
-      1,
-      "Non-existent answerUrl must be stripped strictly (P0-2)",
+    assert.equal(t1.exploration!.answerComparisons!.length, 2);
+    assert.ok(t1.exploration!.thoughtSynthesis?.missingAngles.includes("背面散热端位置"));
+
+    // D-045 consistency fix: loadMore automatically generates comparison for the newly fetched 3rd answer!
+    const p2 = await leverAction(
+      { type: "fetch_answers", id, loadMore: true },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
     );
+    assert.equal(p2.exploration!.zhihuAnswers.length, 3);
+    assert.equal(p2.exploration!.answersIsEnd, true);
+    assert.equal(
+      p2.exploration!.answerComparisons!.length,
+      3,
+      "Newly loaded answers must automatically receive comparisons when a thought exists",
+    );
+    assert.ok(
+      p2.exploration!.answerComparisons!.some((c) => c.answerUrl.endsWith("/1003")),
+    );
+    assert.deepEqual(compareBatches, [2, 1]);
 
     // Revise the SAME single thought -> appends revision cleanly without creating a 2nd form
     const t2 = await leverAction(
@@ -308,11 +427,18 @@ describe("Jinshan Active Reading Layer (D-043 & P0-1/2/3)", () => {
     usage.close();
   });
 
-  it("P0-1: hides predict_verify outcome from client payload until user actually submits a prediction", async () => {
+  it("D-045 P0: forwards exact discovered comparison into designInlineTry, caps spotlights at <=2, and keeps privateReveals stripped (P0-1)", async () => {
     const store = new LeverStore(":memory:");
     const usage = new Store(":memory:");
     const runner = makeRunner();
-    const gateway = makeGateway();
+    const capturedComparisons: Array<
+      NonNullable<Parameters<LeverModelGateway["designInlineTry"]>[0]["comparison"]>
+    > = [];
+    const gateway = makeGateway({
+      onDesignInlineTry: (inp) => {
+        if (inp.comparison) capturedComparisons.push(inp.comparison);
+      },
+    });
 
     const started = await leverAction(
       {
@@ -335,6 +461,14 @@ describe("Jinshan Active Reading Layer (D-043 & P0-1/2/3)", () => {
       { gateway, zhihuRunner: runner },
       "local",
     );
+    await leverAction(
+      { type: "save_thought", id, thoughtText: "冷气吹出来应该能凉快一点。" },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
 
     const ansUrl = "https://www.zhihu.com/question/2089681005284176799/answer/1001";
     const prep = await leverAction(
@@ -345,16 +479,25 @@ describe("Jinshan Active Reading Layer (D-043 & P0-1/2/3)", () => {
       { gateway, zhihuRunner: runner },
       "local",
     );
+
+    // Causal coupling check: designInlineTry MUST receive the exact comparison & tensionQuestion
+    const capturedComparison = capturedComparisons[0];
+    assert.ok(capturedComparison, "comparison must be forwarded into designInlineTry");
+    assert.equal(capturedComparison.angleTag, "背面散热边界");
+    assert.match(capturedComparison.tensionQuestion || "", /散热端放到窗外/);
+
     const pubTry = prep.exploration!.inlineTries![0];
     assert.equal(pubTry.completedAt, null);
     assert.equal(pubTry.revealedOutcome, null);
+    assert.equal(pubTry.revealedSuggestedAddition, null);
+    assert.equal(pubTry.userPremise, "冷气吹出能让房间凉快");
     assert.equal(
       "privateReveals" in pubTry,
       false,
-      "Unrevealed outcomes must never leak to client before user predicts (P0-1)",
+      "Unrevealed outcomes & suggestedAddition must never leak to client before user predicts (P0-1)",
     );
 
-    // Committing user prediction reveals tailored outcome immediately
+    // Committing user prediction reveals tailored outcome + 1-click suggestedAddition immediately
     const done = await leverAction(
       { type: "submit_inline_try", id, answerUrl: ansUrl, selectedId: "cool" },
       store,
@@ -366,6 +509,255 @@ describe("Jinshan Active Reading Layer (D-043 & P0-1/2/3)", () => {
     const revealed = done.exploration!.inlineTries![0];
     assert.ok(revealed.completedAt);
     assert.match(revealed.revealedOutcome || "", /散热边界/);
+    assert.match(revealed.revealedSuggestedAddition || "", /散热端隔到室外/);
+
+    // Pure deterministic cap check: even if LLM marks 4 spotlights, sanitizeAnswerComparisons caps at <= 2
+    const capped = sanitizeAnswerComparisons(
+      [1, 2, 3, 4].map((n) => ({
+        answerUrl: `https://www.zhihu.com/question/100/answer/${n}`,
+        relation: n >= 3 ? "contrasts" : "supports",
+        angleTag: `视角${n}`,
+        line: `对照说明 ${n}`,
+        spotlight: true,
+        tensionQuestion: `检验问题 ${n}？`,
+        trailCue: `路标提示 ${n}`,
+      })),
+      [1, 2, 3, 4].map((n) => ({
+        url: `https://www.zhihu.com/question/100/answer/${n}`,
+        summary: `真实回答 ${n}`,
+      })),
+      2,
+    );
+    assert.equal(capped.filter((c) => c.spotlight).length, 2);
+    assert.equal(
+      capped.filter((c) => c.spotlight && c.relation === "contrasts").length,
+      2,
+      "Higher-leverage contrasts should be prioritized within the <=2 spotlight cap",
+    );
+    assert.equal(
+      capped.filter((c) => !c.spotlight && c.tensionQuestion !== null).length,
+      0,
+    );
+
+    store.close();
+    usage.close();
+  });
+
+  it("D-045 P1 consistency: clears stale comparisons on failed edit refresh, recovers on retry, honors evidenceSufficient=false and assistedByHint", async () => {
+    const store = new LeverStore(":memory:");
+    const usage = new Store(":memory:");
+    const runner = makeRunner();
+    const okGateway = makeGateway();
+
+    const started = await leverAction(
+      {
+        type: "start_question",
+        questionTitle: "把冰箱门一直敞开，能不能给整个房间降温？",
+        questionUrl: "https://www.zhihu.com/question/2089681005284176799",
+      },
+      store,
+      usage,
+      testEnv,
+      { gateway: okGateway, zhihuRunner: runner },
+      "local",
+    );
+    const id = started.exploration!.id;
+    await leverAction(
+      { type: "fetch_answers", id },
+      store,
+      usage,
+      testEnv,
+      { gateway: okGateway, zhihuRunner: runner },
+      "local",
+    );
+    const initial = await leverAction(
+      { type: "save_thought", id, thoughtText: "我觉得冷气吹出来就能降温。" },
+      store,
+      usage,
+      testEnv,
+      { gateway: okGateway, zhihuRunner: runner },
+      "local",
+    );
+    assert.equal(initial.exploration!.answerComparisons!.length, 2);
+
+    // Now edit thought while AI comparison fails -> MUST clear old comparisons & report honest error
+    const failGateway = makeGateway({ failCompare: true });
+    const afterFail = await leverAction(
+      { type: "save_thought", id, thoughtText: "我改想法了，应该不能降温。" },
+      store,
+      usage,
+      testEnv,
+      { gateway: failGateway, zhihuRunner: runner },
+      "local",
+    );
+    assert.equal(
+      afterFail.exploration!.answerComparisons!.length,
+      0,
+      "Stale comparisons from prior thought must NEVER persist when refresh fails",
+    );
+    assert.equal(afterFail.exploration!.thoughtSynthesis, null);
+    assert.ok(afterFail.exploration!.comparisonsError);
+
+    // Explicit retry recovers cleanly
+    const recovered = await leverAction(
+      { type: "retry_comparisons", id },
+      store,
+      usage,
+      testEnv,
+      { gateway: okGateway, zhihuRunner: runner },
+      "local",
+    );
+    assert.equal(recovered.exploration!.answerComparisons!.length, 2);
+    assert.equal(recovered.exploration!.comparisonsError, null);
+
+    // Chushan evidenceSufficient=false returns honest `insufficient` status without fabricating candidates
+    const strictGateway = makeGateway({ insufficientChushan: true });
+    const insufficient = await leverAction(
+      { type: "load_answerable", id },
+      store,
+      usage,
+      testEnv,
+      { gateway: strictGateway, zhihuRunner: runner },
+      "local",
+    );
+    assert.equal(insufficient.exploration!.answerableStatus, "insufficient");
+    assert.equal(insufficient.exploration!.answerableCandidates.length, 0);
+    assert.match(insufficient.exploration!.answerableNote, /分歧点试一下/);
+
+    // When evidence IS sufficient, assistedByHint is recorded honestly on IndependentAttempt
+    let seenAssisted: boolean | undefined;
+    const assistGateway = makeGateway({
+      onReviewAttempt: (inp) => {
+        seenAssisted = inp.assistedByHint;
+      },
+    });
+    const ready = await leverAction(
+      { type: "load_answerable", id },
+      store,
+      usage,
+      testEnv,
+      { gateway: assistGateway, zhihuRunner: runner },
+      "local",
+    );
+    const target = ready.exploration!.answerableCandidates[0];
+    const submitted = await leverAction(
+      {
+        type: "submit_independent_answer",
+        id,
+        questionUrl: target.url,
+        questionTitle: target.title,
+        userAnswer: "因为必须把热量排到窗外，否则屋子里只会更热。",
+        assistedByHint: true,
+      },
+      store,
+      usage,
+      testEnv,
+      { gateway: assistGateway, zhihuRunner: runner },
+      "local",
+    );
+    assert.equal(seenAssisted, true);
+    assert.equal(submitted.attempt!.assistedByHint, true);
+    assert.equal(submitted.exploration!.independentAttempts[0].assistedByHint, true);
+
+    store.close();
+    usage.close();
+  });
+
+  it("D-045 P1 concurrency regression: overlapping fetch_answers, save_thought, and parallel prepare_inline_try never clobber each other", async () => {
+    const store = new LeverStore(":memory:");
+    const usage = new Store(":memory:");
+    const runner = makeRunner({ delayAnswersMs: 35 });
+    const gateway = makeGateway({ delayTryMs: 25 });
+
+    const started = await leverAction(
+      {
+        type: "start_question",
+        questionTitle: "把冰箱门一直敞开，能不能给整个房间降温？",
+        questionUrl: "https://www.zhihu.com/question/2089681005284176799",
+      },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    const id = started.exploration!.id;
+
+    // Overlap initial fetch_answers AND immediate save_thought simultaneously
+    await Promise.all([
+      leverAction(
+        { type: "fetch_answers", id },
+        store,
+        usage,
+        testEnv,
+        { gateway, zhihuRunner: runner },
+        "local",
+      ),
+      leverAction(
+        {
+          type: "save_thought",
+          id,
+          thoughtText: "我觉得冷气一直吹出来会降温，但我没算背面散热。",
+        },
+        store,
+        usage,
+        testEnv,
+        { gateway, zhihuRunner: runner },
+        "local",
+      ),
+    ]);
+
+    const afterOverlap = store.get(id, "local")!;
+    assert.equal(
+      afterOverlap.zhihuAnswers.length,
+      2,
+      "Answers loaded concurrently must be preserved",
+    );
+    assert.equal(
+      afterOverlap.thoughtRevisions!.length,
+      1,
+      "Thought saved concurrently must not be clobbered by fetch_answers",
+    );
+    assert.equal(
+      afterOverlap.answerComparisons!.length,
+      2,
+      "Comparisons must be generated and preserved across concurrent load + save",
+    );
+
+    // Overlap two prepare_inline_try calls in parallel -> BOTH inlineTries must survive!
+    await Promise.all([
+      leverAction(
+        {
+          type: "prepare_inline_try",
+          id,
+          answerUrl: "https://www.zhihu.com/question/2089681005284176799/answer/1001",
+        },
+        store,
+        usage,
+        testEnv,
+        { gateway, zhihuRunner: runner },
+        "local",
+      ),
+      leverAction(
+        {
+          type: "prepare_inline_try",
+          id,
+          answerUrl: "https://www.zhihu.com/question/2089681005284176799/answer/1002",
+        },
+        store,
+        usage,
+        testEnv,
+        { gateway, zhihuRunner: runner },
+        "local",
+      ),
+    ]);
+
+    const afterParallelTries = store.get(id, "local")!;
+    assert.equal(
+      afterParallelTries.inlineTries!.length,
+      2,
+      "Both parallel prepare_inline_try writes must merge atomically without overwriting each other",
+    );
 
     store.close();
     usage.close();
@@ -413,7 +805,6 @@ describe("Jinshan Active Reading Layer (D-043 & P0-1/2/3)", () => {
       { gateway, zhihuRunner: runner },
       "local",
     );
-    // P0-2: Free question MUST keep questionUrl = null and separate relatedQuestionUrl!
     assert.equal(fetched.exploration!.questionUrl, null);
     assert.equal(
       fetched.exploration!.relatedQuestionUrl,
@@ -433,7 +824,6 @@ describe("Jinshan Active Reading Layer (D-043 & P0-1/2/3)", () => {
       "local",
     );
 
-    // P0-3: Chushan recommendation MUST exclude 6600112233 (visited in earlier exploration!) and pick 7700112233
     const chushan = await leverAction(
       { type: "load_answerable", id: freeId },
       store,
@@ -449,7 +839,6 @@ describe("Jinshan Active Reading Layer (D-043 & P0-1/2/3)", () => {
       "https://www.zhihu.com/question/7700112233",
     );
 
-    // Pure P0-2 check: sanitizeZhihuAngles forbids cross-answer URL remapping even on same question
     const strictAngles = sanitizeZhihuAngles(
       [
         {
@@ -464,7 +853,17 @@ describe("Jinshan Active Reading Layer (D-043 & P0-1/2/3)", () => {
     assert.equal(strictAngles.length, 0);
 
     const strictCmp = sanitizeAnswerComparisons(
-      [{ answerUrl: "https://www.zhihu.com/question/100/answer/999", relation: "supports", line: "x" }],
+      [
+        {
+          answerUrl: "https://www.zhihu.com/question/100/answer/999",
+          relation: "supports",
+          angleTag: "标签",
+          line: "x",
+          spotlight: false,
+          tensionQuestion: null,
+          trailCue: "提示",
+        },
+      ],
       [{ url: "https://www.zhihu.com/question/100/answer/111", summary: "real answer" }],
     );
     assert.equal(strictCmp.length, 0);

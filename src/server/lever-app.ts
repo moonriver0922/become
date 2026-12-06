@@ -70,6 +70,7 @@ const actionSchema = z.discriminatedUnion("type", [
       thoughtText: z.string().min(2).max(2000),
     })
     .strict(),
+  z.object({ type: z.literal("retry_comparisons"), id: z.string().min(1) }).strict(),
   z
     .object({
       type: z.literal("prepare_inline_try"),
@@ -123,6 +124,7 @@ const actionSchema = z.discriminatedUnion("type", [
       questionTitle: z.string().min(1).max(300),
       recommendationReason: z.string().max(300).optional(),
       userAnswer: z.string().min(1).max(4000),
+      assistedByHint: z.boolean().optional(),
     })
     .strict(),
   z.object({ type: z.literal("delete_exploration"), id: z.string().min(1) }).strict(),
@@ -343,6 +345,8 @@ export async function leverAction(
       answersIsEnd: true,
       thoughtRevisions: [],
       answerComparisons: [],
+      thoughtSynthesis: null,
+      comparisonsError: null,
       inlineTries: [],
       activeInsight: null,
       beforeText: "",
@@ -378,7 +382,7 @@ export async function leverAction(
     };
   }
 
-  /* --- D-043: Fast progressive answer stream loading & pagination --- */
+  /* --- D-043 / D-045: Progressive answer loading, loadMore auto-compare & atomic merging --- */
   if (act.type === "fetch_answers") {
     const exp = store.get(act.id, owner);
     if (!exp) throw Error("找不到这条问题记录。");
@@ -399,21 +403,77 @@ export async function leverAction(
         runner: zhihuRunner,
         now: now(),
       });
-      const seen = new Set(exp.zhihuAnswers.map((a) => a.url));
-      const merged = [...exp.zhihuAnswers];
-      for (const item of page.items) {
-        if (!seen.has(item.url)) {
-          seen.add(item.url);
-          merged.push(item);
+
+      const newlyAddedUrls: string[] = [];
+      let saved = store.update(act.id, owner, (latest) => {
+        const seen = new Set(latest.zhihuAnswers.map((a) => a.url));
+        const merged = [...latest.zhihuAnswers];
+        for (const item of page.items) {
+          if (!seen.has(item.url)) {
+            seen.add(item.url);
+            merged.push(item);
+            newlyAddedUrls.push(item.url);
+          }
+        }
+        return {
+          ...latest,
+          zhihuAnswers: merged,
+          answersNextOffset: page.nextOffset,
+          answersIsEnd: page.isEnd,
+          updatedAt: now(),
+        };
+      });
+
+      // D-045 consistency fix: auto-compare newly loaded answers when a thought exists
+      const thoughtNow = latestThoughtText(saved);
+      const newlyAdded = saved.zhihuAnswers.filter((a) =>
+        newlyAddedUrls.includes(a.url),
+      );
+      if (thoughtNow && newlyAdded.length > 0 && modelConfig(env).configured) {
+        const existingSpotlights = (saved.answerComparisons || []).filter(
+          (c) => c.spotlight,
+        ).length;
+        const remainingSpotlights = Math.max(0, 2 - existingSpotlights);
+        try {
+          reserveQuota(usageStore, env);
+          const rawResult = await gateway.compareThought(
+            {
+              questionTitle: saved.questionTitle,
+              userThought: thoughtNow,
+              answers: newlyAdded.slice(0, 6),
+              maxSpotlights: remainingSpotlights,
+            },
+            signal,
+          );
+          const safeNew = sanitizeAnswerComparisons(
+            rawResult.comparisons,
+            newlyAdded,
+            remainingSpotlights,
+          );
+          saved = store.update(act.id, owner, (latest) => {
+            // Only merge if the user hasn't concurrently edited their thought
+            if (latestThoughtText(latest) !== thoughtNow) return latest;
+            const prev = latest.answerComparisons || [];
+            const seenCmp = new Set(prev.map((c) => c.answerUrl));
+            const mergedCmp = [...prev];
+            for (const c of safeNew) {
+              if (!seenCmp.has(c.answerUrl)) {
+                seenCmp.add(c.answerUrl);
+                mergedCmp.push(c);
+              }
+            }
+            return {
+              ...latest,
+              answerComparisons: mergedCmp,
+              comparisonsError: null,
+              updatedAt: now(),
+            };
+          });
+        } catch {
+          // Non-fatal: newly loaded answers stay visible even if incremental comparison fails
         }
       }
-      const saved = store.save({
-        ...exp,
-        zhihuAnswers: merged,
-        answersNextOffset: page.nextOffset,
-        answersIsEnd: page.isEnd,
-        updatedAt: now(),
-      });
+
       return {
         exploration: publicExploration(saved),
         state: leverState(store, usageStore, env, owner),
@@ -433,78 +493,153 @@ export async function leverAction(
       env,
       runner: zhihuRunner,
     });
-    const effectiveTitle =
-      exp.questionTitle.startsWith("http") && ctx.questionTitle
-        ? ctx.questionTitle
-        : exp.questionTitle;
 
-    const saved = store.save({
-      ...exp,
-      questionTitle: effectiveTitle,
-      questionUrl: exp.questionUrl, // P0-2: never overwrite with a related thread!
-      relatedQuestionUrl: ctx.relatedQuestionUrl,
-      relatedQuestionTitle: ctx.relatedQuestionTitle,
-      zhihuAnswers: ctx.answers,
-      zhihuAnswersMode: ctx.mode,
-      zhihuAnswersNote: ctx.note,
-      answersNextOffset: ctx.nextOffset,
-      answersIsEnd: ctx.isEnd,
-      updatedAt: now(),
+    // Atomic merge: never clobber concurrent thoughtRevisions or inlineTries
+    let saved = store.update(act.id, owner, (latest) => {
+      const effectiveTitle =
+        latest.questionTitle.startsWith("http") && ctx.questionTitle
+          ? ctx.questionTitle
+          : latest.questionTitle;
+      const seen = new Set(ctx.answers.map((a) => a.url));
+      const preservedExtra = latest.zhihuAnswers.filter((a) => !seen.has(a.url));
+      return {
+        ...latest,
+        questionTitle: effectiveTitle,
+        questionUrl: latest.questionUrl, // P0-2: never overwrite with a related thread!
+        relatedQuestionUrl: ctx.relatedQuestionUrl ?? latest.relatedQuestionUrl,
+        relatedQuestionTitle: ctx.relatedQuestionTitle ?? latest.relatedQuestionTitle,
+        zhihuAnswers: [...ctx.answers, ...preservedExtra],
+        zhihuAnswersMode: ctx.mode,
+        zhihuAnswersNote: ctx.note,
+        answersNextOffset: ctx.nextOffset,
+        answersIsEnd: ctx.isEnd,
+        updatedAt: now(),
+      };
     });
+
+    // If user already saved a thought while answers were loading, run comparison now
+    const thoughtAfterLoad = latestThoughtText(saved);
+    if (
+      thoughtAfterLoad &&
+      saved.zhihuAnswers.length > 0 &&
+      (saved.answerComparisons || []).length === 0 &&
+      modelConfig(env).configured
+    ) {
+      try {
+        reserveQuota(usageStore, env);
+        const rawResult = await gateway.compareThought(
+          {
+            questionTitle: saved.questionTitle,
+            userThought: thoughtAfterLoad,
+            answers: saved.zhihuAnswers.slice(0, 8),
+            maxSpotlights: 2,
+          },
+          signal,
+        );
+        const safeComparisons = sanitizeAnswerComparisons(
+          rawResult.comparisons,
+          saved.zhihuAnswers,
+          2,
+        );
+        saved = store.update(act.id, owner, (latest) => {
+          if (latestThoughtText(latest) !== thoughtAfterLoad) return latest;
+          return {
+            ...latest,
+            answerComparisons: safeComparisons,
+            thoughtSynthesis: rawResult.synthesis,
+            comparisonsError: null,
+            updatedAt: now(),
+          };
+        });
+      } catch {
+        saved = store.update(act.id, owner, (latest) => {
+          if (latestThoughtText(latest) !== thoughtAfterLoad) return latest;
+          return {
+            ...latest,
+            comparisonsError: "回答已加载，暂时未能生成观点对照，可点击重试。",
+            updatedAt: now(),
+          };
+        });
+      }
+    }
+
     return {
       exploration: publicExploration(saved),
       state: leverState(store, usageStore, env, owner),
     };
   }
 
-  /* --- D-043: Save/update ONE evolving personal thought & generate 1-line comparisons --- */
+  /* --- D-043 / D-045: Save/update ONE evolving personal thought, clear stale comparisons & synthesize --- */
   if (act.type === "save_thought") {
     const exp = store.get(act.id, owner);
     if (!exp) throw Error("找不到这条问题记录。");
     const text = act.thoughtText.trim();
     if (text.length < 2) throw Error("请至少写下几个字的想法。");
 
-    let current = exp;
-    if (current.zhihuAnswersMode === "pending") {
-      const ctx = await fetchQuestionContext({
-        questionTitle: current.questionTitle,
-        questionUrl: current.questionUrl,
+    let fetchedCtx: Awaited<ReturnType<typeof fetchQuestionContext>> | null = null;
+    if (exp.zhihuAnswersMode === "pending") {
+      fetchedCtx = await fetchQuestionContext({
+        questionTitle: exp.questionTitle,
+        questionUrl: exp.questionUrl,
         env,
         runner: zhihuRunner,
       });
-      current = {
-        ...current,
-        questionTitle:
-          current.questionTitle.startsWith("http") && ctx.questionTitle
-            ? ctx.questionTitle
-            : current.questionTitle,
-        relatedQuestionUrl: ctx.relatedQuestionUrl,
-        relatedQuestionTitle: ctx.relatedQuestionTitle,
-        zhihuAnswers: ctx.answers,
-        zhihuAnswersMode: ctx.mode,
-        zhihuAnswersNote: ctx.note,
-        answersNextOffset: ctx.nextOffset,
-        answersIsEnd: ctx.isEnd,
-      };
     }
 
-    const prevRevs = current.thoughtRevisions || [];
-    const lastRev = prevRevs[prevRevs.length - 1];
-    const nextRevs =
-      lastRev?.text === text
-        ? prevRevs
-        : [...prevRevs, { text, at: now() }];
+    // Atomic merge: persist thought immediately and clear stale comparisons if text changed
+    const persistedThought = store.update(act.id, owner, (latest) => {
+      const prevRevs = latest.thoughtRevisions || [];
+      const lastRev = prevRevs[prevRevs.length - 1];
+      const changed = lastRev?.text !== text;
+      const nextRevs = changed ? [...prevRevs, { text, at: now() }] : prevRevs;
 
-    // Persist thought immediately so it is never lost even if AI comparison fails
-    const persistedThought = store.save({
-      ...current,
-      thoughtRevisions: nextRevs,
-      beforeText: prevRevs[0]?.text || text,
-      beforeSubmittedAt: current.beforeSubmittedAt || now(),
-      afterText: nextRevs.length >= 2 ? text : current.afterText,
-      afterSubmittedAt: nextRevs.length >= 2 ? now() : current.afterSubmittedAt,
-      stage: nextRevs.length >= 2 ? "reviewed" : "action",
-      updatedAt: now(),
+      const mergedAnswers =
+        fetchedCtx && latest.zhihuAnswers.length === 0
+          ? fetchedCtx.answers
+          : latest.zhihuAnswers;
+      const effectiveTitle =
+        fetchedCtx && latest.questionTitle.startsWith("http") && fetchedCtx.questionTitle
+          ? fetchedCtx.questionTitle
+          : latest.questionTitle;
+
+      return {
+        ...latest,
+        questionTitle: effectiveTitle,
+        relatedQuestionUrl:
+          fetchedCtx?.relatedQuestionUrl ?? latest.relatedQuestionUrl,
+        relatedQuestionTitle:
+          fetchedCtx?.relatedQuestionTitle ?? latest.relatedQuestionTitle,
+        zhihuAnswers: mergedAnswers,
+        zhihuAnswersMode:
+          fetchedCtx && latest.zhihuAnswersMode === "pending"
+            ? fetchedCtx.mode
+            : latest.zhihuAnswersMode,
+        zhihuAnswersNote:
+          fetchedCtx && latest.zhihuAnswersMode === "pending"
+            ? fetchedCtx.note
+            : latest.zhihuAnswersNote,
+        answersNextOffset:
+          fetchedCtx && latest.zhihuAnswersMode === "pending"
+            ? fetchedCtx.nextOffset
+            : latest.answersNextOffset,
+        answersIsEnd:
+          fetchedCtx && latest.zhihuAnswersMode === "pending"
+            ? fetchedCtx.isEnd
+            : latest.answersIsEnd,
+        thoughtRevisions: nextRevs,
+        // D-045 consistency fix: clear stale comparisons & synthesis immediately when thought changes
+        answerComparisons: changed ? [] : latest.answerComparisons || [],
+        thoughtSynthesis: changed ? null : latest.thoughtSynthesis ?? null,
+        comparisonsError: null,
+        activeInsight: changed ? null : latest.activeInsight ?? null,
+        answerableStatus: changed ? "idle" : latest.answerableStatus,
+        beforeText: prevRevs[0]?.text || text,
+        beforeSubmittedAt: latest.beforeSubmittedAt || now(),
+        afterText: nextRevs.length >= 2 ? text : latest.afterText,
+        afterSubmittedAt: nextRevs.length >= 2 ? now() : latest.afterSubmittedAt,
+        stage: nextRevs.length >= 2 ? "reviewed" : "action",
+        updatedAt: now(),
+      };
     });
 
     if (persistedThought.zhihuAnswers.length === 0) {
@@ -514,41 +649,120 @@ export async function leverAction(
       };
     }
 
-    let safeComparisons = persistedThought.answerComparisons || [];
     const cfg = modelConfig(env);
-    if (cfg.configured) {
-      try {
-        reserveQuota(usageStore, env);
-        const rawComparisons = await gateway.compareThought(
-          {
-            questionTitle: persistedThought.questionTitle,
-            userThought: text,
-            answers: persistedThought.zhihuAnswers.slice(0, 8),
-          },
-          signal,
-        );
-        // P0-2 strict exact-URL sanitization
-        safeComparisons = sanitizeAnswerComparisons(
-          rawComparisons,
-          persistedThought.zhihuAnswers,
-        );
-      } catch {
-        // Graceful degradation: thought is already saved cleanly even if AI comparison times out
-      }
+    if (!cfg.configured) {
+      return {
+        exploration: publicExploration(persistedThought),
+        state: leverState(store, usageStore, env, owner),
+      };
     }
 
-    const saved = store.save({
-      ...persistedThought,
-      answerComparisons: safeComparisons,
-      updatedAt: now(),
-    });
-    return {
-      exploration: publicExploration(saved),
-      state: leverState(store, usageStore, env, owner),
-    };
+    try {
+      reserveQuota(usageStore, env);
+      const rawResult = await gateway.compareThought(
+        {
+          questionTitle: persistedThought.questionTitle,
+          userThought: text,
+          answers: persistedThought.zhihuAnswers.slice(0, 8),
+          maxSpotlights: 2,
+        },
+        signal,
+      );
+      const safeComparisons = sanitizeAnswerComparisons(
+        rawResult.comparisons,
+        persistedThought.zhihuAnswers,
+        2,
+      );
+      const saved = store.update(act.id, owner, (latest) => {
+        // Guard against race: discard if user saved a newer thought while this call was in flight
+        if (latestThoughtText(latest) !== text) return latest;
+        return {
+          ...latest,
+          answerComparisons: safeComparisons,
+          thoughtSynthesis: rawResult.synthesis,
+          comparisonsError: null,
+          updatedAt: now(),
+        };
+      });
+      return {
+        exploration: publicExploration(saved),
+        state: leverState(store, usageStore, env, owner),
+      };
+    } catch {
+      // D-045 consistency fix: NEVER keep stale comparisons on failure; surface honest retry note
+      const saved = store.update(act.id, owner, (latest) => {
+        if (latestThoughtText(latest) !== text) return latest;
+        return {
+          ...latest,
+          answerComparisons: [],
+          thoughtSynthesis: null,
+          comparisonsError: "想法已保存，暂时未能刷新观点对照，可稍后点击重试。",
+          updatedAt: now(),
+        };
+      });
+      return {
+        exploration: publicExploration(saved),
+        state: leverState(store, usageStore, env, owner),
+      };
+    }
   }
 
-  /* --- D-043: Prepare 15-second inline "进山试一下" for ONE specific real answer (P0-1) --- */
+  /* --- D-045: Explicit retry for failed viewpoint comparison --- */
+  if (act.type === "retry_comparisons") {
+    const exp = store.get(act.id, owner);
+    if (!exp) throw Error("找不到这条问题记录。");
+    const text = latestThoughtText(exp);
+    if (!text) throw Error("请先写下你的想法。");
+    if (exp.zhihuAnswers.length === 0) {
+      return {
+        exploration: publicExploration(exp),
+        state: leverState(store, usageStore, env, owner),
+      };
+    }
+    reserveQuota(usageStore, env);
+    try {
+      const rawResult = await gateway.compareThought(
+        {
+          questionTitle: exp.questionTitle,
+          userThought: text,
+          answers: exp.zhihuAnswers.slice(0, 8),
+          maxSpotlights: 2,
+        },
+        signal,
+      );
+      const safeComparisons = sanitizeAnswerComparisons(
+        rawResult.comparisons,
+        exp.zhihuAnswers,
+        2,
+      );
+      const saved = store.update(act.id, owner, (latest) => {
+        if (latestThoughtText(latest) !== text) return latest;
+        return {
+          ...latest,
+          answerComparisons: safeComparisons,
+          thoughtSynthesis: rawResult.synthesis,
+          comparisonsError: null,
+          updatedAt: now(),
+        };
+      });
+      return {
+        exploration: publicExploration(saved),
+        state: leverState(store, usageStore, env, owner),
+      };
+    } catch (err) {
+      const saved = store.update(act.id, owner, (latest) => ({
+        ...latest,
+        comparisonsError: friendlyProviderFailure(err),
+        updatedAt: now(),
+      }));
+      return {
+        exploration: publicExploration(saved),
+        state: leverState(store, usageStore, env, owner),
+      };
+    }
+  }
+
+  /* --- D-043 / D-045: Prepare 15-second inline "进山试一下" causally tied to discovered comparison (P0) --- */
   if (act.type === "prepare_inline_try") {
     const exp = store.get(act.id, owner);
     if (!exp) throw Error("找不到这条问题记录。");
@@ -566,6 +780,11 @@ export async function leverAction(
       };
     }
 
+    // D-045 P0 fix: forward the EXACT discovered comparison/tensionQuestion into designInlineTry!
+    const matchedCmp =
+      (exp.answerComparisons || []).find((c) => c.answerUrl === targetAnswer.url) ||
+      null;
+
     reserveQuota(usageStore, env);
     let design;
     try {
@@ -575,6 +794,14 @@ export async function leverAction(
           userThought: latestThoughtText(exp),
           answerUrl: targetAnswer.url,
           answerSummary: targetAnswer.summary,
+          comparison: matchedCmp
+            ? {
+                relation: matchedCmp.relation,
+                angleTag: matchedCmp.angleTag,
+                line: matchedCmp.line,
+                tensionQuestion: matchedCmp.tensionQuestion,
+              }
+            : null,
         },
         signal,
       );
@@ -587,12 +814,24 @@ export async function leverAction(
         ? {
             answerUrl: targetAnswer.url,
             mode: "predict_verify",
+            userPremise: design.userPremise,
+            shiftCondition: design.shiftCondition,
+            sourceAngleTag: matchedCmp?.angleTag,
+            sourceComparisonLine: matchedCmp?.line,
             prompt: design.prompt,
-            options: design.options.map((o) => ({ id: o.id, label: o.label })),
+            options: design.options.map((o) => ({
+              id: o.id,
+              label: o.label,
+              stance: o.stance,
+            })),
             privateReveals: Object.fromEntries(
               design.options.map((o) => [
                 o.id,
-                { outcome: o.outcome, explanation: o.explanation },
+                {
+                  outcome: o.outcome,
+                  explanation: o.explanation,
+                  suggestedAddition: o.suggestedAddition ?? null,
+                },
               ]),
             ),
             boundaryNote: design.boundaryNote,
@@ -600,10 +839,14 @@ export async function leverAction(
             completedAt: null,
             revealedOutcome: null,
             revealedExplanation: null,
+            revealedSuggestedAddition: null,
           }
         : {
             answerUrl: targetAnswer.url,
             mode: "quick_rewrite",
+            focusGap: design.focusGap,
+            sourceAngleTag: matchedCmp?.angleTag,
+            sourceComparisonLine: matchedCmp?.line,
             prompt: design.prompt,
             originalSnippet: design.originalSnippet,
             placeholder: design.placeholder,
@@ -615,10 +858,17 @@ export async function leverAction(
             quotedUserText: [],
           };
 
-    const saved = store.save({
-      ...exp,
-      inlineTries: [...existingTries, record],
-      updatedAt: now(),
+    // Atomic merge: preserve concurrent inlineTries, thoughts, or answers
+    const saved = store.update(act.id, owner, (latest) => {
+      const currentTries = latest.inlineTries || [];
+      if (currentTries.some((t) => t.answerUrl === record.answerUrl)) {
+        return latest;
+      }
+      return {
+        ...latest,
+        inlineTries: [...currentTries, record],
+        updatedAt: now(),
+      };
     });
     return {
       exploration: publicExploration(saved),
@@ -626,14 +876,13 @@ export async function leverAction(
     };
   }
 
-  /* --- D-043: Commit inline prediction or rewrite & reveal outcome (P0-1) --- */
+  /* --- D-043 / D-045: Commit inline prediction or rewrite & reveal outcome (P0-1, atomic) --- */
   if (act.type === "submit_inline_try") {
     const exp = store.get(act.id, owner);
     if (!exp) throw Error("找不到这条问题记录。");
     const tries = exp.inlineTries || [];
-    const idx = tries.findIndex((t) => t.answerUrl === act.answerUrl);
-    if (idx < 0) throw Error("请先展开该回答下的试一下卡片。");
-    const target = tries[idx];
+    const target = tries.find((t) => t.answerUrl === act.answerUrl);
+    if (!target) throw Error("请先展开该回答下的试一下卡片。");
 
     let updated: InlineTryRecord;
     if (target.mode === "predict_verify") {
@@ -644,6 +893,7 @@ export async function leverAction(
       const reveal = target.privateReveals?.[selectedId] || {
         outcome: "已记录你的判断。",
         explanation: "结合这条回答的前提再回头对照一次，看看条件变化带来了什么不同。",
+        suggestedAddition: null,
       };
       updated = {
         ...target,
@@ -651,6 +901,7 @@ export async function leverAction(
         completedAt: now(),
         revealedOutcome: reveal.outcome,
         revealedExplanation: reveal.explanation,
+        revealedSuggestedAddition: reveal.suggestedAddition ?? null,
       };
     } else {
       const rewrite = (act.rewriteText || "").trim();
@@ -683,12 +934,16 @@ export async function leverAction(
       };
     }
 
-    const nextTries = [...tries];
-    nextTries[idx] = updated;
-    const saved = store.save({
-      ...exp,
-      inlineTries: nextTries,
-      updatedAt: now(),
+    const saved = store.update(act.id, owner, (latest) => {
+      const currentTries = [...(latest.inlineTries || [])];
+      const idx = currentTries.findIndex((t) => t.answerUrl === updated.answerUrl);
+      if (idx >= 0) currentTries[idx] = updated;
+      else currentTries.push(updated);
+      return {
+        ...latest,
+        inlineTries: currentTries,
+        updatedAt: now(),
+      };
     });
     return {
       exploration: publicExploration(saved),
@@ -899,7 +1154,7 @@ export async function leverAction(
     };
   }
 
-  /* --- P0-3 Upgraded "出山 · 轮到你回答了": Cross-History Deduped & Works Directly from Active Reading --- */
+  /* --- P0-3 / D-045 "出山 · 轮到你回答了": Evidence-Honest, Core-Mechanism Filtered & Atomic --- */
   if (act.type === "load_answerable") {
     const exp = store.get(act.id, owner);
     if (!exp) throw Error("找不到这次探索记录。");
@@ -909,7 +1164,7 @@ export async function leverAction(
     const hasActiveProgress = revs.length > 0 || completedTries.length > 0;
 
     if (!exp.review && !hasActiveProgress) {
-      throw Error("先写下一点你的想法，或对一条回答试一下，再来看适合你回答的新问题。");
+      throw Error("先写下一点你的想法，或对分歧点进山试一下，再来看适合你回答的新问题。");
     }
 
     let demonstratedInsight = exp.review?.demonstratedInsight || exp.activeInsight || "";
@@ -933,15 +1188,36 @@ export async function leverAction(
           },
           signal,
         );
-        demonstratedInsight = distilled.demonstratedInsight;
+        // D-045 P1 fix: honest evidence-insufficiency gate — never fabricate understanding
+        if (
+          !distilled.evidenceSufficient ||
+          !distilled.demonstratedInsight.trim() ||
+          distilled.answerableQueries.length === 0
+        ) {
+          const saved = store.update(act.id, owner, (latest) => ({
+            ...latest,
+            activeInsight: null,
+            answerableStatus: "insufficient",
+            answerableCandidates: [],
+            answerableNote:
+              distilled.insufficientReason?.trim() ||
+              "目前还只有初步想法，先挑山路上标出的分歧点试一下，或补充你的判断依据，再出山匹配会更准。",
+            updatedAt: now(),
+          }));
+          return {
+            exploration: publicExploration(saved),
+            state: leverState(store, usageStore, env, owner),
+          };
+        }
+        demonstratedInsight = distilled.demonstratedInsight.trim();
         searchQueries = distilled.answerableQueries;
       } catch (err) {
-        const saved = store.save({
-          ...exp,
+        const saved = store.update(act.id, owner, (latest) => ({
+          ...latest,
           answerableStatus: "error",
           answerableNote: friendlyProviderFailure(err),
           updatedAt: now(),
-        });
+        }));
         return {
           exploration: publicExploration(saved),
           state: leverState(store, usageStore, env, owner),
@@ -960,15 +1236,15 @@ export async function leverAction(
     });
 
     if (pool.mode !== "live_api" || pool.candidates.length === 0) {
-      const saved = store.save({
-        ...exp,
+      const saved = store.update(act.id, owner, (latest) => ({
+        ...latest,
         activeInsight: demonstratedInsight,
         answerableStatus: "empty",
         answerableCandidates: [],
         answerableNote:
-          "这次没有从知乎实时找到高度契合的新问题；你也可以回首页搜一个关心的话题试试自己。",
+          "这次没有从知乎实时找到核心机制高度契合的新问题；你也可以去原帖分享你刚才的想法。",
         updatedAt: now(),
-      });
+      }));
       return {
         exploration: publicExploration(saved),
         state: leverState(store, usageStore, env, owner),
@@ -988,13 +1264,13 @@ export async function leverAction(
         signal,
       );
     } catch (err) {
-      const saved = store.save({
-        ...exp,
+      const saved = store.update(act.id, owner, (latest) => ({
+        ...latest,
         activeInsight: demonstratedInsight,
         answerableStatus: "error",
         answerableNote: friendlyProviderFailure(err),
         updatedAt: now(),
-      });
+      }));
       return {
         exploration: publicExploration(saved),
         state: leverState(store, usageStore, env, owner),
@@ -1007,17 +1283,17 @@ export async function leverAction(
       blockedUrls,
     );
 
-    const saved = store.save({
-      ...exp,
+    const saved = store.update(act.id, owner, (latest) => ({
+      ...latest,
       activeInsight: demonstratedInsight,
       answerableStatus: safeCandidates.length > 0 ? "ready" : "empty",
       answerableCandidates: safeCandidates,
       answerableNote:
         safeCandidates.length > 0
-          ? "这些真实知乎问题在本应用内尚未展示过他人回答，试着用你现在的理解独立答一次。"
-          : "实时召回的候选问题迁移度不够高，本轮宁缺毋滥，不强行推荐。",
+          ? "这些真实知乎问题与你刚才检验的判断机制高度相关，且未在本应用展示过他人回答。"
+          : "实时召回的候选问题核心机制契合度不够高，本轮宁缺毋滥，不强行推荐。",
       updatedAt: now(),
-    });
+    }));
 
     return {
       exploration: publicExploration(saved),
@@ -1047,6 +1323,7 @@ export async function leverAction(
       throw Error("该问题不在本轮已核验的推荐列表中。");
     }
 
+    const assistedByHint = Boolean(act.assistedByHint);
     reserveQuota(usageStore, env);
     let rawReview;
     try {
@@ -1056,6 +1333,7 @@ export async function leverAction(
           originQuestion: exp.questionTitle,
           demonstratedInsight: insight,
           userAnswer,
+          assistedByHint,
         },
         signal,
       );
@@ -1075,6 +1353,7 @@ export async function leverAction(
       recommendationReason: act.recommendationReason || knownCandidate.reason,
       userAnswer,
       submittedAt: now(),
+      assistedByHint,
       verdict: rawReview.verdict,
       quotedUserText: verifiedQuotes,
       feedbackHeadline: rawReview.feedbackHeadline,
@@ -1082,11 +1361,11 @@ export async function leverAction(
       nextRefinement: rawReview.nextRefinement,
     };
 
-    const saved = store.save({
-      ...exp,
-      independentAttempts: [attempt, ...exp.independentAttempts],
+    const saved = store.update(act.id, owner, (latest) => ({
+      ...latest,
+      independentAttempts: [attempt, ...latest.independentAttempts],
       updatedAt: now(),
-    });
+    }));
 
     return {
       attempt,

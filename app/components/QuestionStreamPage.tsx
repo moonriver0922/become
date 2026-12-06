@@ -8,6 +8,7 @@ import {
   type LeverExploration,
 } from "../../src/domain/lever";
 import InlineTryBox from "./InlineTryBox";
+import MountainTrailStage from "./MountainTrailStage";
 
 type Props = {
   exploration: LeverExploration;
@@ -15,6 +16,7 @@ type Props = {
   loadingAnswers: boolean;
   loadingMoreAnswers: boolean;
   savingThought: boolean;
+  retryingComparisons: boolean;
   preparingTryUrl: string | null;
   submittingTryUrl: string | null;
   loadingChushan: boolean;
@@ -22,6 +24,7 @@ type Props = {
   onBack: () => void;
   onLoadMoreAnswers: () => Promise<void>;
   onSaveThought: (text: string) => Promise<void>;
+  onRetryComparisons: () => Promise<void>;
   onPrepareTry: (answerUrl: string) => Promise<void>;
   onSubmitTryPredict: (answerUrl: string, selectedId: string) => Promise<void>;
   onSubmitTryRewrite: (answerUrl: string, rewriteText: string) => Promise<void>;
@@ -29,12 +32,15 @@ type Props = {
   onOpenChallenge: (candidate: AnswerableCandidate) => void;
 };
 
+const EXCERPT_FOLD_LEN = 260;
+
 export default function QuestionStreamPage({
   exploration,
   starterHints,
   loadingAnswers,
   loadingMoreAnswers,
   savingThought,
+  retryingComparisons,
   preparingTryUrl,
   submittingTryUrl,
   loadingChushan,
@@ -42,6 +48,7 @@ export default function QuestionStreamPage({
   onBack,
   onLoadMoreAnswers,
   onSaveThought,
+  onRetryComparisons,
   onPrepareTry,
   onSubmitTryPredict,
   onSubmitTryRewrite,
@@ -58,9 +65,14 @@ export default function QuestionStreamPage({
   const [openTryUrl, setOpenTryUrl] = useState<string | null>(null);
   const [tryError, setTryError] = useState("");
   const [copiedThought, setCopiedThought] = useState(false);
+  const [expandedAnswerUrls, setExpandedAnswerUrls] = useState<Record<string, boolean>>({});
+  const [highlightedAnswerUrl, setHighlightedAnswerUrl] = useState<string | null>(null);
 
   const thoughtCardRef = useRef<HTMLElement | null>(null);
   const thoughtInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const chushanRef = useRef<HTMLElement | null>(null);
+  const answerRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Sync when switching exploration IDs & restore unsaved local draft
   useEffect(() => {
@@ -69,6 +81,8 @@ export default function QuestionStreamPage({
     setOpenTryUrl(null);
     setShowRevisions(false);
     setTryError("");
+    setExpandedAnswerUrls({});
+    setHighlightedAnswerUrl(null);
     try {
       const localDraft = window.localStorage.getItem(draftKey);
       if (localDraft && localDraft !== serverThought) {
@@ -88,12 +102,20 @@ export default function QuestionStreamPage({
     }
   }, [savedThought, optimisticThought]);
 
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    };
+  }, []);
+
   const displayedThought = optimisticThought ?? savedThought;
   const revisions = exploration.thoughtRevisions || [];
   const comparisons = exploration.answerComparisons || [];
   const inlineTries = exploration.inlineTries || [];
   const completedTryCount = inlineTries.filter((t) => Boolean(t.completedAt)).length;
+  const spotlightCount = comparisons.filter((c) => c.spotlight).length;
   const canShowChushan = Boolean(displayedThought) || completedTryCount > 0;
+  const hasEnrichedAnswers = exploration.zhihuAnswers.some((a) => a.enrichedFromSearch);
 
   function handleDraftChange(val: string) {
     setDraft(val);
@@ -124,8 +146,16 @@ export default function QuestionStreamPage({
     }
   }
 
-  function focusThoughtEditor() {
-    setDraft(displayedThought || "");
+  function focusThoughtEditor(suggestedAddition?: string | null) {
+    const base = (displayedThought || "").trim();
+    let nextDraft = base;
+    const addition = suggestedAddition?.trim();
+    if (addition && !base.includes(addition)) {
+      nextDraft = base ? `${base.replace(/[。！!；;]+$/, "")}；${addition}` : addition;
+      handleDraftChange(nextDraft);
+    } else {
+      setDraft(base);
+    }
     setEditing(true);
     thoughtCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     setTimeout(() => {
@@ -135,6 +165,17 @@ export default function QuestionStreamPage({
       const len = el.value.length;
       el.setSelectionRange(len, len);
     }, 260);
+  }
+
+  function scrollToAnswer(answerUrl: string) {
+    const el = answerRefs.current.get(answerUrl);
+    if (!el) return;
+    setHighlightedAnswerUrl(answerUrl);
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = setTimeout(() => {
+      setHighlightedAnswerUrl((cur) => (cur === answerUrl ? null : cur));
+    }, 2200);
   }
 
   async function handleToggleTry(answerUrl: string) {
@@ -161,6 +202,13 @@ export default function QuestionStreamPage({
       setTimeout(() => setCopiedThought(false), 1800);
     } catch {
       setCopiedThought(false);
+    }
+  }
+
+  async function handleSummitTriggerChushan() {
+    chushanRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (exploration.answerableStatus !== "ready") {
+      await onLoadChushan();
     }
   }
 
@@ -201,7 +249,8 @@ export default function QuestionStreamPage({
               target="_blank"
               rel="noopener noreferrer"
             >
-              {exploration.relatedQuestionTitle || "查看讨论"} <span className="js-arrow">↗</span>
+              {exploration.relatedQuestionTitle || "查看讨论"}{" "}
+              <span className="js-arrow">↗</span>
             </a>
           </div>
         )}
@@ -219,8 +268,8 @@ export default function QuestionStreamPage({
             我的想法
           </span>
           <div className="js-row" style={{ gap: 10 }}>
-            {savingThought && (
-              <span className="js-muted">正在与下方回答对照……</span>
+            {(savingThought || retryingComparisons) && (
+              <span className="js-muted">正在把回答铺成进山步道……</span>
             )}
             {!editing && revisions.length >= 2 && (
               <button
@@ -298,7 +347,7 @@ export default function QuestionStreamPage({
                 className="js-btn js-btn-primary"
                 disabled={draft.trim().length < 2 || savingThought}
               >
-                {savedThought ? "保存更新" : "记下想法，和回答对照"}
+                {savedThought ? "保存更新，重新对照" : "记下想法，铺开进山步道"}
               </button>
               {savedThought && (
                 <button
@@ -354,14 +403,68 @@ export default function QuestionStreamPage({
         )}
       </section>
 
-      {/* Authentic Zhihu Answer Stream */}
+      {/* Stale-Comparison Honest Retry Banner (D-045 consistency fix) */}
+      {!savingThought && exploration.comparisonsError && savedThought && (
+        <div className="js-card js-retry-banner" role="status">
+          <span className="js-muted">{exploration.comparisonsError}</span>
+          <button
+            type="button"
+            className="js-btn js-btn-soft"
+            style={{ minHeight: 34, padding: "0 12px", fontSize: 13.5 }}
+            disabled={retryingComparisons}
+            onClick={() => void onRetryComparisons()}
+          >
+            {retryingComparisons ? "正在重新对照……" : "重新生成观点对照"}
+          </button>
+        </div>
+      )}
+
+      {/* Loading Shimmer while Mountain Trail is preparing right after thought save */}
+      {(savingThought || retryingComparisons) && comparisons.length === 0 && (
+        <section className="js-card js-trail-loading" aria-busy="true">
+          <img
+            src="/kanshan/walk.gif"
+            alt="刘看山正在整理山路"
+            className="js-kanshan-avatar-sm"
+          />
+          <div>
+            <strong>刘看山正在对照下方知乎回答，挑出最值得思考的 1–2 处分歧……</strong>
+            <p className="js-muted" style={{ margin: "2px 0 0", fontSize: 13.5 }}>
+              下方真实知乎回答随时可以继续自由阅读
+            </p>
+          </div>
+        </section>
+      )}
+
+      {/* D-045 Dual-Track Interactive Animated 「刘看山进山步道」 */}
+      {savedThought && comparisons.length > 0 && (
+        <MountainTrailStage
+          exploration={exploration}
+          preparingTryUrl={preparingTryUrl}
+          submittingTryUrl={submittingTryUrl}
+          loadingChushan={loadingChushan}
+          tryError={tryError}
+          onSelectAnswerInStream={scrollToAnswer}
+          onPrepareTry={onPrepareTry}
+          onSubmitTryPredict={onSubmitTryPredict}
+          onSubmitTryRewrite={onSubmitTryRewrite}
+          onFoldIntoThought={focusThoughtEditor}
+          onTriggerChushan={handleSummitTriggerChushan}
+        />
+      )}
+
+      {/* Authentic Zhihu Answer Stream (Always Freely Readable, Zero Coercion) */}
       <div className="js-stream-header">
         <h2 className="js-num">
           {exploration.questionUrl ? "知乎回答" : "相关知乎回答"}
           {exploration.zhihuAnswers.length > 0 &&
             ` · ${exploration.zhihuAnswers.length} 条`}
         </h2>
-        <span className="js-muted">公开回答摘要，不等同于全文</span>
+        <span className="js-muted">
+          {hasEnrichedAnswers
+            ? "公开精选片段与摘要，完整阅读请查看原回答"
+            : "公开回答摘要，不等同于全文"}
+        </span>
       </div>
 
       {loadingAnswers && exploration.zhihuAnswers.length === 0 ? (
@@ -384,17 +487,48 @@ export default function QuestionStreamPage({
         <div className="js-feed-col">
           {exploration.zhihuAnswers.map((ans, idx) => {
             const cmp = comparisons.find((c) => c.answerUrl === ans.url);
-            const tryRecord = inlineTries.find((t) => t.answerUrl === ans.url) || null;
+            const tryRecord =
+              inlineTries.find((t) => t.answerUrl === ans.url) || null;
             const isOpen = openTryUrl === ans.url;
             const isTried = Boolean(tryRecord?.completedAt);
+            const isSpotlight = Boolean(cmp?.spotlight);
+            const isLong = ans.summary.length > EXCERPT_FOLD_LEN;
+            const isExpanded = Boolean(expandedAnswerUrls[ans.url]);
+            const visibleBody =
+              isLong && !isExpanded
+                ? `${ans.summary.slice(0, EXCERPT_FOLD_LEN)}……`
+                : ans.summary;
 
             return (
-              <article key={ans.url} className="js-card js-answer-card">
+              <article
+                key={ans.url}
+                ref={(el) => {
+                  if (el) answerRefs.current.set(ans.url, el);
+                  else answerRefs.current.delete(ans.url);
+                }}
+                className={[
+                  "js-card",
+                  "js-answer-card",
+                  isSpotlight ? "is-spotlight-answer" : "",
+                  highlightedAnswerUrl === ans.url ? "is-highlighted" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
                 <div className="js-answer-top js-num">
-                  <span>
-                    {ans.authorName || `知乎回答 ${idx + 1}`}
-                    {ans.voteUpCount ? ` · ${ans.voteUpCount} 赞同` : ""}
-                  </span>
+                  <div className="js-answer-author-row">
+                    <span className="js-answer-author">
+                      {ans.authorName || `知乎回答 ${idx + 1}`}
+                    </span>
+                    {ans.voteUpCount ? (
+                      <span className="js-vote-pill">
+                        ▲ {ans.voteUpCount} 赞同
+                      </span>
+                    ) : null}
+                    {isSpotlight && (
+                      <span className="js-spotlight-pill">核心分歧点</span>
+                    )}
+                  </div>
                   <a
                     className="js-link"
                     href={ans.url}
@@ -405,33 +539,83 @@ export default function QuestionStreamPage({
                   </a>
                 </div>
 
-                <p className="js-answer-text">{ans.summary}</p>
+                <div className="js-answer-text">
+                  {visibleBody.split("\n").map((para, pIdx) => (
+                    <p key={pIdx} className="js-answer-para">
+                      {para}
+                    </p>
+                  ))}
+                  {isLong && (
+                    <button
+                      type="button"
+                      className="js-text-btn js-expand-btn"
+                      onClick={() =>
+                        setExpandedAnswerUrls((prev) => ({
+                          ...prev,
+                          [ans.url]: !prev[ans.url],
+                        }))
+                      }
+                    >
+                      {isExpanded ? "收起片段 ▴" : "展开完整片段 ▾"}
+                    </button>
+                  )}
+                </div>
 
-                {/* Crisp 1-Line Comparison with User's Own Thought */}
-                {cmp && (
+                {ans.commentSnippets && ans.commentSnippets.length > 0 && (
+                  <div className="js-comment-box">
+                    <span className="js-comment-kicker">精选评论</span>
+                    <span>“{ans.commentSnippets[0]}”</span>
+                  </div>
+                )}
+
+                {/* D-045 De-Noised Comparison & Spotlight Practice Entry */}
+                {cmp && isSpotlight ? (
+                  <div className="js-spotlight-callout">
+                    <div className="js-spotlight-callout-head">
+                      <span className={`js-compare-badge is-${cmp.relation}`}>
+                        {relationLabel(cmp.relation)} · {cmp.angleTag}
+                      </span>
+                      <span className="js-spotlight-line">{cmp.line}</span>
+                    </div>
+                    {cmp.tensionQuestion && (
+                      <p className="js-spotlight-question">
+                        {cmp.tensionQuestion}
+                      </p>
+                    )}
+                    <div className="js-answer-actions">
+                      <button
+                        type="button"
+                        className={`js-btn ${isTried ? "js-btn-secondary" : "js-btn-primary"}`}
+                        style={{ minHeight: 38, padding: "0 16px", fontSize: 14 }}
+                        aria-expanded={isOpen}
+                        onClick={() => void handleToggleTry(ans.url)}
+                      >
+                        {isOpen
+                          ? "收起试一下"
+                          : isTried
+                            ? "已验证 · 回看结果"
+                            : "进山试一下"}
+                      </button>
+                    </div>
+                  </div>
+                ) : cmp ? (
                   <div className={`js-compare-strip is-${cmp.relation}`}>
                     <span className="js-compare-badge">
                       {relationLabel(cmp.relation)}
                     </span>
-                    <span>{cmp.line}</span>
+                    <span style={{ flex: 1 }}>{cmp.line}</span>
+                    {isTried && (
+                      <button
+                        type="button"
+                        className="js-text-btn"
+                        style={{ fontSize: 13 }}
+                        onClick={() => void handleToggleTry(ans.url)}
+                      >
+                        {isOpen ? "收起" : "回看结果"}
+                      </button>
+                    )}
                   </div>
-                )}
-
-                <div className="js-answer-actions">
-                  <button
-                    type="button"
-                    className={`js-btn ${isTried ? "js-btn-secondary" : "js-btn-soft"}`}
-                    style={{ minHeight: 38, padding: "0 14px", fontSize: 14 }}
-                    aria-expanded={isOpen}
-                    onClick={() => void handleToggleTry(ans.url)}
-                  >
-                    {isOpen
-                      ? "收起试一下"
-                      : isTried
-                        ? "已试过 · 回看结果"
-                        : "进山试一下"}
-                  </button>
-                </div>
+                ) : null}
 
                 {isOpen && (
                   <InlineTryBox
@@ -475,7 +659,7 @@ export default function QuestionStreamPage({
               disabled={loadingMoreAnswers}
               onClick={() => void onLoadMoreAnswers()}
             >
-              {loadingMoreAnswers ? "正在加载更多回答……" : "加载更多知乎回答"}
+              {loadingMoreAnswers ? "正在加载并对照更多回答……" : "加载更多知乎回答"}
             </button>
           )}
         </div>
@@ -484,6 +668,7 @@ export default function QuestionStreamPage({
       {/* Natural Bottom Graduation: 「出山试试 · 现在，轮到你回答了」 */}
       {canShowChushan && (
         <section
+          ref={chushanRef}
           className="js-card js-chushan-card"
           aria-label="出山试试"
         >
@@ -496,7 +681,7 @@ export default function QuestionStreamPage({
             <div>
               <h2>出山试试 · 轮到你回答了</h2>
               <p>
-                带着你刚才的想法，看看知乎上有没有另一道真实问题，现在的你已经能自己回答。
+                带着你刚才检验过的理解，看看知乎上有没有另一道核心机制相通的真实问题，现在的你已经能自己回答。
               </p>
             </div>
           </div>
@@ -508,7 +693,7 @@ export default function QuestionStreamPage({
                 alt="正在寻找新问题"
                 className="js-kanshan-avatar-sm"
               />
-              <span>正在从知乎为你寻找适合独立回答的新问题……</span>
+              <span>正在从知乎筛选核心机制相通的新问题……</span>
             </div>
           ) : exploration.answerableStatus === "ready" &&
             exploration.answerableCandidates.length > 0 ? (
@@ -523,7 +708,9 @@ export default function QuestionStreamPage({
                       <h3>{cand.title}</h3>
                       <p>
                         {done
-                          ? "已完成独立试答"
+                          ? done.assistedByHint
+                            ? "已完成查看提示后试答"
+                            : "已完成独立试答"
                           : "不展示他人回答与提示，看看自己的理解能走多远"}
                       </p>
                     </div>
@@ -537,6 +724,34 @@ export default function QuestionStreamPage({
                   </div>
                 );
               })}
+            </div>
+          ) : exploration.answerableStatus === "insufficient" ? (
+            <div className="js-insufficient-box">
+              <p className="js-insufficient-text">
+                {exploration.answerableNote ||
+                  "目前还只有初步直觉，先挑山路上标出的分歧点试一下，或补充你的判断依据，再出山匹配会更准。"}
+              </p>
+              <div className="js-row" style={{ gap: 10 }}>
+                {spotlightCount > 0 && (
+                  <button
+                    type="button"
+                    className="js-btn js-btn-soft"
+                    onClick={() => {
+                      const firstSpot = comparisons.find((c) => c.spotlight);
+                      if (firstSpot) scrollToAnswer(firstSpot.answerUrl);
+                    }}
+                  >
+                    先去试一下核心分歧点 ↑
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="js-btn js-btn-secondary"
+                  onClick={() => focusThoughtEditor(null)}
+                >
+                  补充我的想法 ↑
+                </button>
+              </div>
             </div>
           ) : (
             <div className="js-row">

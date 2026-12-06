@@ -15,7 +15,7 @@ type Props = {
   busy: boolean;
   error: string;
   onBack: () => void;
-  onSubmit: (userAnswer: string) => Promise<void>;
+  onSubmit: (userAnswer: string, assistedByHint: boolean) => Promise<void>;
 };
 
 export default function ChushanChallenge({
@@ -30,6 +30,9 @@ export default function ChushanChallenge({
 }: Props) {
   const storageKey = `jinshan:attempt:${candidate.url}`;
   const [draft, setDraft] = useState(existingAttempt?.userAnswer || "");
+  const [hintOpened, setHintOpened] = useState(
+    Boolean(existingAttempt?.assistedByHint),
+  );
   const [copied, setCopied] = useState(false);
 
   // Restore local draft if not yet submitted
@@ -55,7 +58,7 @@ export default function ChushanChallenge({
   async function handleSubmit() {
     const clean = draft.trim();
     if (clean.length < 6 || busy) return;
-    await onSubmit(clean);
+    await onSubmit(clean, hintOpened);
     try {
       window.localStorage.removeItem(storageKey);
     } catch {}
@@ -83,9 +86,16 @@ export default function ChushanChallenge({
       <article className="js-card js-challenge-card">
         <h1 className="js-q-title">{candidate.title}</h1>
 
-        {/* P0-3 Fix: Spoiler reasoning/insight collapsed by default until user explicitly requests */}
-        <details className="js-spoiler-toggle">
-          <summary>需要灵感？展开推荐缘由（独立作答时建议先不看）</summary>
+        {/* P0-3 / D-045: Spoiler reasoning collapsed by default; opening is honestly recorded */}
+        <details
+          className="js-spoiler-toggle"
+          onToggle={(e) => {
+            if ((e.currentTarget as HTMLDetailsElement).open) {
+              setHintOpened(true);
+            }
+          }}
+        >
+          <summary>需要灵感？展开推荐缘由（展开后会如实记录为「查看提示后试答」）</summary>
           <div className="js-spoiler-body">
             <div>
               <strong>来源问题：</strong>
@@ -141,15 +151,18 @@ export default function ChushanChallenge({
           <>
             <div className="js-footprint-thought">
               <span className="js-label" style={{ marginBottom: 6 }}>
-                你的独立试答
+                {existingAttempt.assistedByHint ? "你的查看提示后试答" : "你的独立试答"}
               </span>
               {existingAttempt.userAnswer}
             </div>
 
             <div className="js-feedback-box">
-              <div className="js-row">
+              <div className="js-row" style={{ gap: 8 }}>
                 <span className="js-badge js-badge-green">
                   {attemptVerdictLabel(existingAttempt.verdict)}
+                </span>
+                <span className="js-badge">
+                  {existingAttempt.assistedByHint ? "查看提示后试答" : "独立试答"}
                 </span>
               </div>
               <strong style={{ fontSize: 17 }}>

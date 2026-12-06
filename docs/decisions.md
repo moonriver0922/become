@@ -409,3 +409,15 @@ On 5 December 2026 the owner approved the task 008 roadmap and requested impleme
   - Never change repository visibility, collaborators, or publish/deploy publicly without separate explicit owner authorization.
   - Product acceptance remains independent of GitHub synchronization.
 - Impact: updates `AGENTS.md` Section 8 and `docs/repository.md`; authorizes immediate push of `bf2be01` and subsequent verified commits on `v3/zhihu-lever`.
+
+## D-045. Dual-Track Animated 「刘看山进山步道」 & Reviewer 83→90+ Convergence
+
+- Date: 2026-12-06 19:03 (UTC+8).
+- Source: Reviewer 83/100 audit of `b1741ca` + owner's hands-on Hot List trial ("南京陵园面馆") and interactive mountain-trail vision, followed by explicit owner approval (`"好，先制定行动方案，然后开工，现在还不考虑公网部署"`).
+- Converged decisions:
+  1. **Dual-Source Official Zhihu Enrichment**: Combine `zhihu-cli question answers` (exact pagination) with same-question `zhihu-cli search zhihu` matches in parallel to surface 600–1200 char substantive answer excerpts, real author names, vote counts, and selected comments without violating official API boundaries; set live `知乎热榜` as default Home tab with graceful fallback to `经典好题`.
+  2. **P0 Causal Diff→Try Coupling & Spotlight Restraint**: Pass the matched `AnswerComparison` (`relation`, `line`, `angleTag`, `tensionQuestion`) directly into `designInlineTry` so inline verification strictly tests the exact discovered cognitive discrepancy; cap `spotlight` answers deterministically at `<= 2` and remove repetitive practice buttons from ordinary answers.
+  3. **Dual-Track Interactive Animated Mountain Trail (`看山 → 进山 → 出山`)**: Preserve freely scrollable real Zhihu answers underneath (zero forced classroom gating), while opening an interactive SVG mountain trail stage (`<= 6` stops + bright sunrise `出山 · 一片光明` clearing) driven by official 4-state Liu Kanshan GIFs (`idle`, `walk`, `laptop`, `wave`) — gliding effortlessly past ordinary viewpoints, pausing only at the 1–2 spotlight blind-spot forks to invite a visualized condition-shift micro-practice (`你的原前提 × 新变量` + tactile stance cards + 1-click idea fold-in), and culminating in a sunrise thought-evolution summary.
+  4. **P1 Evidence Honesty & Consistency Hardening**: Permit `distillChushanInsight` to return `evidenceSufficient: false`; tighten `matchAnswerable` for core-mechanism isomorphism; distinguish `独立试答` vs `查看提示后试答` via `assistedByHint`; fix `loadMore` auto-compare, thought-edit stale-comparison clearing, and concurrent save overwrites via atomic `LeverStore.update` + field-scoped patching with concurrency regression tests.
+  5. **Public Deployment Deferred**: Keep local OpenAI provider (`gpt-6.2-sol`) and defer public hosting until owner accepts this converged build.
+- Impact: tracked in `2026-12-06-006-jinshan-mountain-trail-and-convergence` on `v3/zhihu-lever`; auto-pushed non-force per `D-044` after verification and hygiene scan. Protected branches untouched.

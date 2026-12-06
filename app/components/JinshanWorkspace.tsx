@@ -46,7 +46,8 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
 export default function JinshanWorkspace() {
   const [state, setState] = useState<LeverStatePayload | null>(null);
   const [view, setView] = useState<ViewState>({ name: "home" });
-  const [homeTab, setHomeTab] = useState<"featured" | "hot">("featured");
+  // D-045: Default to live Zhihu Hot List so visitors immediately experience live Zhihu
+  const [homeTab, setHomeTab] = useState<"hot" | "featured">("hot");
 
   // Unlock state for remote preview mode
   const [requiresUnlock, setRequiresUnlock] = useState(false);
@@ -65,6 +66,7 @@ export default function JinshanWorkspace() {
   const [loadingAnswersId, setLoadingAnswersId] = useState<string | null>(null);
   const [loadingMoreId, setLoadingMoreId] = useState<string | null>(null);
   const [savingThought, setSavingThought] = useState(false);
+  const [retryingComparisons, setRetryingComparisons] = useState(false);
   const [preparingTryUrl, setPreparingTryUrl] = useState<string | null>(null);
   const [submittingTryUrl, setSubmittingTryUrl] = useState<string | null>(null);
   const [loadingChushan, setLoadingChushan] = useState(false);
@@ -176,24 +178,30 @@ export default function JinshanWorkspace() {
     return () => ctrl.abort();
   }, [view.name, activeExploration?.id, activeExploration?.zhihuAnswersMode, postAction]);
 
-  // Lazy load live Zhihu Hot List when user switches to 「知乎热榜」 tab
+  // Load live Zhihu Hot List automatically on Home; gracefully fall back to 经典好题 if unavailable
   useEffect(() => {
-    if (homeTab !== "hot" || hotRes || hotBusy || requiresUnlock) return;
+    if (homeTab !== "hot" || hotRes || hotBusy || requiresUnlock || !state) return;
     setHotBusy(true);
     void postAction<{ hot: ZhihuHotResponse; state: LeverStatePayload }>({
       type: "fetch_hot",
     })
-      .then((res) => setHotRes(res.hot))
+      .then((res) => {
+        setHotRes(res.hot);
+        if (res.hot.mode !== "live_api" || res.hot.items.length === 0) {
+          setHomeTab("featured");
+        }
+      })
       .catch(() => {
         setHotRes({
           mode: "unavailable",
           items: [],
           checkedAt: Date.now(),
-          note: "知乎热榜暂无法加载，可先搜索问题或看精选探索。",
+          note: "知乎热榜暂无法加载，已为你切换到经典好题。",
         });
+        setHomeTab("featured");
       })
       .finally(() => setHotBusy(false));
-  }, [homeTab, hotRes, hotBusy, requiresUnlock, postAction]);
+  }, [homeTab, hotRes, hotBusy, requiresUnlock, state, postAction]);
 
   function navigateHome() {
     setError("");
@@ -513,18 +521,9 @@ export default function JinshanWorkspace() {
 
               {error && <p className="js-error">{error}</p>}
 
-              {/* Main Faceted Zhihu Feed Card (精选探索 | 知乎热榜) */}
+              {/* Main Faceted Zhihu Feed Card (知乎热榜 | 经典好题) */}
               <section className="js-card" aria-label="知乎问答流">
                 <div className="js-tabs-bar" role="tablist">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={homeTab === "featured"}
-                    className={`js-tab ${homeTab === "featured" ? "is-active" : ""}`}
-                    onClick={() => setHomeTab("featured")}
-                  >
-                    精选探索
-                  </button>
                   <button
                     type="button"
                     role="tab"
@@ -533,6 +532,15 @@ export default function JinshanWorkspace() {
                     onClick={() => setHomeTab("hot")}
                   >
                     知乎热榜
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={homeTab === "featured"}
+                    className={`js-tab ${homeTab === "featured" ? "is-active" : ""}`}
+                    onClick={() => setHomeTab("featured")}
+                  >
+                    经典好题
                   </button>
                 </div>
 
@@ -555,10 +563,11 @@ export default function JinshanWorkspace() {
                       >
                         <div className="js-feed-item-top">
                           <span>{starter.domain}</span>
+                          <span>· 真实知乎原帖</span>
                         </div>
                         <h2 className="js-feed-title">{starter.title}</h2>
                         <div className="js-feed-meta">
-                          <span>知乎真实讨论</span>
+                          <span>高分讨论 · 适合初次进山体验</span>
                           <span className="js-blue-cue">
                             {starter.actionCue} <span className="js-arrow">→</span>
                           </span>
@@ -566,7 +575,7 @@ export default function JinshanWorkspace() {
                       </button>
                     ))}
                   </div>
-                ) : hotBusy ? (
+                ) : hotBusy || !hotRes ? (
                   <div className="js-skeleton-card">
                     <div className="js-skel js-skel-w90" />
                     <div className="js-skel js-skel-w60" />
@@ -620,7 +629,7 @@ export default function JinshanWorkspace() {
                 ) : (
                   <div className="js-answer-card">
                     <p className="js-muted">
-                      {hotRes?.note || "知乎热榜暂时不可用，可以先逛逛精选探索。"}
+                      {hotRes?.note || "知乎热榜暂时不可用，可以先逛逛经典好题。"}
                     </p>
                   </div>
                 )}
@@ -683,6 +692,7 @@ export default function JinshanWorkspace() {
             loadingAnswers={loadingAnswersId === activeExploration.id}
             loadingMoreAnswers={loadingMoreId === activeExploration.id}
             savingThought={savingThought}
+            retryingComparisons={retryingComparisons}
             preparingTryUrl={preparingTryUrl}
             submittingTryUrl={submittingTryUrl}
             loadingChushan={loadingChushan}
@@ -716,6 +726,22 @@ export default function JinshanWorkspace() {
                 throw err;
               } finally {
                 setSavingThought(false);
+              }
+            }}
+            onRetryComparisons={async () => {
+              setRetryingComparisons(true);
+              setError("");
+              try {
+                await postAction({
+                  type: "retry_comparisons",
+                  id: activeExploration.id,
+                });
+              } catch (err) {
+                setError(
+                  err instanceof Error ? err.message : "重试对照失败，请重试。",
+                );
+              } finally {
+                setRetryingComparisons(false);
               }
             }}
             onPrepareTry={async (answerUrl) => {
@@ -805,7 +831,7 @@ export default function JinshanWorkspace() {
               setError("");
               setView({ name: "question", id: activeExploration.id });
             }}
-            onSubmit={async (userAnswer) => {
+            onSubmit={async (userAnswer, assistedByHint) => {
               setSubmittingChallenge(true);
               setError("");
               try {
@@ -816,6 +842,7 @@ export default function JinshanWorkspace() {
                   questionTitle: view.candidate.title,
                   recommendationReason: view.candidate.reason,
                   userAnswer,
+                  assistedByHint,
                 });
               } catch (err) {
                 setError(

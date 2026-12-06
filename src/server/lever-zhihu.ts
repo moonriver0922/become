@@ -136,14 +136,115 @@ const answerPageCache = new Map<
   string,
   { expiresAt: number; result: AnswerPageResult }
 >();
+type RichSearchItem = {
+  title: string;
+  url: string;
+  questionUrl: string | null;
+  contentType: string;
+  summary: string;
+  authorName?: string;
+  voteUpCount?: number;
+  commentSnippets?: string[];
+};
+const richSearchCache = new Map<string, { expiresAt: number; items: RichSearchItem[] }>();
 const inFlightContext = new Map<string, Promise<QuestionContextResult>>();
 
-function cleanSummaryText(raw: string, maxLen = 460): string {
+function cleanSummaryText(raw: string, maxLen = 1200): string {
   return String(raw || "")
     .replace(/<\/?em>/gi, "")
-    .replace(/\s+/g, " ")
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n")
     .trim()
     .slice(0, maxLen);
+}
+
+/**
+ * Fetches rich Zhihu answer excerpts (often 600–1200 chars with AuthorName,
+ * VoteUpCount, and selected CommentInfoList) via official `zhihu-cli search zhihu`,
+ * deduplicated by answer URL rather than question URL so multiple high-vote
+ * answers under the exact same question survive intact.
+ */
+async function fetchRichAnswersFromSearch(options: {
+  query: string;
+  count?: number;
+  env?: ZhihuEnv;
+  runner?: ZhihuRunner;
+  now?: number;
+}): Promise<RichSearchItem[]> {
+  const query = options.query.trim();
+  const env = options.env ?? process.env;
+  const now = options.now ?? Date.now();
+  const count = Math.min(Math.max(options.count ?? 8, 3), 10);
+  if (!query) return [];
+  if (!env.ZHIHU_ACCESS_SECRET?.trim() && !options.runner) return [];
+
+  const cacheKey = `${query}:${count}`;
+  if (!options.runner) {
+    const hit = richSearchCache.get(cacheKey);
+    if (hit && hit.expiresAt > now) return hit.items;
+  }
+
+  try {
+    const runner = options.runner ?? defaultRunner;
+    const stdout = await runner(
+      ["search", "zhihu", "--query", query, "--count", String(count), "--timeout", "24s"],
+      env,
+    );
+    const parsed = JSON.parse(stdout) as {
+      Code?: number;
+      Data?: {
+        Items?: {
+          Title?: string;
+          ContentType?: string;
+          ContentText?: string;
+          Url?: string;
+          VoteUpCount?: number;
+          AuthorName?: string;
+          CommentInfoList?: { Content?: string }[];
+        }[];
+      };
+    };
+    if (parsed.Code !== 0) return [];
+
+    const seenUrls = new Set<string>();
+    const items: RichSearchItem[] = [];
+    for (const raw of parsed.Data?.Items || []) {
+      const title = String(raw.Title || "")
+        .replace(/\s*-\s*知乎\s*$/, "")
+        .trim();
+      const url = cleanZhihuLinkUrl(String(raw.Url || ""));
+      const summary = cleanSummaryText(raw.ContentText || "", 1200);
+      if (!title || !url || summary.length < 24 || seenUrls.has(url)) continue;
+      if (isLowQualityPromo(title)) continue;
+      seenUrls.add(url);
+      const commentSnippets = (raw.CommentInfoList || [])
+        .map((c) => cleanSummaryText(c.Content || "", 110))
+        .filter((c) => c.length >= 6)
+        .slice(0, 2);
+      const voteUpCount = Number(raw.VoteUpCount || 0);
+      const authorName = String(raw.AuthorName || "").trim();
+      items.push({
+        title,
+        url,
+        questionUrl: extractZhihuQuestionUrl(url),
+        contentType: String(raw.ContentType || "Answer").toLowerCase(),
+        summary,
+        authorName: authorName || undefined,
+        voteUpCount: voteUpCount > 0 ? voteUpCount : undefined,
+        commentSnippets: commentSnippets.length > 0 ? commentSnippets : undefined,
+      });
+    }
+    items.sort((a, b) => (b.voteUpCount || 0) - (a.voteUpCount || 0));
+    if (!options.runner) {
+      richSearchCache.set(cacheKey, { expiresAt: now + CACHE_TTL_MS, items });
+    }
+    return items;
+  } catch {
+    return [];
+  }
 }
 
 function tokenizeCjkAndWords(text: string): string[] {
@@ -520,116 +621,186 @@ async function loadQuestionContextUncached(options: {
   const seenAnswerUrls = new Set<string>();
 
   if (exactUrl) {
-    const page = await fetchZhihuAnswerPage({
-      questionUrl: exactUrl,
-      offset: 0,
-      limit: 6,
-      env,
-      runner: options.runner,
-    });
-    nextOffset = page.nextOffset;
-    isEnd = page.isEnd;
-    if (page.mode === "live_api") {
-      for (const a of page.items) {
-        if (seenAnswerUrls.has(a.url)) continue;
-        seenAnswerUrls.add(a.url);
-        answers.push(a);
-      }
+    const qid = exactUrl.split("/").pop() || "";
+    const lookupQuery =
+      resolvedTitle && !resolvedTitle.startsWith("http") ? resolvedTitle : qid;
+
+    // Parallel official dual-source fetch: exact paginated `question answers` +
+    // richer `search zhihu` excerpts/authors/votes strictly matched to the SAME questionUrl.
+    const [pageRes, richRes] = await Promise.allSettled([
+      fetchZhihuAnswerPage({
+        questionUrl: exactUrl,
+        offset: 0,
+        limit: 6,
+        env,
+        runner: options.runner,
+      }),
+      lookupQuery
+        ? fetchRichAnswersFromSearch({
+            query: lookupQuery,
+            count: 8,
+            env,
+            runner: options.runner,
+          })
+        : Promise.resolve([] as RichSearchItem[]),
+    ]);
+
+    const richSameQuestion = (
+      richRes.status === "fulfilled" ? richRes.value : []
+    ).filter((item) => item.questionUrl === exactUrl);
+
+    if ((!resolvedTitle || resolvedTitle.startsWith("http")) && richSameQuestion[0]) {
+      resolvedTitle = richSameQuestion[0].title;
     }
 
-    // Supplement if answer page returned fewer than 2 items or raw URL title needs resolution
-    if (answers.length < 2 || !resolvedTitle || resolvedTitle.startsWith("http")) {
-      const qid = exactUrl.split("/").pop() || "";
-      const lookupQuery =
-        resolvedTitle && !resolvedTitle.startsWith("http") ? resolvedTitle : qid;
-      if (lookupQuery) {
-        const searchRes = await searchZhihuContent({
-          query: lookupQuery,
-          count: 5,
-          env,
-          runner: options.runner,
-        });
-        if (searchRes.mode === "live_api") {
-          for (const item of searchRes.items) {
-            if (item.source !== "live_api") continue;
-            if (item.questionUrl === exactUrl) {
-              if (!resolvedTitle || resolvedTitle.startsWith("http")) {
-                resolvedTitle = item.title;
-              }
-              const excerpt = cleanSummaryText(item.excerpt, 460);
-              if (excerpt.length >= 20 && !seenAnswerUrls.has(item.url) && answers.length < 6) {
-                seenAnswerUrls.add(item.url);
-                answers.push({
-                  url: item.url,
-                  summary: excerpt,
-                  contentType: item.contentType.toLowerCase(),
-                  authorName: item.authorName || undefined,
-                  voteUpCount: item.voteUpCount || undefined,
-                });
-              }
-            }
+    const richByUrl = new Map<string, RichSearchItem>();
+    for (const r of richSameQuestion) {
+      richByUrl.set(r.url, r);
+    }
+
+    const pageItems: ZhihuAnswerSnippet[] = [];
+    if (pageRes.status === "fulfilled") {
+      nextOffset = pageRes.value.nextOffset;
+      isEnd = pageRes.value.isEnd;
+      if (pageRes.value.mode === "live_api") {
+        for (const a of pageRes.value.items) {
+          const rich = richByUrl.get(a.url);
+          if (rich) {
+            pageItems.push({
+              url: a.url,
+              contentType: a.contentType || rich.contentType,
+              summary:
+                rich.summary.length > a.summary.length ? rich.summary : a.summary,
+              authorName: rich.authorName || a.authorName,
+              voteUpCount: rich.voteUpCount ?? a.voteUpCount,
+              commentSnippets: rich.commentSnippets,
+              enrichedFromSearch: true,
+            });
+          } else {
+            pageItems.push(a);
           }
         }
       }
+    }
+
+    // Place up to 2 high-vote same-question rich search matches first (if not already in pageItems)
+    const pageUrlSet = new Set(pageItems.map((a) => a.url));
+    const extraRich: ZhihuAnswerSnippet[] = [];
+    for (const rich of richSameQuestion) {
+      if (pageUrlSet.has(rich.url)) continue;
+      extraRich.push({
+        url: rich.url,
+        contentType: rich.contentType,
+        summary: rich.summary,
+        authorName: rich.authorName,
+        voteUpCount: rich.voteUpCount,
+        commentSnippets: rich.commentSnippets,
+        enrichedFromSearch: true,
+      });
+      if (extraRich.length >= 2) break;
+    }
+
+    const combined = [...extraRich, ...pageItems]
+      .sort((a, b) => {
+        const aEnriched = a.enrichedFromSearch ? 1 : 0;
+        const bEnriched = b.enrichedFromSearch ? 1 : 0;
+        if (bEnriched !== aEnriched) return bEnriched - aEnriched;
+        return (b.voteUpCount || 0) - (a.voteUpCount || 0);
+      })
+      .slice(0, 7);
+    for (const item of combined) {
+      if (seenAnswerUrls.has(item.url)) continue;
+      seenAnswerUrls.add(item.url);
+      answers.push(item);
     }
   } else if (resolvedTitle) {
     // P0-2 strict provenance: NEVER pretend a retrieved Zhihu thread IS the user's free question.
     // Keep exactUrl = null and expose the retrieved thread explicitly as relatedQuestionUrl/Title.
-    const searchRes = await searchZhihuContent({
+    const richItems = await fetchRichAnswersFromSearch({
       query: resolvedTitle,
-      count: 6,
+      count: 8,
       env,
       runner: options.runner,
     });
-    if (searchRes.mode === "live_api") {
-      const ranked = searchRes.items
-        .filter(
-          (item) =>
-            item.source === "live_api" &&
-            !isLowQualityPromo(item.title) &&
-            relevanceScore(resolvedTitle, `${item.title} ${item.excerpt}`) >= 0.25,
-        )
-        .sort(
-          (a, b) =>
-            relevanceScore(resolvedTitle, b.title) -
-            relevanceScore(resolvedTitle, a.title),
-        );
+    const ranked = richItems
+      .filter(
+        (item) =>
+          relevanceScore(resolvedTitle, `${item.title} ${item.summary}`) >= 0.25,
+      )
+      .sort(
+        (a, b) =>
+          relevanceScore(resolvedTitle, b.title) -
+          relevanceScore(resolvedTitle, a.title),
+      );
 
-      const bestWithQuestion = ranked.find((i) => i.questionUrl);
-      if (bestWithQuestion?.questionUrl) {
-        relatedUrl = bestWithQuestion.questionUrl;
-        relatedTitle = bestWithQuestion.title;
-        const page = await fetchZhihuAnswerPage({
-          questionUrl: relatedUrl,
-          offset: 0,
-          limit: 5,
-          env,
-          runner: options.runner,
-        });
-        nextOffset = page.nextOffset;
-        isEnd = page.isEnd;
-        if (page.mode === "live_api") {
-          for (const a of page.items) {
-            if (seenAnswerUrls.has(a.url)) continue;
-            seenAnswerUrls.add(a.url);
-            answers.push(a);
-          }
-        }
+    const bestWithQuestion = ranked.find((i) => i.questionUrl);
+    if (bestWithQuestion?.questionUrl) {
+      relatedUrl = bestWithQuestion.questionUrl;
+      relatedTitle = bestWithQuestion.title;
+      const richByUrl = new Map<string, RichSearchItem>();
+      for (const r of ranked) {
+        if (r.questionUrl === relatedUrl) richByUrl.set(r.url, r);
       }
 
-      if (answers.length === 0) {
-        for (const item of ranked.slice(0, 4)) {
-          const excerpt = cleanSummaryText(item.excerpt, 460);
-          if (excerpt.length < 20 || seenAnswerUrls.has(item.url)) continue;
-          seenAnswerUrls.add(item.url);
-          answers.push({
-            url: item.url,
-            summary: excerpt,
-            contentType: item.contentType.toLowerCase(),
-            authorName: item.authorName || undefined,
-            voteUpCount: item.voteUpCount || undefined,
-          });
+      const page = await fetchZhihuAnswerPage({
+        questionUrl: relatedUrl,
+        offset: 0,
+        limit: 5,
+        env,
+        runner: options.runner,
+      });
+      nextOffset = page.nextOffset;
+      isEnd = page.isEnd;
+
+      // Include high-vote matched rich answer from relatedUrl first
+      for (const r of ranked.filter((x) => x.questionUrl === relatedUrl).slice(0, 2)) {
+        if (seenAnswerUrls.has(r.url)) continue;
+        seenAnswerUrls.add(r.url);
+        answers.push({
+          url: r.url,
+          contentType: r.contentType,
+          summary: r.summary,
+          authorName: r.authorName,
+          voteUpCount: r.voteUpCount,
+          commentSnippets: r.commentSnippets,
+          enrichedFromSearch: true,
+        });
+      }
+      if (page.mode === "live_api") {
+        for (const a of page.items) {
+          if (seenAnswerUrls.has(a.url)) continue;
+          seenAnswerUrls.add(a.url);
+          const rich = richByUrl.get(a.url);
+          answers.push(
+            rich
+              ? {
+                  ...a,
+                  summary:
+                    rich.summary.length > a.summary.length ? rich.summary : a.summary,
+                  authorName: rich.authorName || a.authorName,
+                  voteUpCount: rich.voteUpCount ?? a.voteUpCount,
+                  commentSnippets: rich.commentSnippets,
+                  enrichedFromSearch: true,
+                }
+              : a,
+          );
         }
+      }
+    }
+
+    if (answers.length === 0) {
+      for (const item of ranked.slice(0, 4)) {
+        if (seenAnswerUrls.has(item.url)) continue;
+        seenAnswerUrls.add(item.url);
+        answers.push({
+          url: item.url,
+          summary: item.summary,
+          contentType: item.contentType,
+          authorName: item.authorName,
+          voteUpCount: item.voteUpCount,
+          commentSnippets: item.commentSnippets,
+          enrichedFromSearch: true,
+        });
       }
     }
   }

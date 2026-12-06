@@ -141,6 +141,7 @@ export default function FootprintView({
                     >
                       <strong>{att.questionTitle}</strong>
                       <span className="js-muted">
+                        {att.assistedByHint ? "查看提示后试答" : "独立试答"} ·{" "}
                         {attemptVerdictLabel(att.verdict)}
                       </span>
                     </div>

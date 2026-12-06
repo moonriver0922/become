@@ -1191,6 +1191,722 @@ body {
   gap: 14px;
 }
 
+/* ==========================================================================
+   D-045: Interactive Animated 「刘看山进山步道 (MountainTrailStage)」
+   & Visual Premise × Condition Micro-Practice Styles
+   ========================================================================== */
+
+.js-trail-loading {
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-left: 3px solid var(--js-blue);
+  animation: jsFadeSlide 0.25s var(--js-spring);
+}
+
+.js-retry-banner {
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-left: 3px solid var(--js-amber);
+}
+
+.js-trail-card {
+  overflow: hidden;
+  border: 1px solid rgba(0, 102, 255, 0.14);
+  transition: border-color 0.35s ease, box-shadow 0.35s ease;
+  animation: jsFadeSlide 0.28s var(--js-spring);
+}
+
+.js-trail-card.is-summit {
+  border-color: rgba(235, 165, 38, 0.45);
+  box-shadow: 0 6px 22px rgba(235, 165, 38, 0.12);
+}
+
+.js-trail-head {
+  padding: 14px 20px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--js-surface);
+  border-bottom: 1px solid var(--js-border);
+}
+
+.js-trail-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.js-trail-kicker {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--js-blue);
+  letter-spacing: -0.01em;
+}
+
+.js-trail-card.is-summit .js-trail-kicker {
+  color: #b4690e;
+}
+
+.js-trail-step-pills {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--js-blue-soft);
+  color: var(--js-blue);
+  font-size: 12.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.js-trail-card.is-summit .js-trail-step-pills {
+  background: var(--js-amber-soft);
+  color: var(--js-amber);
+}
+
+/* Scenic Interactive SVG Canvas */
+.js-trail-canvas {
+  position: relative;
+  width: 100%;
+  height: 210px;
+  overflow: hidden;
+  user-select: none;
+  background: #edf5ff;
+}
+
+.js-trail-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.js-trail-sun,
+.js-trail-mist {
+  transition: opacity 0.65s var(--js-spring);
+}
+
+/* Interactive Waypoint Dots on the Mountain Ridge */
+.js-trail-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+  touch-action: manipulation;
+}
+
+.js-trail-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2.5px solid #8cb5ec;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 102, 255, 0.14);
+  transition:
+    transform 0.24s var(--js-spring),
+    background 0.24s ease,
+    border-color 0.24s ease,
+    box-shadow 0.24s ease;
+}
+
+.js-trail-node.is-visited .js-trail-dot {
+  border-color: var(--js-blue);
+  background: #d7e8ff;
+}
+
+.js-trail-node.is-spotlight .js-trail-dot {
+  width: 18px;
+  height: 18px;
+  border-color: #e68a00;
+  background: #fff3db;
+  box-shadow: 0 0 0 5px rgba(230, 138, 0, 0.18);
+  animation: jsSpotPulse 2.4s ease-in-out infinite;
+}
+
+.js-trail-node.is-tried .js-trail-dot {
+  width: 18px;
+  height: 18px;
+  border-color: var(--js-green);
+  background: var(--js-green);
+  box-shadow: 0 0 0 4px rgba(14, 122, 93, 0.18);
+  animation: none;
+}
+
+.js-trail-node.is-summit-node .js-trail-dot {
+  width: 22px;
+  height: 22px;
+  border-color: #e69500;
+  background: #fff6d9;
+  color: #c27803;
+  font-size: 12px;
+  box-shadow: 0 0 0 5px rgba(255, 200, 77, 0.3);
+}
+
+.js-trail-node.is-active .js-trail-dot {
+  transform: scale(1.22);
+  border-color: var(--js-blue);
+  background: var(--js-blue);
+  color: #ffffff;
+  box-shadow: 0 0 0 5px rgba(0, 102, 255, 0.22);
+}
+
+.js-trail-node-label {
+  position: absolute;
+  top: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--js-ink-2);
+  background: rgba(255, 255, 255, 0.9);
+  padding: 1px 6px;
+  border-radius: 999px;
+  box-shadow: 0 1px 3px rgba(18, 18, 18, 0.08);
+  pointer-events: none;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.js-trail-node.is-spotlight .js-trail-node-label {
+  color: var(--js-amber);
+  font-weight: 600;
+  background: rgba(255, 248, 232, 0.96);
+}
+
+.js-trail-node.is-active .js-trail-node-label {
+  color: var(--js-blue);
+  font-weight: 700;
+  background: #ffffff;
+}
+
+/* Official 4-State Liu Kanshan Animated Walker */
+.js-trail-walker {
+  position: absolute;
+  width: 58px;
+  height: 58px;
+  transform: translate(-50%, -94%);
+  z-index: 6;
+  pointer-events: none;
+  transition:
+    left 0.56s var(--js-spring),
+    top 0.56s var(--js-spring);
+  filter: drop-shadow(0 4px 6px rgba(18, 38, 74, 0.14));
+}
+
+.js-trail-walker img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.js-trail-walker.is-walking img {
+  animation: jsWalkHop 0.28s ease-in-out 2;
+}
+
+.js-trail-walker.is-celebrating img {
+  animation: jsCelebrate 0.6s var(--js-spring);
+}
+
+@keyframes jsWalkHop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes jsCelebrate {
+  0% {
+    transform: scale(0.92) translateY(4px);
+  }
+  55% {
+    transform: scale(1.08) translateY(-5px);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes jsSpotPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px rgba(230, 138, 0, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(230, 138, 0, 0.28);
+  }
+}
+
+/* Trail Speech & Controls Dock */
+.js-trail-dock {
+  padding: 16px 20px 18px;
+  background: var(--js-surface);
+  border-top: 1px solid var(--js-border);
+}
+
+.js-trail-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: jsFadeSlide 0.22s var(--js-spring);
+}
+
+.js-trail-panel.is-fork {
+  padding: 14px 16px;
+  border-radius: var(--js-radius-sm);
+  background: linear-gradient(180deg, #fffaf0 0%, #ffffff 100%);
+  border: 1px solid #f4d69c;
+}
+
+.js-trail-panel.is-summit-panel {
+  padding: 14px 16px;
+  border-radius: var(--js-radius-sm);
+  background: linear-gradient(180deg, #fffaf0 0%, #f4f9ff 100%);
+  border: 1px solid #f1d9a6;
+}
+
+.js-trail-panel-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.js-trail-angle-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--js-surface-soft);
+  border: 1px solid var(--js-border);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--js-ink);
+}
+
+.js-trail-speech {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--js-ink);
+}
+
+.js-fork-kicker {
+  color: var(--js-amber);
+}
+
+.js-trail-tension {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--js-ink);
+}
+
+.js-trail-excerpt {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--js-ink-2);
+}
+
+.js-vision-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 10px 12px;
+  border-radius: var(--js-radius-sm);
+  background: var(--js-surface-soft);
+}
+
+.js-vision-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.js-vision-label {
+  font-size: 12.5px;
+  color: var(--js-muted);
+  font-weight: 500;
+}
+
+.js-vision-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.js-vision-pill.is-covered {
+  background: var(--js-blue-soft);
+  color: var(--js-blue);
+}
+
+.js-vision-pill.is-missing {
+  background: var(--js-amber-soft);
+  color: var(--js-amber);
+}
+
+.js-trail-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.js-summit-headline {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.js-summit-headline strong {
+  font-size: 17px;
+  color: var(--js-ink);
+}
+
+.js-summit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.js-summit-col {
+  padding: 12px 14px;
+  border-radius: var(--js-radius-sm);
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(18, 18, 18, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.js-summit-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--js-ink);
+}
+
+.js-summit-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--js-ink-2);
+}
+
+.js-summit-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.js-summit-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--js-border);
+  color: var(--js-ink-2);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.js-summit-check.is-done {
+  background: var(--js-green);
+  color: #ffffff;
+}
+
+/* Visual Premise × Condition Stress-Test Strip inside InlineTryBox */
+.js-try-angle {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--js-ink-2);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid var(--js-border);
+}
+
+.js-tension-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.js-tension-cell {
+  padding: 9px 12px;
+  border-radius: var(--js-radius-sm);
+  background: #ffffff;
+  border: 1px solid var(--js-blue-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.js-tension-cell.is-shift {
+  border-color: #f0c980;
+  background: #fffcf5;
+}
+
+.js-tension-kicker {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--js-muted);
+}
+
+.js-tension-cell.is-shift .js-tension-kicker {
+  color: var(--js-amber);
+}
+
+.js-tension-val {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--js-ink);
+  line-height: 1.45;
+}
+
+.js-tension-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--js-blue-soft);
+  color: var(--js-blue);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.js-focus-gap-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #fffcf5;
+  border: 1px solid #f0c980;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--js-ink);
+  margin-bottom: 10px;
+}
+
+.js-try-option-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.js-try-option-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.js-stance-chip {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.js-stance-chip.is-hold {
+  background: var(--js-blue-soft);
+  color: var(--js-blue);
+}
+
+.js-stance-chip.is-qualify {
+  background: var(--js-amber-soft);
+  color: var(--js-amber);
+}
+
+.js-stance-chip.is-flip {
+  background: #fdecec;
+  color: #b42318;
+}
+
+.js-stance-chip.is-unsure {
+  background: var(--js-surface-soft);
+  color: var(--js-muted);
+}
+
+.js-try-snippet.is-after {
+  border-left: 3px solid var(--js-green);
+  background: var(--js-green-soft);
+}
+
+/* Enriched Zhihu Answers & De-Noised Spotlight Stream */
+.js-answer-author-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.js-answer-author {
+  font-weight: 600;
+  color: var(--js-ink);
+}
+
+.js-vote-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--js-blue-soft);
+  color: var(--js-blue);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.js-spotlight-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--js-amber-soft);
+  color: var(--js-amber);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.js-answer-card.is-spotlight-answer {
+  border-left: 3px solid var(--js-blue);
+}
+
+.js-answer-card.is-highlighted {
+  box-shadow: 0 0 0 2px var(--js-blue), var(--js-shadow-md);
+  transition: box-shadow 0.25s ease;
+}
+
+.js-answer-para {
+  margin: 0 0 8px;
+}
+
+.js-answer-para:last-of-type {
+  margin-bottom: 0;
+}
+
+.js-expand-btn {
+  margin-top: 6px;
+  color: var(--js-blue);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.js-comment-box {
+  padding: 8px 12px;
+  border-radius: var(--js-radius-sm);
+  background: var(--js-surface-soft);
+  font-size: 13.5px;
+  color: var(--js-ink-2);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  line-height: 1.55;
+}
+
+.js-comment-kicker {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--js-muted);
+  flex-shrink: 0;
+}
+
+.js-spotlight-callout {
+  padding: 14px 16px;
+  border-radius: var(--js-radius-sm);
+  background: linear-gradient(180deg, #f3f8ff 0%, #ffffff 100%);
+  border: 1px solid var(--js-blue-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.js-spotlight-callout-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.js-spotlight-line {
+  font-size: 14px;
+  color: var(--js-ink-2);
+}
+
+.js-spotlight-question {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--js-ink);
+  line-height: 1.5;
+}
+
+.js-insufficient-box {
+  padding: 14px 16px;
+  border-radius: var(--js-radius-sm);
+  background: var(--js-surface-soft);
+  border: 1px solid var(--js-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.js-insufficient-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--js-ink-2);
+}
+
 /* Hover intent strictly for fine pointers (no sticky mobile hover!) */
 @media (hover: hover) and (pointer: fine) {
   .js-nav-search-btn:hover:not(:disabled),
@@ -1318,8 +2034,39 @@ body {
   .js-feed-item {
     padding: 16px;
   }
-  .js-feedback-cols {
+  .js-feedback-cols,
+  .js-summit-grid {
     grid-template-columns: 1fr;
+  }
+  .js-tension-bar {
+    grid-template-columns: 1fr;
+  }
+  .js-tension-x {
+    display: none;
+  }
+  .js-trail-canvas {
+    height: 186px;
+  }
+  .js-trail-walker {
+    width: 48px;
+    height: 48px;
+  }
+  .js-trail-node-label {
+    display: none;
+    font-size: 11px;
+    max-width: 84px;
+  }
+  .js-trail-node.is-active .js-trail-node-label,
+  .js-trail-node.is-summit-node .js-trail-node-label {
+    display: block;
+  }
+  .js-trail-node.is-active {
+    z-index: 8;
+  }
+  .js-trail-head,
+  .js-trail-dock {
+    padding-left: 14px;
+    padding-right: 14px;
   }
   .js-btn {
     min-height: 44px;

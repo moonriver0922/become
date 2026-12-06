@@ -8,6 +8,8 @@ export const zhihuAnswerSnippetSchema = z
     contentType: z.string().optional(),
     authorName: z.string().optional(),
     voteUpCount: z.number().optional(),
+    commentSnippets: z.array(z.string()).optional(),
+    enrichedFromSearch: z.boolean().optional(),
   })
   .strict();
 
@@ -157,28 +159,45 @@ export const attemptReviewSchema = z
 
 export type AttemptReview = z.infer<typeof attemptReviewSchema>;
 
-/* --- D-043 Active Reading Layer Contracts (进山 · Become) --- */
+/* --- D-043 / D-045 Active Reading Layer & Mountain Trail Contracts (进山 · Become) --- */
 
 export const answerComparisonItemSchema = z
   .object({
     answerUrl: z.string().min(1),
     relation: z.enum(["adds_premise", "contrasts", "supports", "deepens"]),
-    line: z.string().min(4).max(76),
+    angleTag: z.string().min(2).max(18),
+    line: z.string().min(4).max(80),
+    spotlight: z.boolean(),
+    tensionQuestion: z.string().max(76).nullable(),
+    trailCue: z.string().min(4).max(52),
+  })
+  .strict();
+
+export const thoughtSynthesisSchema = z
+  .object({
+    coveredAngles: z.array(z.string().min(2).max(20)).max(3),
+    missingAngles: z.array(z.string().min(2).max(20)).max(3),
+    synthesisLine: z.string().min(6).max(120),
   })
   .strict();
 
 export const answerComparisonsOutputSchema = z
   .object({
     comparisons: z.array(answerComparisonItemSchema).max(10),
+    synthesis: thoughtSynthesisSchema,
   })
   .strict();
 
 export type AnswerComparison = z.infer<typeof answerComparisonItemSchema>;
+export type ThoughtSynthesis = z.infer<typeof thoughtSynthesisSchema>;
+export type CompareThoughtResult = z.infer<typeof answerComparisonsOutputSchema>;
 
 export const inlineTryDesignSchema = z.discriminatedUnion("mode", [
   z
     .object({
       mode: z.literal("predict_verify"),
+      userPremise: z.string().min(4).max(52),
+      shiftCondition: z.string().min(6).max(68),
       prompt: z.string().min(6).max(180),
       options: z
         .array(
@@ -186,8 +205,10 @@ export const inlineTryDesignSchema = z.discriminatedUnion("mode", [
             .object({
               id: z.string().min(1).max(24),
               label: z.string().min(1).max(64),
+              stance: z.enum(["hold", "qualify", "flip", "unsure"]),
               outcome: z.string().min(4).max(120),
               explanation: z.string().min(8).max(220),
+              suggestedAddition: z.string().max(72).nullable(),
             })
             .strict(),
         )
@@ -199,6 +220,7 @@ export const inlineTryDesignSchema = z.discriminatedUnion("mode", [
   z
     .object({
       mode: z.literal("quick_rewrite"),
+      focusGap: z.string().min(4).max(52),
       prompt: z.string().min(6).max(180),
       originalSnippet: z.string().min(8).max(260),
       placeholder: z.string().min(4).max(100),
@@ -221,8 +243,10 @@ export type QuickRewriteReview = z.infer<typeof quickRewriteReviewSchema>;
 
 export const chushanInsightSchema = z
   .object({
-    demonstratedInsight: z.string().min(6).max(140),
-    answerableQueries: z.array(z.string().min(2).max(50)).min(1).max(2),
+    evidenceSufficient: z.boolean(),
+    insufficientReason: z.string().max(140).nullable(),
+    demonstratedInsight: z.string().max(140),
+    answerableQueries: z.array(z.string().min(2).max(50)).max(2),
   })
   .strict();
 
@@ -237,9 +261,21 @@ export type InlineTryRecord = {
   answerUrl: string;
   mode: "predict_verify" | "quick_rewrite";
   prompt: string;
-  options?: Array<{ id: string; label: string }>;
+  userPremise?: string;
+  shiftCondition?: string;
+  focusGap?: string;
+  sourceAngleTag?: string;
+  sourceComparisonLine?: string;
+  options?: Array<{
+    id: string;
+    label: string;
+    stance?: "hold" | "qualify" | "flip" | "unsure";
+  }>;
   /** Server-only hidden reveals stripped by publicExploration() until user commits prediction (P0-1) */
-  privateReveals?: Record<string, { outcome: string; explanation: string }>;
+  privateReveals?: Record<
+    string,
+    { outcome: string; explanation: string; suggestedAddition?: string | null }
+  >;
   originalSnippet?: string;
   placeholder?: string;
   boundaryNote?: string | null;
@@ -248,6 +284,7 @@ export type InlineTryRecord = {
   completedAt?: number | null;
   revealedOutcome?: string | null;
   revealedExplanation?: string | null;
+  revealedSuggestedAddition?: string | null;
   quotedUserText?: string[];
 };
 
@@ -274,6 +311,7 @@ export type IndependentAttempt = {
   recommendationReason: string;
   userAnswer: string;
   submittedAt: number;
+  assistedByHint?: boolean;
   verdict: "applied" | "partial" | "needs_more_thought";
   quotedUserText: string[];
   feedbackHeadline: string;
@@ -308,9 +346,11 @@ export type LeverExploration = {
   zhihuAnswersMode: "live_api" | "unavailable" | "pending";
   answersNextOffset?: number | null;
   answersIsEnd?: boolean;
-  /** D-043: Single continuously evolving personal thought */
+  /** D-043 / D-045: Single continuously evolving personal thought & mountain trail synthesis */
   thoughtRevisions?: ThoughtRevision[];
   answerComparisons?: AnswerComparison[];
+  thoughtSynthesis?: ThoughtSynthesis | null;
+  comparisonsError?: string | null;
   inlineTries?: InlineTryRecord[];
   activeInsight?: string | null;
   /** Preserved D-042 fields for backward compatibility */
@@ -324,7 +364,7 @@ export type LeverExploration = {
   afterText: string;
   afterSubmittedAt: number | null;
   review: AfterReview | null;
-  answerableStatus: "idle" | "ready" | "empty" | "error";
+  answerableStatus: "idle" | "ready" | "empty" | "insufficient" | "error";
   answerableNote: string;
   answerableCandidates: AnswerableCandidate[];
   independentAttempts: IndependentAttempt[];
@@ -391,13 +431,22 @@ export function sanitizeZhihuAngles(
   return out.slice(0, 3);
 }
 
+const SPOTLIGHT_PRIORITY: Record<AnswerComparison["relation"], number> = {
+  contrasts: 4,
+  adds_premise: 3,
+  deepens: 2,
+  supports: 1,
+};
+
 /**
- * Enforces P0-2 strictly for 1-line per-answer comparisons: only exact fetched
- * answer URLs survive, deduplicated cleanly.
+ * Enforces P0-2 strictly for per-answer comparisons AND deterministically caps
+ * spotlight moments at <= maxSpotlights (default 2) per D-045 so only the
+ * highest-leverage cognitive discrepancies invite a micro-practice.
  */
 export function sanitizeAnswerComparisons(
   comparisons: AnswerComparison[],
   realAnswers: ZhihuAnswerSnippet[],
+  maxSpotlights = 2,
 ): AnswerComparison[] {
   if (realAnswers.length === 0) return [];
   const allowed = new Set(realAnswers.map((a) => a.url));
@@ -407,13 +456,39 @@ export function sanitizeAnswerComparisons(
     const url = c.answerUrl.trim();
     if (!allowed.has(url) || seen.has(url)) continue;
     seen.add(url);
+    const cleanTension = c.tensionQuestion?.trim() || null;
     out.push({
       answerUrl: url,
       relation: c.relation,
+      angleTag: (c.angleTag || relationLabel(c.relation)).trim(),
       line: c.line.trim(),
+      spotlight: Boolean(c.spotlight),
+      tensionQuestion: cleanTension,
+      trailCue: (c.trailCue || c.line).trim(),
     });
   }
-  return out;
+
+  const cap = Math.max(0, Math.floor(maxSpotlights));
+  const spotlightCandidates = out
+    .map((item, index) => ({ item, index }))
+    .filter(({ item }) => item.spotlight)
+    .sort(
+      (a, b) =>
+        SPOTLIGHT_PRIORITY[b.item.relation] - SPOTLIGHT_PRIORITY[a.item.relation] ||
+        a.index - b.index,
+    );
+  const keepSpotlight = new Set(
+    spotlightCandidates.slice(0, cap).map((entry) => entry.item.answerUrl),
+  );
+
+  return out.map((item) => {
+    const isSpot = keepSpotlight.has(item.answerUrl);
+    return {
+      ...item,
+      spotlight: isSpot,
+      tensionQuestion: isSpot ? item.tensionQuestion : null,
+    };
+  });
 }
 
 /**

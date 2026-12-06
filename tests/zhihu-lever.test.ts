@@ -98,24 +98,37 @@ function makeFakeZhihuRunner(): ZhihuRunner {
 function makeFakeGateway(overrides?: Partial<LeverModelGateway>): LeverModelGateway {
   return {
     async compareThought() {
-      return [];
+      return {
+        comparisons: [],
+        synthesis: {
+          coveredAngles: ["初始视角"],
+          missingAngles: [],
+          synthesisLine: "已整理下方回答对照。",
+        },
+      };
     },
     async designInlineTry() {
       return {
         mode: "predict_verify",
+        userPremise: "冷气吹出能让屋子变凉",
+        shiftCondition: "把冰箱背面散热端移到窗外",
         prompt: "如果散热端放到室外，房间会怎样？",
         options: [
           {
             id: "cool",
             label: "可能降温",
+            stance: "flip",
             outcome: "这个判断抓住了关键边界。",
             explanation: "热量真正被排到室外后，屋内净热量开始减少。",
+            suggestedAddition: "前提是散热端必须排到屋外",
           },
           {
             id: "unsure",
             label: "还不确定",
+            stance: "unsure",
             outcome: "沿着热量去向看一眼。",
             explanation: "散热端放室外时，热量不再回流屋内，整体可降温。",
+            suggestedAddition: null,
           },
         ],
         boundaryNote: null,
@@ -130,6 +143,8 @@ function makeFakeGateway(overrides?: Partial<LeverModelGateway>): LeverModelGate
     },
     async distillChushanInsight() {
       return {
+        evidenceSufficient: true,
+        insufficientReason: null,
         demonstratedInsight: "热量必须排出封闭空间才能让整屋降温。",
         answerableQueries: ["移动空调排热管"],
       };

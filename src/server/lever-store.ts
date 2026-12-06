@@ -65,6 +65,35 @@ export class LeverStore {
     return stamped;
   }
 
+  /**
+   * Atomically re-reads the latest persisted exploration inside an IMMEDIATE
+   * SQLite transaction, applies a synchronous field merge, and persists it so
+   * concurrent async requests cannot overwrite each other with stale snapshots.
+   */
+  update(
+    id: string,
+    owner: string,
+    updater: (current: LeverExploration) => LeverExploration,
+  ): LeverExploration {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const current = this.get(id, owner);
+      if (!current) {
+        this.db.exec("ROLLBACK");
+        throw Error("找不到这条问题记录。");
+      }
+      const next = updater(current);
+      const saved = this.save(next);
+      this.db.exec("COMMIT");
+      return saved;
+    } catch (err) {
+      try {
+        this.db.exec("ROLLBACK");
+      } catch {}
+      throw err;
+    }
+  }
+
   remove(id: string, owner: string): boolean {
     const res = this.db
       .prepare("DELETE FROM lever_explorations WHERE id = ? AND owner = ?")

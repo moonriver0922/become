@@ -11,8 +11,26 @@ type Props = {
   onClose: () => void;
   onSubmitPredict: (selectedId: string) => Promise<void>;
   onSubmitRewrite: (rewriteText: string) => Promise<void>;
-  onUpdateMyThought: () => void;
+  onUpdateMyThought: (suggestedAddition?: string | null) => void;
 };
+
+function stanceMeta(stance?: "hold" | "qualify" | "flip" | "unsure"): {
+  tag: string;
+  tone: string;
+} | null {
+  switch (stance) {
+    case "hold":
+      return { tag: "原判断成立", tone: "is-hold" };
+    case "qualify":
+      return { tag: "需补前提", tone: "is-qualify" };
+    case "flip":
+      return { tag: "结论会反转", tone: "is-flip" };
+    case "unsure":
+      return { tag: "先保留", tone: "is-unsure" };
+    default:
+      return null;
+  }
+}
 
 export default function InlineTryBox({
   item,
@@ -38,7 +56,7 @@ export default function InlineTryBox({
             alt="刘看山正在准备"
             className="js-kanshan-avatar-sm"
           />
-          <span>正在结合这条回答准备一个小验证……</span>
+          <span>正在针对这处分歧准备情境推演……</span>
         </div>
       </div>
     );
@@ -51,20 +69,52 @@ export default function InlineTryBox({
   return (
     <div className="js-try-box" aria-live="polite">
       <div className="js-try-head">
-        <span className="js-try-tag">进山试一下</span>
+        <div className="js-row" style={{ gap: 8 }}>
+          <span className="js-try-tag">进山试一下</span>
+          {item.sourceAngleTag && (
+            <span className="js-try-angle">{item.sourceAngleTag}</span>
+          )}
+        </div>
         <button type="button" className="js-text-btn" onClick={onClose}>
           收起
         </button>
       </div>
 
+      {/* Visual Premise × Condition Stress-Test Strip (D-045) */}
+      {item.mode === "predict_verify" &&
+        item.userPremise &&
+        item.shiftCondition && (
+          <div className="js-tension-bar" aria-label="条件变量对照">
+            <div className="js-tension-cell">
+              <span className="js-tension-kicker">你的原前提</span>
+              <span className="js-tension-val">{item.userPremise}</span>
+            </div>
+            <span className="js-tension-x" aria-hidden="true">
+              ×
+            </span>
+            <div className="js-tension-cell is-shift">
+              <span className="js-tension-kicker">答主抛出的新条件</span>
+              <span className="js-tension-val">{item.shiftCondition}</span>
+            </div>
+          </div>
+        )}
+
+      {item.mode === "quick_rewrite" && item.focusGap && (
+        <div className="js-focus-gap-bar">
+          <span className="js-tension-kicker">本句易漏前提</span>
+          <span>{item.focusGap}</span>
+        </div>
+      )}
+
       <p className="js-try-prompt">{item.prompt}</p>
 
-      {/* P0-1 Predict-Before-Reveal Mode */}
+      {/* P0-1 Predict-Before-Reveal Mode with Tactile Stance Cards */}
       {item.mode === "predict_verify" && item.options && (
         <>
-          <div className="js-try-options" role="radiogroup" aria-label="选出你的预测">
+          <div className="js-try-options" role="radiogroup" aria-label="选出你的预判">
             {item.options.map((opt) => {
               const active = (isDone ? item.userSelectedId : pickedId) === opt.id;
+              const meta = stanceMeta(opt.stance);
               return (
                 <button
                   key={opt.id}
@@ -76,7 +126,14 @@ export default function InlineTryBox({
                   onClick={() => setPickedId(opt.id)}
                 >
                   <span className="js-radio" aria-hidden="true" />
-                  <span>{opt.label}</span>
+                  <span className="js-try-option-body">
+                    <span className="js-try-option-label">{opt.label}</span>
+                    {meta && (
+                      <span className={`js-stance-chip ${meta.tone}`}>
+                        {meta.tag}
+                      </span>
+                    )}
+                  </span>
                 </button>
               );
             })}
@@ -90,8 +147,11 @@ export default function InlineTryBox({
                 disabled={!pickedId || submitting}
                 onClick={() => pickedId && void onSubmitPredict(pickedId)}
               >
-                {submitting ? "正在对照……" : "看看结果"}
+                {submitting ? "正在推演……" : "锁定判断，看推演结果"}
               </button>
+              <span className="js-muted" style={{ fontSize: 12.5 }}>
+                先做预判，再看条件变化会带来什么
+              </span>
             </div>
           )}
         </>
@@ -101,7 +161,12 @@ export default function InlineTryBox({
       {item.mode === "quick_rewrite" && (
         <>
           {item.originalSnippet && (
-            <div className="js-try-snippet">{item.originalSnippet}</div>
+            <div className="js-try-snippet">
+              <span className="js-label" style={{ marginBottom: 4 }}>
+                原句片段
+              </span>
+              {item.originalSnippet}
+            </div>
           )}
           {!isDone ? (
             <form
@@ -124,7 +189,7 @@ export default function InlineTryBox({
                     }
                   }
                 }}
-                placeholder={item.placeholder || "按你的方式改写一句……"}
+                placeholder={item.placeholder || "按你的方式补全或改写一句……"}
                 disabled={submitting}
               />
               <div className="js-row" style={{ marginTop: 10 }}>
@@ -133,15 +198,15 @@ export default function InlineTryBox({
                   className="js-btn js-btn-primary"
                   disabled={rewrite.trim().length < 4 || submitting}
                 >
-                  {submitting ? "正在对照……" : "对照一下"}
+                  {submitting ? "正在对照……" : "提交改写，看看变化"}
                 </button>
               </div>
             </form>
           ) : (
             item.userRewrite && (
-              <div className="js-try-snippet">
+              <div className="js-try-snippet is-after">
                 <span className="js-label" style={{ marginBottom: 4 }}>
-                  你的改写
+                  你的补全与改写
                 </span>
                 {item.userRewrite}
               </div>
@@ -158,13 +223,17 @@ export default function InlineTryBox({
           <strong>{item.revealedOutcome}</strong>
           <p>{item.revealedExplanation}</p>
           {item.boundaryNote && <p className="js-muted">{item.boundaryNote}</p>}
-          <div className="js-row" style={{ marginTop: 8 }}>
+          <div className="js-row" style={{ marginTop: 8, gap: 10 }}>
             <button
               type="button"
               className="js-btn js-btn-soft"
-              onClick={onUpdateMyThought}
+              onClick={() =>
+                onUpdateMyThought(item.revealedSuggestedAddition || null)
+              }
             >
-              顺手更新我的想法 ↑
+              {item.revealedSuggestedAddition
+                ? "把这个前提融入我的想法 ↑"
+                : "顺手更新我的想法 ↑"}
             </button>
           </div>
         </div>
