@@ -11,3 +11,7 @@ All three preparation steps were completed. The implementation and release check
 1. Check the contest's publication rules, mainland managed container access terms and volume support. Compare with the existing guest preview and the self-managed host.
 2. Revise the proposal to recommend the smallest viable temporary judging setup, its applicability limits, the changes it avoids, and the actual model, persistence and browser checks it still needs.
 3. Verify local references and consistency between the owner checklist, host-specific steps and release criteria. Record the result under the existing v1 acceptance criteria.
+
+## R003, AI Works publication
+
+Inspect the publisher screenshot and compare its publication choices with the source-hosting FAQ. Clarify how a stateful release can use the project square and how to verify the entry that judges will actually receive.

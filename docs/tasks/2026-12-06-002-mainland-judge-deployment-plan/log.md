@@ -19,3 +19,7 @@ The owner asked for a better deployment option. Reopened the hosting choice for 
 Updated the proposal with a mainland Sealos single-container option, platform subdomain terms, a disk-compatibility check, host binding and a fallback for permanent publication. The original lesson, live follow-up, fresh-browser entry and guest separation remain the release criteria. The existing preview can exercise the provider before a host is purchased. The host and model account, organizer acceptance of the URL and actual device behavior remain unverified.
 
 Documentation only. Checked that all 23 local links in the proposal and three task records resolve and that the scoped diff is whitespace-clean. No hosting, submission, paid model call or product code change occurred. The owner can review the temporary option, or use the owner-domain route if continuing public access is required.
+
+## R003, spec v1, 2026-12-06 HKT
+
+The owner asked whether AI Works itself could be used. Inspected both original publisher screenshots embedded on page 13. The publishing-method panel shows “上传源码”, “站外链接” and “GitHub 仓库”. This distinguishes listing the live classroom from hosting its code. The source-hosting and review limits in the FAQ and section 4.4 still apply. Updated the recommended publication route and its on-device test. This was a document check. No submission, authenticated publisher session, live host or provider call was involved.
