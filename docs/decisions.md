@@ -352,3 +352,14 @@ The owner approved the [seven-domain foundation and unified learning roadmap](pl
 ## D-040. Two linked Finance chains, explicit close and session-aware map
 
 On 5 December 2026 the owner approved the task 008 roadmap and requested implementation in task 009. Finance depth comes first. A deeper question is an exit from the closing view. The next case must consume the previous judgment and the map must identify the exact historical lesson. The first chains cover operating cash and supplier terms, and bank lending and settlement. A guided visit, a saved card and an independently evidenced objective retain distinct meanings. [Implementation and evidence](tasks/2026-12-05-009-continuous-finance-lessons/log.md).
+
+## D-041. Learning Delta Continuation Architecture, P0 Duplicate-Render Fix & Single-Canvas Knowledge Constellation
+
+- Date: 2026-12-06 11:26 (UTC+8).
+- Source: Dec 5–6 reviewer audit of `6174570`, owner firsthand finding that continuous follow-up questioning still repeated identical pre-authored lessons/cards, and owner's explicit `"开工"` approval of the 4-item convergence plan without expanding node count.
+- User-confirmed direction:
+  1. **True Content-Level Continuation (`LearningDelta`)**: Remove all pre-authored hijacks on continuation rounds (`diagnose` `instantGuideForNode`, hardcoded `FIN-PROFIT` continuation workbench, unseen-unaware `selectChainCase` reuse, and old-node `ConceptExplorer` bleed); introduce explicit owner-history aggregation (`priorLessons`, `seenCaseTitles`, `sameNodeDepth`), structured `learningDelta` (`skipSummary`, `newObjective`, `deltaAngle`, `pace`, `knowledgeBoundary`), and deterministic anti-repetition validation (`assertContinuationDelta`) on continuation guides.
+  2. **P0 Duplicate-Render Closure**: Fix React sibling `key={s.id}` collision between `WorkingCapitalPractice` and `LessonClose` in `Studio.tsx` and keep `LessonClose` cleanly ordered after recap/assessment on `complete`.
+  3. **Single-Canvas Organic Knowledge Constellation (`我的知识世界`)**: Reconstruct `ConceptGraph` as one unified 7-domain constellation with distinct low-saturation domain palettes, circular nodes whose size/fill/arc reflect real `finance-progress.ts` objective-level mastery & `needsReview`, zero self-loops, merged cross-concept edges, compact contextual popover opening exact saved sessions, and responsive `390px` mobile layout.
+  4. **Natural Zhihu Surfacing**: Surface matched real Zhihu threads visibly in Studio (outside hidden `<details>`, suppressed during independent assessment) with expandable reply drafting and improved relevance matching.
+- Impact: tracked in `2026-12-06-001-learning-delta-and-knowledge-constellation` on `v2/self-complete-ux`; auto-synced non-force to private `origin` per `D-031` after verification. Preserves all 153 existing baseline tests, `.data/become.sqlite`, `main`, and `v2/finance-alpha`.

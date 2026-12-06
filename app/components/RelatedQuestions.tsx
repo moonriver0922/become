@@ -141,76 +141,124 @@ export default function RelatedQuestions({
       });
     return () => ctl.abort();
   }, [s.id]);
-  const rows = s.originQuestion
-    ? [
-        s.originQuestion,
-        ...items.filter((q) => q.url !== s.originQuestion?.url),
-      ]
-    : items;
+  const extraItems = items.filter((q) => q.url !== s.originQuestion?.url);
+  const rows = s.originQuestion ? [s.originQuestion, ...extraItems] : items;
+  const previewRows = (extraItems.length > 0 ? extraItems : rows).slice(0, 2);
   return (
-    <section id="reply-threads" className="panel related-questions">
-      <h3>知乎上也有人问</h3>
-      {rows.length === 0 && (
-        <p className="subtle" role="status">
-          {loading
-            ? "正在查找相关原帖…"
-            : "暂未找到能核对的相关原帖，你可以沿自己的问题继续。"}
-        </p>
-      )}
-      {rows.map((q) => (
-        <article key={q.url}>
-          <div>
-            <a href={q.url} target="_blank" rel="noreferrer">
-              {q.title} ↗
-            </a>
-            <p className="subtle">
-              {q.url === s.originQuestion?.url ? "同一问题 · 本次探索的原帖" : (s.replyQuestion?.url===q.url ? "应用机会" : /进一步|延伸|拓展/.test(q.reason||"") ? "进一步探索" : "相关原理") + (q.reason?" · "+q.reason:"")}
-            </p>
+    <section id="reply-threads" className="related-questions-strip" aria-label="相关知乎讨论">
+      <div className="related-preview-bar">
+        <span className="related-preview-label">知乎也在讨论</span>
+        {previewRows.length > 0 ? (
+          <div className="related-preview-links">
+            {previewRows.map((q) => (
+              <a
+                key={q.url}
+                href={q.url}
+                target="_blank"
+                rel="noreferrer"
+                className="related-preview-link"
+              >
+                {q.title} ↗
+              </a>
+            ))}
           </div>
-          <button
-            type="button"
-            className="text-button"
-            disabled={busy || q.url === s.replyQuestion?.url}
-            onClick={() => void run("select_thread", s.id, { url: q.url })}
-          >
-            {q.url === s.replyQuestion?.url ? "已选为回复对象" : "准备回答这题"}
-          </button>
-        </article>
-      ))}
-      {!!s.savedReplyTargets?.length && (
-        <details>
-          <summary>我保存过的回复</summary>
-          {s.savedReplyTargets.map((q) => (
-            <p key={q.url}>
+        ) : (
+          <span className="subtle related-preview-empty" role="status">
+            {loading
+              ? "正在匹配相关知乎原帖…"
+              : "暂未匹配到可核对的知乎原帖，可沿自己的问题继续。"}
+          </span>
+        )}
+      </div>
+      <details
+        className="thread-context"
+        open={Boolean(s.replyQuestion)}
+      >
+        <summary>
+          {s.replyQuestion
+            ? "正在起草知乎回复"
+            : rows.length > 0
+              ? `查看 ${rows.length} 条原帖与起草回复`
+              : "查看知乎原帖与回复草稿"}
+        </summary>
+        <div className="panel related-questions">
+          <h3>知乎上也有人问</h3>
+          {rows.length === 0 && (
+            <p className="subtle" role="status">
+              {loading
+                ? "正在查找相关原帖…"
+                : "暂未找到能核对的相关原帖，你可以沿自己的问题继续。"}
+            </p>
+          )}
+          {rows.map((q) => (
+            <article key={q.url}>
+              <div>
+                <a href={q.url} target="_blank" rel="noreferrer">
+                  {q.title} ↗
+                </a>
+                <p className="subtle">
+                  {q.url === s.originQuestion?.url
+                    ? "同一问题 · 本次探索的原帖"
+                    : (s.replyQuestion?.url === q.url
+                        ? "应用机会"
+                        : /进一步|延伸|拓展/.test(q.reason || "")
+                          ? "进一步探索"
+                          : q.source === "live_api"
+                            ? "实时相邻参考"
+                            : "相关原理") +
+                      (q.reason ? " · " + q.reason : "")}
+                </p>
+              </div>
               <button
-                disabled={busy}
+                type="button"
                 className="text-button"
+                disabled={busy || q.url === s.replyQuestion?.url}
                 onClick={() => void run("select_thread", s.id, { url: q.url })}
               >
-                {q.title}
+                {q.url === s.replyQuestion?.url
+                  ? "已选为回复对象"
+                  : "准备回答这题"}
               </button>
-            </p>
+            </article>
           ))}
-        </details>
-      )}
-      {s.replyQuestion && (
-        <>
-          <Reply
-            key={s.id + s.replyQuestion.url}
-            s={s}
-            target={s.replyQuestion}
-            run={run}
-            busy={busy}
-          />
-          <button
-            className="text-button"
-            disabled={busy}
-            onClick={() => void run("select_thread", s.id, { url: null })}
-          >
-            收起草稿，沿我的问题继续
-          </button>
-        </>
-      )}
+          {!!s.savedReplyTargets?.length && (
+            <details>
+              <summary>我保存过的回复</summary>
+              {s.savedReplyTargets.map((q) => (
+                <p key={q.url}>
+                  <button
+                    disabled={busy}
+                    className="text-button"
+                    onClick={() =>
+                      void run("select_thread", s.id, { url: q.url })
+                    }
+                  >
+                    {q.title}
+                  </button>
+                </p>
+              ))}
+            </details>
+          )}
+          {s.replyQuestion && (
+            <>
+              <Reply
+                key={s.id + s.replyQuestion.url}
+                s={s}
+                target={s.replyQuestion}
+                run={run}
+                busy={busy}
+              />
+              <button
+                className="text-button"
+                disabled={busy}
+                onClick={() => void run("select_thread", s.id, { url: null })}
+              >
+                收起草稿，沿我的问题继续
+              </button>
+            </>
+          )}
+        </div>
+      </details>
     </section>
   );
 }

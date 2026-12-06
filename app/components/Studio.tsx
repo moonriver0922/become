@@ -301,11 +301,13 @@ function StoryCardDeck({
           <p className="prose story-body">
             <HighlightedText text={story.analogyBody} />
           </p>
-          <ConceptExplorer
-            nodeId={s.nodeId}
-            onPersonalSummary={onPersonalSummary}
-          />
-          {(!s.nodeId || !HAS_CONCEPT_EXPLORER.has(s.nodeId)) &&
+          {!s.generatedContinuation && (
+            <ConceptExplorer
+              nodeId={s.nodeId}
+              onPersonalSummary={onPersonalSummary}
+            />
+          )}
+          {(s.generatedContinuation || !s.nodeId || !HAS_CONCEPT_EXPLORER.has(s.nodeId)) &&
             story.analogyHighlights &&
             story.analogyHighlights.length > 0 && (
               <div className="metric-strip">
@@ -978,8 +980,10 @@ export default function Studio({
   const quantized = a?.assessment
     ? scoreAssessment(a.assessment, { assisted: a.assisted })
     : null;
-  const isProfitPracticeSpace = s.nodeId === "FIN-PROFIT";
+  const isProfitPracticeSpace =
+    s.nodeId === "FIN-PROFIT" && !s.generatedContinuation;
   const isFoundation = !s.generatedContinuation && [maturityId,discountId,durationId].includes(s.nodeId || "");
+  const delta = s.plan?.learningDelta || null;
   const coord=coordinateForUnit(s.nodeId);
   const knowledgeCoordinate=coord?coord.domain+" · "+coord.concept:formatKnowledgeCoordinate(s.nodeId);
   const hasReferenceDrawer = Boolean(
@@ -998,11 +1002,50 @@ export default function Studio({
     >
       {!["independent","submitted"].includes(s.stage) && <div className="question-origin">
         {s.originQuestion && <a href={s.originQuestion.url} target="_blank" rel="noreferrer">{s.originQuestion.source==="user_pasted"?"你带来的知乎问题":"知乎原题"} · {s.originQuestion.title} ↗</a>}
-        {(!s.originQuestion || (s.topic!==s.originQuestion.title && s.topic!==s.plan?.title)) && <p>{s.topic}</p>}
+        {(!s.originQuestion || (s.topic!==s.originQuestion.title && s.topic!==s.plan?.title)) && (!s.continuation || s.topic !== s.continuation.followUp) && <p>{s.topic}</p>}
         {s.coverageNote && <p className="subtle">{s.coverageNote}</p>}
-        {s.continuation && <><small>{s.continuation.reason}</small>{s.continuation.handoff && <p>{s.continuation.handoff.strategy==="general"?"这次从你的新问题开始。":s.continuation.handoff.strategy==="probe"?"你上轮讨论过这个问题。先用一笔交易核对判断。":"沿用上一课的判断，这次换一个条件来检验。"}</p>}<blockquote>{s.continuation.judgment}</blockquote><h2>{s.continuation.followUp}</h2></>}
+        {s.continuation && (
+          <div className="learning-delta-card" aria-label="本轮续学增量">
+            <div className="learning-delta-head">
+              <small>{s.continuation.reason}</small>
+              {delta?.pace === "focused" && (
+                <span className="pill delta-pace-pill">聚焦深挖</span>
+              )}
+            </div>
+            {delta ? (
+              <div className="learning-delta-grid">
+                <p className="delta-skip">
+                  <strong>已跳过基础：</strong>
+                  {delta.skipSummary}
+                </p>
+                <p className="delta-new">
+                  <strong>本轮新增目标：</strong>
+                  {delta.newObjective}
+                </p>
+                {delta.knowledgeBoundary && (
+                  <p className="subtle delta-boundary">
+                    <strong>资料边界：</strong>
+                    {delta.knowledgeBoundary}
+                  </p>
+                )}
+              </div>
+            ) : (
+              s.continuation.handoff && (
+                <p>
+                  {s.continuation.handoff.strategy === "general"
+                    ? "这次从你的新问题开始。"
+                    : s.continuation.handoff.strategy === "probe"
+                      ? "你上轮讨论过这个问题。先用一笔交易核对判断。"
+                      : "沿用上一课的判断，这次换一个条件来检验。"}
+                </p>
+              )
+            )}
+            <blockquote>{s.continuation.judgment}</blockquote>
+            <h2>{s.continuation.followUp}</h2>
+          </div>
+        )}
       </div>}
-      {!["independent","submitted"].includes(s.stage) && <details className="thread-context"><summary>查看相关知乎问题</summary><RelatedQuestions key={s.id} s={s} run={run} busy={busy}/></details>}
+      {!["independent","submitted"].includes(s.stage) && <RelatedQuestions key={"related-" + s.id} s={s} run={run} busy={busy}/>}
       {(!isProfitPracticeSpace ||
         (s.stage !== "diagnostic" && s.stage !== "practice")) && (
         <div className="section-heading minimal-studio-head">
@@ -1178,7 +1221,7 @@ export default function Studio({
                   onClick={() =>
                     void run("diagnose", s.id, {
                       text: `直觉选择 A：${s.plan!.diagnosticChoice!.optionA}`,
-                      instantGuide: true,
+                      instantGuide: !s.generatedContinuation && !s.continuation,
                     })
                   }
                 >
@@ -1192,7 +1235,7 @@ export default function Studio({
                   onClick={() =>
                     void run("diagnose", s.id, {
                       text: `直觉选择 B：${s.plan!.diagnosticChoice!.optionB}`,
-                      instantGuide: true,
+                      instantGuide: !s.generatedContinuation && !s.continuation,
                     })
                   }
                 >
@@ -1229,8 +1272,18 @@ export default function Studio({
         ))}
 
       {s.stage === "practice" && s.guide && !s.closedRound &&
-        (s.roundWork?.case ? <><ChainPractice s={s} run={run} busy={busy} onFinish={onFinishToExplore}/><SideInquiryBox sessionId={s.id} nodeId={s.nodeId} stepKind="case" configured={configured} onSideQuestion={onSideQuestion}/></> : isFoundation ? <FoundationPractice key={"foundation-"+s.id} s={s} run={run} busy={busy} onFinish={onFinishToExplore}/> : !s.generatedContinuation && s.nodeId === workingCapitalNode ? <WorkingCapitalPractice key={s.id} session={s} run={run} busy={busy} onFinish={onFinishToExplore}/> : isProfitPracticeSpace ? (
+        (s.roundWork?.case ? (
+          <div key={"chain-" + s.id}>
+            <ChainPractice s={s} run={run} busy={busy} onFinish={onFinishToExplore}/>
+            <SideInquiryBox sessionId={s.id} nodeId={s.nodeId} stepKind="case" configured={configured} onSideQuestion={onSideQuestion}/>
+          </div>
+        ) : isFoundation ? (
+          <FoundationPractice key={"foundation-" + s.id} s={s} run={run} busy={busy} onFinish={onFinishToExplore}/>
+        ) : !s.generatedContinuation && s.nodeId === workingCapitalNode ? (
+          <WorkingCapitalPractice key={"wc-" + s.id} session={s} run={run} busy={busy} onFinish={onFinishToExplore}/>
+        ) : isProfitPracticeSpace ? (
           <ProfitPracticeBeat
+            key={"profit-" + s.id}
             session={s}
             run={run}
             busy={busy}
@@ -1241,6 +1294,7 @@ export default function Studio({
           />
         ) : s.guide.story ? (
           <StoryCardDeck
+            key={"story-" + s.id}
             session={s}
             story={s.guide.story}
             run={run}
@@ -1434,7 +1488,7 @@ export default function Studio({
       )}
 
       {s.stage==="practice" && !s.closedRound && !s.roundWork?.case && !isPilotNode(s.nodeId) && !isFoundation && onFinishToExplore && <button className="text-button" onClick={onFinishToExplore}>先到这里</button>}
-      {["practice","complete"].includes(s.stage) && <LessonClose key={s.id} s={s} run={run} busy={busy} exit={onFinishToExplore}/>}
+      {s.stage === "practice" && <LessonClose key={"close-" + s.id} s={s} run={run} busy={busy} exit={onFinishToExplore}/>}
       {(s.stage === "submitted" || s.stage === "complete") && a && (
         <div className="panel">
           {a.assessment && quantized && (
@@ -1648,6 +1702,16 @@ export default function Studio({
             </details>
           )}
         </div>
+      )}
+
+      {s.stage === "complete" && (
+        <LessonClose
+          key={"close-complete-" + s.id}
+          s={s}
+          run={run}
+          busy={busy}
+          exit={onFinishToExplore}
+        />
       )}
 
       {s.attempts.length > 1 && (

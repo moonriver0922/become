@@ -166,6 +166,36 @@ const receivable: ChainCase = {
     "现在应收是净增加 12，经营现金变成 28 − 12 = 16 万元。同一期末余额可以对应相反的调整。",
   followUp: "如果应收减少是因为核销坏账，为什么不能直接说钱到账了？",
 };
+const wcAlternate: { extend: ChainCase; probe: ChainCase } = {
+  extend: {
+    title: "客户全额回款，现金为何还是少了一截？",
+    situation:
+      "本季利润 50 万元，所有客户货款均已按时到账（应收变动为零）。为备战旺季，仓库多备了 22 万元已付款但未售出的原料，其余经营项目与非现金调整为零。",
+    question: "本季经营活动现金净流入是多少？",
+    choices: ["28 万元", "50 万元"],
+    correct: 0,
+    explanation:
+      "50 − 22 = 28 万元。即使客户全部按时回款，新增的已付款存货仍会直接占用本期经营现金。",
+    change: "把唯一条件改为：下季不再新采购，并将这 22 万元备货全部售出收回现金（利润仍为 50 万元）",
+    changedResult:
+      "存货净减少 22 万元会释放现金，经营现金变为 50 + 22 = 72 万元。营运资本占用随存货去化而回流。",
+    followUp: "如果为了压低库存占用，把账期拉长或改为按单采购，经营风险会转移到哪一端？",
+  },
+  probe: {
+    title: "先核对旺季备货的现金去向",
+    situation:
+      "烘焙厂本季销售全部现结，利润 30 万元。本季另付现金 18 万元多囤了一批尚未使用的面粉，没有其他经营变动。",
+    question: "这 18 万元备货会让本季经营现金比利润多还是少？",
+    choices: ["比利润少 18 万元（经营现金 12 万元）", "与利润相同（经营现金 30 万元）"],
+    correct: 0,
+    explanation:
+      "30 − 18 = 12 万元。未耗用的面粉计入存货而非本期成本，但买面粉的钱本季已经付出去。",
+    change: "改为只囤 8 万元面粉，其余 10 万元留在银行账上",
+    changedResult:
+      "存货净增加降为 8 万元，经营现金升至 30 − 8 = 22 万元。利润仍为 30 万元，差异完全来自备货占用。",
+    followUp: "如果这批面粉不是现付，而是供应商给 60 天账期，本季经营现金会怎么变？",
+  },
+};
 const fits: Record<string, RegExp> = {
   "FIN-BALANCE-WC": /应收|收款|回款|库存|存货|营运资|利润|现金|库存/,
   "FIN-TRADE-CREDIT": /采购|应付|赊购|库存|存货|货款|供应商/,
@@ -177,6 +207,8 @@ export function selectChainCase(
   id: string,
   strategy: "extend" | "probe" = "extend",
   followUp?: string,
+  seenCaseTitles?: ReadonlySet<string>,
+  sameNodeRepeat = false,
 ) {
   if (
     followUp &&
@@ -186,33 +218,42 @@ export function selectChainCase(
       ))
   )
     return;
+  const pickUnseen = (candidate?: ChainCase) =>
+    candidate && (!seenCaseTitles || !seenCaseTitles.has(candidate.title))
+      ? candidate
+      : undefined;
+
   if (
     followUp &&
     ["FIN-TRADE-CREDIT", "FIN-BALANCE-WC"].includes(id) &&
     /一半|部分付|分批付/.test(followUp)
   )
-    return partialPayment;
+    return pickUnseen(partialPayment);
   if (
     followUp &&
     id === "FIN-BALANCE-WC" &&
     /期末|应收减少|净变动|应收.{0,4}余额/.test(followUp)
   )
-    return receivable;
+    return pickUnseen(receivable);
   if (
     followUp &&
     id === "FIN-TRADE-CREDIT" &&
     /旧|偿还|归还|下月还/.test(followUp)
   )
-    return retirement;
+    return pickUnseen(retirement);
   if (
     followUp &&
     ["FIN-BANK-SETTLE", "FIN-BANK-LOAN"].includes(id) &&
     /还贷|归还.{0,5}本金|偿还.{0,5}贷款/.test(followUp)
   )
-    return repayment;
+    return pickUnseen(repayment);
+  if (sameNodeRepeat) return undefined;
   if (followUp && id === "FIN-BALANCE-WC")
-    return cases["FIN-TRADE-CREDIT"][strategy];
-  return cases[id]?.[strategy];
+    return (
+      pickUnseen(cases["FIN-TRADE-CREDIT"][strategy]) ||
+      pickUnseen(wcAlternate[strategy])
+    );
+  return pickUnseen(cases[id]?.[strategy]);
 }
 export function chainGuide(g: Grounding, c: ChainCase): Guide {
   return {

@@ -1,6 +1,7 @@
 import { registeredAtUrl } from "../domains/finance/question-registry";
 import { verifiedReplyTarget } from "./zhihu/related";
 import {closeReady,receipt,handoff} from "../domain/lesson-round";
+import { assertContinuationDelta, collectOwnerContinuationHistory } from "../domain/learning-delta";
 import {chainGuide,selectChainCase} from "../domains/finance/chain-lesson";
 import { foundationGuide } from "../domains/finance/foundation-practice";
 import { knownLiveTitle } from "./zhihu/questions";
@@ -129,6 +130,7 @@ export class LearningStore {
       // (only when Practice Space exploration occurred, keeping legacy baseline sessions 100% unchanged).
       if (
         s.grounding?.node.id === "FIN-PROFIT" &&
+        !s.generatedContinuation &&
         ((s.judgmentHistory?.length || 0) > 0 || (s.exploredModes?.length || 0) > 0)
       ) {
         const exploredLine =
@@ -369,7 +371,11 @@ export class LearningStore {
     if(!grounding && typeof input.coverageNote==="string") s.coverageNote=input.coverageNote.slice(0,240);
     if (typeof input.intakeDemand === "string")
       s.intakeDemand = input.intakeDemand.slice(0, 80);
-    const chain=grounding && selectChainCase(grounding.node.id,input.strategy==="probe"?"probe":"extend",typeof input.followUp==="string"?input.followUp:undefined);
+    const seenTitles = Array.isArray(input.seenCaseTitles)
+      ? new Set(input.seenCaseTitles.filter((t): t is string => typeof t === "string"))
+      : undefined;
+    const sameNodeRepeat = input.sameLineageHasTarget === true;
+    const chain=grounding && selectChainCase(grounding.node.id,input.strategy==="probe"?"probe":"extend",typeof input.followUp==="string"?input.followUp:undefined,seenTitles,sameNodeRepeat);
     if(chain) s.roundWork={case:structuredClone(chain)};
     const reviewedGuide = grounding && (chain?chainGuide(grounding,chain):grounding.node.id === workingCapitalNode ? workingCapitalGuide(grounding) : foundationGuide(grounding));
     if (grounding && reviewedGuide) {
@@ -480,19 +486,34 @@ export class LearningStore {
           const next = input.routeConfirmed === true || !legacy
             ? { node: typeof input.routeNode === "string" ? input.routeNode : null, followUp:content.parse(prompt), reason:"承接上一次判断，沿你的问题继续", activity: legacy && legacy.node===input.routeNode ? legacy.activity : input.routeNode ? "objective" as const : "general" as const }
             : legacy;
-          const existing = this.list(owner).find(child => child.continuation?.fromId === s.id && child.continuation.revisionId === revisionId && child.continuation.followUp === next.followUp && (child.grounding?.node.id || null)===next.node);
+          const ownerSessions = this.list(owner);
+          const existing = ownerSessions.find(child => child.continuation?.fromId === s.id && child.continuation.revisionId === revisionId && child.continuation.followUp === next.followUp && (child.grounding?.node.id || null)===next.node);
           if (existing) result.id = existing.id;
           else {
-            const prior=handoff(s,closed,next.node);
-            const child = this.createSession({strategy:prior.strategy,followUp:next.followUp,nodeId:next.node ?? undefined, topic: next.followUp, ...(input.routeConfirmed ? {intakeTitle:next.followUp,intakeObjectives:input.intakeObjectives,coverageNote:input.coverageNote,questionTitle:input.questionTitle,questionUrl:input.questionUrl} : {}), preferences:s.preferences, instantStart:true});
-            child.topic=next.followUp;
+            const history = collectOwnerContinuationHistory(ownerSessions, s, next.node);
+            const prior = handoff(s, closed, next.node, history);
+            const child = this.createSession({
+              strategy: prior.strategy,
+              followUp: next.followUp,
+              seenCaseTitles: history.seenCaseTitles,
+              sameLineageHasTarget: history.sameLineageHasTarget,
+              nodeId: next.node ?? undefined,
+              topic: next.followUp,
+              ...(input.routeConfirmed ? {intakeTitle:next.followUp,intakeObjectives:input.intakeObjectives,coverageNote:input.coverageNote,questionTitle:input.questionTitle,questionUrl:input.questionUrl} : {}),
+              preferences: s.preferences,
+              instantStart: true,
+            });
+            child.topic = next.followUp;
             child.continuation = {handoff:prior,fromId:s.id, revisionId, judgment, followUp:next.followUp, reason:next.reason, activity:next.activity};
             if (next.node === node && !input.routeConfirmed) child.originQuestion = s.originQuestion;
-            if(next.node==="FIN-PROFIT" && !child.roundWork?.case){
-              const entry=instantGuideForNode(next.node,judgment);
-              if(entry){child.stage="practice";child.guide=guideSchema.parse(entry.guide);child.guide.practice.criteria=child.grounding!.node.rubric.criteria;child.guideSourceIds=declaredGrounding(child.grounding!,entry.sourceIds).declaredSourceIds;child.practiceId=uid();}
-            }else if(!child.roundWork?.case){
-              child.stage="planning";child.plan=null;child.guide=null;child.practiceId=null;child.generatedContinuation=true;
+            if (!child.roundWork?.case) {
+              // D-041: Never hijack a continuation with canned instantGuideForNode / FIN-PROFIT workbench.
+              // Route into explicit LearningDelta planning & delta-verified guide generation instead.
+              child.stage = "planning";
+              child.plan = null;
+              child.guide = null;
+              child.practiceId = null;
+              child.generatedContinuation = true;
             }
             if(!next.node)child.continuation.reason="从上一课出发，探索一个新问题";
             this.insert(owner, child);
@@ -527,7 +548,10 @@ export class LearningStore {
                 : [];
           }
           const instant =
-            input.instantGuide === true && s.grounding
+            input.instantGuide === true &&
+            s.grounding &&
+            !s.generatedContinuation &&
+            !s.continuation
               ? instantGuideForNode(s.grounding.node.id, s.diagnosis)
               : null;
           if (instant && s.grounding) {
@@ -976,6 +1000,14 @@ export class LearningStore {
       if (op === "guide") {
         if (s.guide) s.practiceHistory.push({ guide: s.guide, turns: s.turns });
         const guide = guideSchema.parse(payload.guide);
+        if (s.generatedContinuation && s.continuation?.handoff) {
+          assertContinuationDelta(
+            guide,
+            s.continuation.handoff.seenCaseTitles || [],
+            s.continuation.handoff.priorLessons || [],
+            (msg) => new LearningRuleError(msg),
+          );
+        }
         if (s.grounding) {
           const g = declaredGrounding(s.grounding, payload.sourceIds);
           guide.practice.criteria = structuredClone(g.node.rubric.criteria);

@@ -1,0 +1,36 @@
+{
+  "wcStats": {
+    "capitalLabCount": 1,
+    "closeBtnVisible": true,
+    "zhihuBarVisible": true,
+    "scrollOverflow": false
+  },
+  "deltaStats": {
+    "hasDeltaCard": true,
+    "hasNewTitle": true,
+    "hasOldPayroll": false,
+    "hasZhihuPreview": true,
+    "scrollOverflow": false
+  },
+  "graphStats": {
+    "auraCount": 7,
+    "nodeCount": 25,
+    "mergedEdgeCount": 2,
+    "selfLoopText": false,
+    "tier4Count": 2,
+    "tier2Count": 4,
+    "scrollOverflow": false
+  },
+  "popoverStats": {
+    "popoverVisible": true,
+    "recordCount": 2,
+    "hashAfterClick": "#map=accrual"
+  },
+  "mobileStats": {
+    "viewportWidth": 390,
+    "scrollWidth": 390,
+    "overflow": false,
+    "popoverVisible": true
+  },
+  "consoleErrors": []
+}

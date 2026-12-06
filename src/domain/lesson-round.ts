@@ -1,5 +1,6 @@
 import type { Session } from "./general";
 import type { ChainCase } from "../domains/finance/chain-lesson";
+import type { OwnerContinuationHistory } from "./learning-delta";
 export type RoundWork = {
   case?: ChainCase;
   choice?: number;
@@ -25,7 +26,7 @@ export function closeReady(s: Session) {
   const work = s.roundWork;
   if (work?.case) return work.choice !== undefined && work.compared === true;
   const written = s.judgmentHistory?.some((r) => r.stageLabel !== "第一次尝试");
-  if (s.grounding?.node.id === "FIN-PROFIT")
+  if (s.grounding?.node.id === "FIN-PROFIT" && !s.generatedContinuation)
     return Boolean(
       (written || work?.checked) &&
       s.exploredModes?.some(
@@ -107,6 +108,7 @@ export function handoff(
   s: Session,
   closed: LessonReceipt,
   target: string | null,
+  history?: OwnerContinuationHistory,
 ) {
   const unit = s.grounding?.node.id;
   const w = s.roundWork;
@@ -158,5 +160,9 @@ export function handoff(
             correct: w.choice === w.case.correct,
           }
         : null,
+    priorLessons: history?.priorLessons || [],
+    seenCaseTitles: history?.seenCaseTitles || [],
+    sameNodeDepth: history?.sameNodeDepth ?? 0,
+    alreadyStudiedTarget: history?.alreadyStudiedTarget ?? false,
   };
 }

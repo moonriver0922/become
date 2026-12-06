@@ -37,7 +37,10 @@ export default function FinanceAtlas({
   return (
     <section className="finance-atlas">
       <div className="atlas-heading">
-        <h2>我的知识地图</h2>
+        <div>
+          <h2>我的知识世界</h2>
+          <span className="subtle atlas-sub">金融学 · 7 大领域 · 点击节点查看与回看原课</span>
+        </div>
         {latest && (
           <button className="text-button" onClick={() => open(latest.id)}>
             最近的问题 · {latest.topic}

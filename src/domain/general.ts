@@ -9,6 +9,8 @@ import {
   type AnswerDraft,
 } from "./task-presentation";
 import { z } from "zod";
+import { learningDeltaSchema, type LearningDelta } from "./learning-delta";
+export { learningDeltaSchema, type LearningDelta };
 export const PROMPT_VERSION =
   "general-learning-policy-v2/story-cards-visual-v2";
 export const RUBRIC_VERSION = "general-evidence-v1";
@@ -195,12 +197,14 @@ export const planSchema = z
     minutes: z.number().int().min(3).max(60),
     diagnosticQuestion: text(1200),
     diagnosticChoice: diagnosticChoiceSchema.nullable().optional(),
+    learningDelta: learningDeltaSchema.nullable().optional(),
     assumptions: z.array(text(300)).max(4),
     tags: z.array(text(60)).max(6),
   })
   .strict();
 export const generatedPlanSchema = planSchema.extend({
   diagnosticChoice: diagnosticChoiceSchema.nullable().default(null),
+  learningDelta: learningDeltaSchema.nullable().default(null),
 });
 export const criterionSchema = z
   .object({

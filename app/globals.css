@@ -4978,3 +4978,428 @@ button.lesson-record{display:block;text-align:left;width:100%;background:transpa
 .node-record:focus{outline:1px solid #739481;outline-offset:2px}
 .concept-graph .edge-button{background:transparent;color:#375c4c;border:1px solid #a8bcac;padding:.45rem .7rem;min-height:40px}
 @media(max-width:700px){.domain-wheel{height:245px}.concept-graph button.wheel-button{width:25%;font-size:.79rem}}
+
+/* D-041: Learning Delta continuation card & visible Zhihu preview strip */
+.learning-delta-card {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f8faf6;
+  border: 1px solid #d2dfd1;
+  border-left: 3px solid #2b5b41;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.learning-delta-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.delta-pace-pill {
+  font-size: 11.5px;
+  background: #e6f2e8;
+  color: #1f5438;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+.learning-delta-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.learning-delta-grid p {
+  margin: 0;
+}
+.learning-delta-grid .delta-skip {
+  color: #4c5d53;
+}
+.learning-delta-grid .delta-new {
+  color: #1c3d2b;
+}
+.learning-delta-grid .delta-boundary {
+  font-size: 12.5px;
+  padding-top: 4px;
+  border-top: 1px dashed #d6e2d5;
+}
+.learning-delta-card h2 {
+  margin: 4px 0 0;
+  font-size: 1.1rem;
+}
+
+.related-questions-strip {
+  margin: 4px 0 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fafbf8;
+  border: 1px solid #dfe6dc;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.related-preview-bar {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.related-preview-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #2f5c45;
+  background: #ebf3ec;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.related-preview-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  flex: 1;
+  min-width: 0;
+}
+.related-preview-link {
+  color: #214e39;
+  text-decoration: none;
+  border-bottom: 1px solid #c4d7ca;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.related-preview-link:hover {
+  border-bottom-color: #214e39;
+}
+.related-preview-empty {
+  font-size: 12.5px;
+}
+.related-questions-strip > .thread-context {
+  margin: 2px 0 0;
+}
+.related-questions-strip > .thread-context > summary {
+  font-size: 12.5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* D-041: Single-Canvas Organic Knowledge Constellation ("我的知识世界") */
+.atlas-sub {
+  display: block;
+  font-size: 12.5px;
+  margin-top: 2px;
+}
+.constellation-world {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 10px 0 18px;
+}
+.constellation-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.constellation-domain-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.domain-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #d5ddd2;
+  background: #fafbf8;
+  color: #35473e;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.domain-chip:hover {
+  background: #f0f5ee;
+  border-color: #9ab3a2;
+}
+.domain-chip.active {
+  background: #214a37;
+  border-color: #214a37;
+  color: #ffffff;
+}
+.domain-chip.active .domain-chip-dot {
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.75);
+}
+.domain-chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.constellation-stage {
+  position: relative;
+  border-radius: 16px;
+  border: 1px solid #dde4da;
+  background: radial-gradient(circle at 30% 25%, #fcfdf9 0%, #f7f8f3 65%, #f3f5ef 100%);
+  padding: 10px;
+  overflow: hidden;
+}
+.constellation-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 660px;
+  user-select: none;
+}
+.domain-aura {
+  transition: opacity 0.22s ease;
+}
+.domain-aura.is-dim {
+  opacity: 0.26;
+}
+.domain-aura-label {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  font-family: Georgia, "Songti SC", "Noto Serif CJK SC", serif;
+}
+.constellation-catalog-edge {
+  stroke: #c4c9bf;
+  stroke-width: 1.4;
+  stroke-dasharray: 4 4;
+  opacity: 0.72;
+  transition: opacity 0.2s ease;
+}
+.constellation-catalog-edge.is-dim {
+  opacity: 0.22;
+}
+.constellation-edge-group {
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+.constellation-edge-group:focus {
+  outline: none;
+}
+.constellation-edge-group:focus-visible path:first-child {
+  stroke-width: 5.5;
+}
+.constellation-edge-group.is-dim {
+  opacity: 0.24;
+}
+.constellation-node {
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+.constellation-node:focus {
+  outline: none;
+}
+.constellation-node:focus-visible circle:nth-of-type(2) {
+  stroke-width: 3;
+}
+.constellation-node.is-dim {
+  opacity: 0.32;
+}
+.constellation-node-label {
+  font-size: 12.5px;
+  fill: #34443c;
+  font-weight: 500;
+  pointer-events: none;
+}
+.constellation-node-label.is-active {
+  fill: #182b22;
+  font-weight: 650;
+}
+.constellation-node-label.is-gap {
+  fill: #7d8982;
+  font-size: 11.5px;
+}
+.node-count-text {
+  font-size: 10px;
+  font-weight: 700;
+}
+.constellation-card {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: min(350px, calc(100% - 28px));
+  max-height: calc(100% - 28px);
+  overflow-y: auto;
+  background: rgba(252, 253, 249, 0.97);
+  backdrop-filter: blur(8px);
+  border: 1px solid #bfd0c3;
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: 0 14px 36px rgba(24, 44, 34, 0.14);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.constellation-card:focus {
+  outline: 2px solid #4d7e65;
+  outline-offset: 2px;
+}
+.constellation-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.constellation-card-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.constellation-card-title h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #193025;
+}
+.constellation-domain-tag {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 650;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #edf3ee;
+  color: #27533e;
+}
+.constellation-evidence-line {
+  margin: 0;
+  font-size: 12.5px;
+  color: #45594f;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.needs-review-tag {
+  color: #a66516;
+  font-weight: 600;
+}
+.constellation-lesson-list,
+.constellation-edge-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.constellation-edge-item {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f5f7f2;
+  border: 1px solid #dde4da;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.constellation-edge-item p {
+  margin: 0;
+  font-size: 13px;
+}
+.constellation-edge-item .edge-step-label {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.constellation-edge-item .edge-q {
+  font-weight: 600;
+  color: #1d3529;
+}
+.constellation-edge-item .edge-proof-line {
+  font-size: 12px;
+  color: #1f573d;
+}
+.constellation-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #e5ece2;
+}
+.constellation-card-actions button {
+  font-size: 12.5px;
+  padding: 6px 12px;
+}
+.constellation-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  font-size: 12px;
+  color: #54665c;
+  padding: 2px 6px;
+}
+.legend-scale,
+.legend-review {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-left: 4px;
+}
+.legend-dot.d0 {
+  background: #edf4ef;
+  border: 1px dashed #9cb4a6;
+}
+.legend-dot.d1 {
+  background: #7eb197;
+}
+.legend-dot.d2 {
+  background: #3d7c5e;
+}
+.legend-dot.d3 {
+  background: #1d5139;
+}
+.legend-ring-review {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.8px dashed #c98528;
+}
+.legend-sep {
+  color: #bac4bc;
+}
+.external-explorations {
+  border-top: 1px solid #dce3d9;
+  padding-top: 10px;
+}
+.external-explorations > summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+}
+@media (max-width: 720px) {
+  .constellation-stage {
+    padding: 6px;
+  }
+  .constellation-domain-chips {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 4px;
+    max-width: 100%;
+  }
+  .domain-chip {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .constellation-card {
+    position: fixed;
+    top: auto;
+    right: 8px;
+    left: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 66vh;
+    z-index: 40;
+  }
+}
