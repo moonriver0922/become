@@ -310,6 +310,7 @@ export default function JinshanWorkspace() {
 
   async function handleOpenQuestion(params: {
     questionTitle: string;
+    questionDetail?: string | null;
     questionUrl?: string | null;
     questionSource?:
       | "zhihu_starter"
@@ -330,6 +331,7 @@ export default function JinshanWorkspace() {
       }>({
         type: "start_question",
         questionTitle: params.questionTitle,
+        questionDetail: params.questionDetail || null,
         questionUrl: params.questionUrl || null,
         questionSource: params.questionSource,
         domainHint: params.domainHint || null,
@@ -690,6 +692,7 @@ export default function JinshanWorkspace() {
                         onClick={() =>
                           void handleOpenQuestion({
                             questionTitle: item.title,
+                            questionDetail: item.summary || null,
                             questionUrl: item.url,
                             questionSource: "zhihu_hot",
                             domainHint: "知乎热榜",

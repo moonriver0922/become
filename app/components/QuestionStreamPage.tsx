@@ -63,6 +63,7 @@ export default function QuestionStreamPage({
   const [openTryUrl, setOpenTryUrl] = useState<string | null>(null);
   const [tryError, setTryError] = useState("");
   const [copiedThought, setCopiedThought] = useState(false);
+  const [detailExpanded, setDetailExpanded] = useState(false);
   const [expandedAnswerUrls, setExpandedAnswerUrls] = useState<Record<string, boolean>>({});
   const [highlightedAnswerUrl, setHighlightedAnswerUrl] = useState<string | null>(null);
   const [reflectionCue, setReflectionCue] = useState<string | null>(null);
@@ -79,6 +80,7 @@ export default function QuestionStreamPage({
     setOptimisticThought(null);
     setOpenTryUrl(null);
     setShowRevisions(false);
+    setDetailExpanded(false);
     setTryError("");
     setExpandedAnswerUrls({});
     setHighlightedAnswerUrl(null);
@@ -182,7 +184,11 @@ export default function QuestionStreamPage({
       return;
     }
     setOpenTryUrl(answerUrl);
-    const exists = inlineTries.some((t) => t.answerUrl === answerUrl);
+    const exists = inlineTries.some(
+      (t) =>
+        t.answerUrl === answerUrl &&
+        (t.thoughtVersion ?? 0) === revisions.length,
+    );
     if (!exists) {
       try {
         await onPrepareTry(answerUrl);
@@ -232,6 +238,25 @@ export default function QuestionStreamPage({
         </div>
 
         <h1 className="js-q-title">{exploration.questionTitle}</h1>
+
+        {/* D-049: Optional official Zhihu question background (rendered ONLY when present) */}
+        {exploration.questionDetail && (
+          <div className="js-q-detail">
+            <p className={detailExpanded ? "" : "is-clamped"}>
+              {exploration.questionDetail}
+            </p>
+            {exploration.questionDetail.length > 130 && (
+              <button
+                type="button"
+                className="js-text-btn"
+                style={{ fontSize: 13, marginTop: 4 }}
+                onClick={() => setDetailExpanded((v) => !v)}
+              >
+                {detailExpanded ? "收起背景 ▴" : "展开全部背景 ▾"}
+              </button>
+            )}
+          </div>
+        )}
 
         {/* P0-2 Strict Provenance: Free user questions explicitly label related Zhihu discussions */}
         {!exploration.questionUrl && exploration.relatedQuestionUrl && (

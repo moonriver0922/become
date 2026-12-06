@@ -391,7 +391,11 @@ export default function MountainTrailStage({
       return;
     }
     setStageTryOpenUrl(answerUrl);
-    const exists = inlineTries.some((t) => t.answerUrl === answerUrl);
+    const exists = inlineTries.some(
+      (t) =>
+        t.answerUrl === answerUrl &&
+        (t.thoughtVersion ?? 0) === revisions.length,
+    );
     if (!exists) {
       try {
         await onPrepareTry(answerUrl);

@@ -247,7 +247,7 @@ export const chushanInsightSchema = z
     evidenceSufficient: z.boolean(),
     insufficientReason: z.string().max(140).nullable(),
     demonstratedInsight: z.string().max(140),
-    answerableQueries: z.array(z.string().min(2).max(50)).max(2),
+    answerableQueries: z.array(z.string().min(2).max(50)).max(3),
   })
   .strict();
 
@@ -260,6 +260,8 @@ export type ThoughtRevision = {
 
 export type InlineTryRecord = {
   answerUrl: string;
+  /** D-049: Revision count of user's thought when this try was generated */
+  thoughtVersion?: number;
   mode: "predict_verify" | "quick_rewrite";
   prompt: string;
   userPremise?: string;
@@ -342,6 +344,8 @@ export type LeverExploration = {
   updatedAt: number;
   parentId: string | null;
   questionTitle: string;
+  /** D-049: Optional official Zhihu question background/summary when supplied by API (e.g. Hot List) */
+  questionDetail?: string | null;
   /** Exact Zhihu question URL ONLY when user opened/pasted a real Zhihu question (P0-2) */
   questionUrl: string | null;
   /** Separately tracked related Zhihu discussion found for a free user question (P0-2) */

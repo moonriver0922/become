@@ -2445,6 +2445,29 @@ body {
   filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.14));
 }
 
+/* D-049: Clean optional Question Background Prose (hidden completely when absent) */
+.js-q-detail {
+  margin-top: 2px;
+  padding: 10px 14px;
+  border-radius: var(--js-radius-sm);
+  background: var(--js-surface-soft);
+  border-left: 3px solid var(--js-blue-border);
+}
+
+.js-q-detail p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--js-ink-2);
+}
+
+.js-q-detail p.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .js-timeline-dot.is-jinshan {
   background: var(--js-blue);
   border-color: var(--js-blue);

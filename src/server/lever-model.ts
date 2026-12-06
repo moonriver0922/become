@@ -97,7 +97,7 @@ Strict evidence calibration rules (D-046 / D-047):
 - Set evidenceSufficient=false ONLY when \`userWrittenEvidence\` is non-committal filler, pure confusion, or lacks any clear stance/reasoning (e.g. "不知道", "随便看看", "不太清楚").
   - When evidenceSufficient=false: set insufficientReason to 1 calm Chinese sentence inviting them to state a concrete judgment in their own words (e.g. "目前还只有模糊直觉，不妨先在「我的想法」里写一句你自己的具体判断，再带着想法去找相关新问题。"), set demonstratedInsight="" and answerableQueries=[].
 - Set evidenceSufficient=true when \`userWrittenEvidence\` expresses a concrete stance, trade-off, reference frame, or reasoning (including concise everyday phrasing, especially when paired with a thought revision or completed verification).
-  - When evidenceSufficient=true: set insufficientReason=null, write demonstratedInsight (15–60 chars) grounded strictly in what the user actually expressed in \`userWrittenEvidence\`, and provide 2 short plain Chinese Zhihu search queries (4–12 chars each, no punctuation) targeting OTHER real Zhihu questions sharing the SAME underlying reasoning lens.`;
+  - When evidenceSufficient=true: set insufficientReason=null, write demonstratedInsight (15–60 chars) grounded strictly in what the user actually expressed in \`userWrittenEvidence\`, and provide 3 short plain Chinese Zhihu search queries (4–12 chars each, no punctuation) — combining 1 core-perspective query and 2 concrete everyday transfer-scenario queries — targeting OTHER real Zhihu questions where the same thinking lens helps.`;
 
 const PREPARE_INSTRUCTION = `Task: Analyze the user's question, the real retrieved Zhihu answer summaries (if any), and the user's initial judgment (Before), then produce ONE focused micro-practice (or a direct_fact answer if pure factual lookup).
 
@@ -113,15 +113,14 @@ const REVIEW_INSTRUCTION = `Task: Review the user's completed Before -> Action -
 - Never ghostwrite a Zhihu answer.
 - answerableQueries: 2 short Chinese Zhihu search queries (4-14 chars) targeting OTHER real Zhihu questions answerable with demonstratedInsight.`;
 
-const MATCH_ANSWERABLE_INSTRUCTION = `Task: Select 0, 1, or 2 real Zhihu questions from candidates that the user is now genuinely equipped to try answering using their demonstratedInsight ("出山试试 · 现在，轮到你回答了").
+const MATCH_ANSWERABLE_INSTRUCTION = `Task: Select 0, 1, or 2 real Zhihu questions from candidates to invite the user to try answering using their current thinking perspective ("出山试试").
 
-Strict precision rules:
+Calibrated invitational precision rules (D-049):
 - ONLY pick candidateUrl values verbatim from the supplied candidates list. Never invent URLs.
-- Reject off-topic posts, spam, gossip, or near-duplicates of originQuestion.
-- CORE MECHANISM ISOMORPHISM REQUIRED: Do NOT pick questions that are merely loosely related by topic! The user must be able to independently answer the MAIN PART of the candidate question using demonstratedInsight.
-- EXPLICITLY REJECT broad multi-part product/rate shopping or market-inquiry questions (e.g. "哪家银行利率高？有什么更好理财产品推荐？" when the user only explored liquidity vs debt prepayment).
-- If NO candidate meets this high bar, return {"picks": []} honestly — zero picks is far better than a noisy recommendation.
-- reason: 1 concise sentence explaining the exact shared decision mechanism between demonstratedInsight and this new question.`;
+- Strictly reject off-topic posts, spam, gossip, product/rate shopping ads (e.g. "哪家银行利率最高/推荐理财产品"), or near-duplicates of originQuestion.
+- TRANSFERABLE ANGLE (INVITATION, NOT AN EXAM): The user does NOT need to exhaustively solve every sub-detail of the new question; pick a candidate when their \`demonstratedInsight\` gives them a genuinely sharp, transferable entry point or key trade-off lens to contribute a meaningful answer in a fresh real-world scenario.
+- If truly NO candidate connects meaningfully to their thinking lens, return {"picks": []} honestly.
+- reason: 1 concise plain-spoken sentence explaining how their current thinking perspective applies to this new question.`;
 
 const REVIEW_ATTEMPT_INSTRUCTION = `Task: Give restrained, honest feedback on the user's answer to a newly recommended real Zhihu question.
 
@@ -137,6 +136,7 @@ export interface LeverModelGateway {
   compareThought(
     input: {
       questionTitle: string;
+      questionDetail?: string | null;
       userThought: string;
       answers: ZhihuAnswerSnippet[];
       maxSpotlights?: number;
@@ -147,6 +147,7 @@ export interface LeverModelGateway {
   designInlineTry(
     input: {
       questionTitle: string;
+      questionDetail?: string | null;
       userThought: string;
       answerUrl: string;
       answerSummary: string;

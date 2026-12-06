@@ -457,3 +457,14 @@ On 5 December 2026 the owner approved the task 008 roadmap and requested impleme
   4. **Mountain-Trajectory `我的足迹` & Cohesive Shanshui Identity**: Upgrade `FootprintView` with an interactive layered *shanshui* SVG Mountain Trajectory (`我的登山轨迹`) plotting real explorations as clickable ridge waypoints, harmonizing Home, Trail, Footprint, and Settings.
   5. **Reviewer 89→90+ Honesty Closure**: Distinguish live-verified Zhihu connection (`已实时连接`) from key-configured (`已配置`) in Settings; label unverified arbitrary pasted Zhihu URLs honestly (`已识别链接，尚未核验`); persist Chushan hint exposure (`openedHintUrls`) server-side in SQLite so exiting/re-entering cannot reset `assistedByHint`.
 - Impact: tracked in `2026-12-06-009-jinshan-freeze-polish-and-unified-feed` on `v3/zhihu-lever`; marks product feature freeze prior to owner trial, public deployment, and final S3 submission plan. Auto-pushed non-force per `D-044`. Protected branches untouched.
+
+## D-049. Final Freeze Patch — Optional Question Background, Calibrated Invitational Chushan Recall & Stale-State Race Closure
+
+- Date: 2026-12-06 21:29 (UTC+8).
+- Source: Owner's explicit approval (`"对的，然后就是再确保一遍 UI 协调，没有问题，系统正常运转"`) + reviewer's 90/100 freeze audit (`dd793d9`, Section 6 edge cases).
+- Converged decisions:
+  1. **Optional Question Background (`questionDetail`)**: Preserve official Hot List background prose (`Summary`, up to 600 chars) on `LeverExploration`, display cleanly under the Question title (collapsible when long; zero placeholder when absent), and forward to AI comparison/try generation.
+  2. **Calibrated Invitational Chushan Recall**: Expand `answerableQueries` to 3 queries (`discoverAnswerablePool` widens live candidate coverage) and align `MATCH_ANSWERABLE_INSTRUCTION` with invitational cross-scenario transfer while continuing to block spam, gossip, generic product-shopping, and duplicates.
+  3. **Technical Race & Cache Hygiene**: Tag `InlineTryRecord` with `thoughtVersion` so revising a thought never reuses a stale pre-edit micro-practice; guard `load_answerable` persistence with `thoughtSnapshot` so in-flight calls cannot overwrite newer thoughts; reset `zhihuStatus` back to `"configured"` when live Zhihu probes fail.
+  4. **Official Code Freeze**: Upon verification and push of `D-049`, freeze feature work and shift exclusively to public deployment, human walkthrough, and S3 final submission materials.
+- Impact: tracked in `2026-12-06-010-jinshan-final-freeze-patch` on `v3/zhihu-lever`; auto-pushed non-force per `D-044`. Protected branches untouched.

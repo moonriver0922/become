@@ -1187,4 +1187,148 @@ describe("Jinshan Active Reading Layer & Mountain Trail Convergence (D-043 / D-0
     store.close();
     usage.close();
   });
+
+  it("D-049 Final freeze guards: forwards questionDetail, regenerates inlineTry on thought revision, guards stale load_answerable races, and invalidates zhihuStatus on failure", async () => {
+    const store = new LeverStore(":memory:");
+    const usage = new Store(":memory:");
+    const runner = makeRunner();
+    const seenCompareDetails: Array<string | null | undefined> = [];
+    const seenTryThoughts: string[] = [];
+    const gateway = makeGateway({
+      onCompareThought: (inp) => seenCompareDetails.push(inp.questionDetail),
+      onDesignInlineTry: (inp) => seenTryThoughts.push(inp.userThought),
+    });
+
+    const detail = "事发于11月27日纽约飞往芝加哥的航班，乘客因携带宠物猫特意购买了头等舱。";
+    const started = await leverAction(
+      {
+        type: "start_question",
+        questionTitle: "把冰箱门一直敞开，能不能给整个房间降温？",
+        questionDetail: detail,
+        questionUrl: "https://www.zhihu.com/question/2089681005284176799",
+        questionSource: "zhihu_hot",
+      },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    const id = started.exploration!.id;
+    assert.equal(started.exploration!.questionDetail, detail);
+
+    await leverAction(
+      { type: "fetch_answers", id },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    await leverAction(
+      { type: "save_thought", id, thoughtText: "第一版想法：能降温。" },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    assert.equal(seenCompareDetails[0], detail);
+
+    const ansUrl = "https://www.zhihu.com/question/2089681005284176799/answer/1001";
+    const tryV1 = await leverAction(
+      { type: "prepare_inline_try", id, answerUrl: ansUrl },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    assert.equal(tryV1.exploration!.inlineTries![0].thoughtVersion, 1);
+    assert.equal(seenTryThoughts.length, 1);
+
+    // Calling prepare_inline_try again on same thoughtVersion reuses cache (still 1 call)
+    await leverAction(
+      { type: "prepare_inline_try", id, answerUrl: ansUrl },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    assert.equal(seenTryThoughts.length, 1);
+
+    // Revising thought increments version to 2 -> prepare_inline_try MUST regenerate against new thought!
+    await leverAction(
+      { type: "save_thought", id, thoughtText: "第二版想法：散热端在屋里所以会更热。" },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    const tryV2 = await leverAction(
+      { type: "prepare_inline_try", id, answerUrl: ansUrl },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    assert.equal(seenTryThoughts.length, 2);
+    assert.equal(seenTryThoughts[1], "第二版想法：散热端在屋里所以会更热。");
+    assert.equal(tryV2.exploration!.inlineTries![0].thoughtVersion, 2);
+
+    // Stale load_answerable race protection: if thought updates while load_answerable is in flight, stale result is discarded
+    const slowChushanGateway: LeverModelGateway = {
+      ...gateway,
+      async distillChushanInsight(input, signal) {
+        await new Promise((r) => setTimeout(r, 40));
+        return gateway.distillChushanInsight(input, signal);
+      },
+    };
+    const [staleRes] = await Promise.all([
+      leverAction(
+        { type: "load_answerable", id },
+        store,
+        usage,
+        testEnv,
+        { gateway: slowChushanGateway, zhihuRunner: runner },
+        "local",
+      ),
+      (async () => {
+        await new Promise((r) => setTimeout(r, 15));
+        return leverAction(
+          { type: "save_thought", id, thoughtText: "第三版想法：把散热端放窗外才行。" },
+          store,
+          usage,
+          testEnv,
+          { gateway, zhihuRunner: runner },
+          "local",
+        );
+      })(),
+    ]);
+    assert.equal(
+      staleRes.exploration!.answerableStatus,
+      "idle",
+      "Stale in-flight load_answerable must not overwrite newer thought state",
+    );
+
+    // Live Zhihu failure resets zhihuStatus from live_verified back to configured
+    const failingRunner: ZhihuRunner = async () => {
+      throw Error("network timeout");
+    };
+    await leverAction(
+      { type: "fetch_hot", refresh: true },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: failingRunner },
+      "local",
+    );
+    assert.equal(leverState(store, usage, testEnv, "local").zhihuStatus, "configured");
+
+    store.close();
+    usage.close();
+  });
 });
