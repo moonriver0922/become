@@ -395,3 +395,17 @@ On 5 December 2026 the owner approved the task 008 roadmap and requested impleme
      - **P0-3**: **`出山 · 现在，轮到你回答了`** surfaces naturally at the bottom once the user has written/revised their thought or tried a viewpoint; excludes all previously visited/attempted Zhihu URLs across the user's full history; opens a truly spoiler-free independent attempt space with reasoning/recommendation hints collapsed by default.
   5. **Interaction & Visual Craft Discipline**: Apply optimistic updates, request race-condition cancellation, local draft persistence, scroll anchoring & Home scroll restoration, Fitts-compliant touch targets, spring-eased interruptible transitions, optical alignment, tabular numerals, and WCAG AA contrast.
 - Impact: tracked in `2026-12-06-005-jinshan-active-reading-pivot` on branch `v3/zhihu-lever`. Keeps existing OpenAI provider (`gpt-6.2-sol`), additive SQLite schema, all 158 legacy tests, and protected branches (`main`, `v2/finance-alpha`, `v2/self-complete-ux`) untouched.
+
+## D-044. Standing Non-Force Auto-Push Authorization for `v3/zhihu-lever`
+
+- Date: 2026-12-06 18:44 (UTC+8).
+- Source: Explicit owner instruction in chat: `"推送 github，以后完成后自动推送"`.
+- Decision:
+  - Extend the `D-031` standing non-force auto-sync rule to the active `v3/zhihu-lever` branch on the existing private GitHub remote `origin` (`git@github.com:moonriver0922/become.git`).
+  - Going forward, once work on `v3/zhihu-lever` is completed, verified, and scanned to confirm zero secrets and zero excluded local-only files (`.env*`, `.data/`, SQLite databases/sidecars, audio/recordings, caches), automatically run a normal non-force push (`git push origin v3/zhihu-lever`) and report the exact pushed commit hash and remote ref verification.
+- Hard boundaries preserved unchanged:
+  - Never force-push or rewrite shared history.
+  - Never modify, merge into, or push to `main`, `v2/finance-alpha`, or `v2/self-complete-ux` without separate explicit owner authorization.
+  - Never change repository visibility, collaborators, or publish/deploy publicly without separate explicit owner authorization.
+  - Product acceptance remains independent of GitHub synchronization.
+- Impact: updates `AGENTS.md` Section 8 and `docs/repository.md`; authorizes immediate push of `bf2be01` and subsequent verified commits on `v3/zhihu-lever`.

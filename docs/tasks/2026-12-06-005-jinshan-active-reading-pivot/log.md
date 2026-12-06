@@ -39,3 +39,12 @@
 - Branch: `v3/zhihu-lever` (committed locally; protected branches untouched).
 - Index status at run end: `awaiting_acceptance`.
 - User acceptance: pending.
+
+## R002 — Private GitHub Push & Standing Auto-Push Policy (`D-044`)
+
+### Start and context
+- Time: `2026-12-06 18:46 HKT`
+- Authorization: Owner instructed `"推送 github，以后完成后自动推送"` (`D-044`).
+- Outgoing hygiene check on `origin/v3/zhihu-lever..bf2be01`: verified 27 changed/added files contain zero excluded local paths (`.env*`, `.data/`, SQLite, audio, caches) and zero real credentials (only synthetic unit-test placeholder `sk-test-key-1234567890` in `tests/jinshan-active-reading.test.ts`; `evidence/browser-report.json` verified clean of local paths/secrets).
+- Recorded `D-044` in `docs/decisions.md`, `AGENTS.md` Section 8, and `docs/repository.md`, then pushed `v3/zhihu-lever` non-force to private `origin` (`git@github.com:moonriver0922/become.git`), leaving `main` (`4da614e`), `v2/finance-alpha` (`2fc184c`), and `v2/self-complete-ux` (`45035eb`) untouched.
+- Index status at run end: `awaiting_acceptance` (product acceptance remains independent of GitHub synchronization).
