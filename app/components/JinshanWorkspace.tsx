@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { extractZhihuQuestionUrl } from "../../src/domain/general";
 import {
   latestThoughtText,
   type AnswerableCandidate,
@@ -178,7 +179,7 @@ export default function JinshanWorkspace() {
     return () => ctrl.abort();
   }, [view.name, activeExploration?.id, activeExploration?.zhihuAnswersMode, postAction]);
 
-  // Load live Zhihu Hot List automatically on Home; gracefully fall back to 经典好题 if unavailable
+  // Load live Zhihu Hot List automatically on Home; gracefully fall back to 经典问题 if unavailable
   useEffect(() => {
     if (homeTab !== "hot" || hotRes || hotBusy || requiresUnlock || !state) return;
     setHotBusy(true);
@@ -196,7 +197,7 @@ export default function JinshanWorkspace() {
           mode: "unavailable",
           items: [],
           checkedAt: Date.now(),
-          note: "知乎热榜暂无法加载，已为你切换到经典好题。",
+          note: "知乎热榜暂无法加载，已为你切换到经典问题。",
         });
         setHomeTab("featured");
       })
@@ -450,7 +451,7 @@ export default function JinshanWorkspace() {
                 </div>
               )}
 
-              {/* Live Search Results Panel (when user searched) */}
+              {/* Live Search Results Panel (when user searched or pasted a Zhihu URL) */}
               {searchRes && (
                 <section className="js-card" aria-label="知乎搜索结果">
                   <div className="js-search-banner">
@@ -458,24 +459,29 @@ export default function JinshanWorkspace() {
                       {searchRes.note}
                     </span>
                     <div className="js-row" style={{ gap: 8 }}>
-                      <button
-                        type="button"
-                        className="js-btn js-btn-soft"
-                        style={{ minHeight: 34, padding: "0 12px", fontSize: 13.5 }}
-                        onClick={() =>
-                          void handleOpenQuestion({
-                            questionTitle: searchRes.query,
-                            questionSource: "user_question",
-                          })
-                        }
-                      >
-                        直接按「{searchRes.query.slice(0, 14)}
-                        {searchRes.query.length > 14 ? "…" : ""}」进入
-                      </button>
+                      {!extractZhihuQuestionUrl(searchRes.query) && (
+                        <button
+                          type="button"
+                          className="js-btn js-btn-soft"
+                          style={{ minHeight: 34, padding: "0 12px", fontSize: 13.5 }}
+                          onClick={() =>
+                            void handleOpenQuestion({
+                              questionTitle: searchRes.query,
+                              questionSource: "user_question",
+                            })
+                          }
+                        >
+                          直接按「{searchRes.query.slice(0, 14)}
+                          {searchRes.query.length > 14 ? "…" : ""}」进入
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="js-text-btn"
-                        onClick={() => setSearchRes(null)}
+                        onClick={() => {
+                          setSearchRes(null);
+                          setQueryInput("");
+                        }}
                       >
                         关闭
                       </button>
@@ -484,36 +490,43 @@ export default function JinshanWorkspace() {
 
                   {searchRes.items.length > 0 && (
                     <div className="js-feed-list">
-                      {searchRes.items.map((item) => (
-                        <button
-                          key={item.url}
-                          type="button"
-                          className="js-feed-item"
-                          disabled={startingQuestion}
-                          onClick={() =>
-                            void handleOpenQuestion({
-                              questionTitle: item.title,
-                              questionUrl: item.url,
-                              questionSource: "zhihu_search",
-                            })
-                          }
-                        >
-                          <h3 className="js-feed-title">{item.title}</h3>
-                          {item.excerpt && (
-                            <p className="js-feed-excerpt">{item.excerpt}</p>
-                          )}
-                          <div className="js-feed-meta js-num">
-                            <span>
-                              {item.voteUpCount > 0
-                                ? `${item.voteUpCount} 赞同`
-                                : "知乎真实问题"}
-                            </span>
-                            <span className="js-blue-cue">
-                              带着想法进去看 <span className="js-arrow">→</span>
-                            </span>
-                          </div>
-                        </button>
-                      ))}
+                      {searchRes.items.map((item) => {
+                        const isPasted = Boolean(extractZhihuQuestionUrl(searchRes.query));
+                        return (
+                          <button
+                            key={item.url}
+                            type="button"
+                            className="js-feed-item"
+                            disabled={startingQuestion}
+                            onClick={() => {
+                              setSearchRes(null);
+                              setQueryInput("");
+                              void handleOpenQuestion({
+                                questionTitle: item.title,
+                                questionUrl: item.url,
+                                questionSource: isPasted ? "zhihu_url" : "zhihu_search",
+                              });
+                            }}
+                          >
+                            <h3 className="js-feed-title">{item.title}</h3>
+                            {item.excerpt && (
+                              <p className="js-feed-excerpt">{item.excerpt}</p>
+                            )}
+                            <div className="js-feed-meta js-num">
+                              <span>
+                                {isPasted
+                                  ? "已识别知乎问题链接"
+                                  : item.voteUpCount > 0
+                                    ? `${item.voteUpCount} 赞同`
+                                    : "知乎真实问题"}
+                              </span>
+                              <span className="js-blue-cue">
+                                带着想法进去看 <span className="js-arrow">→</span>
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </section>
@@ -521,7 +534,7 @@ export default function JinshanWorkspace() {
 
               {error && <p className="js-error">{error}</p>}
 
-              {/* Main Faceted Zhihu Feed Card (知乎热榜 | 经典好题) */}
+              {/* Main Faceted Zhihu Feed Card (知乎热榜 | 经典问题) */}
               <section className="js-card" aria-label="知乎问答流">
                 <div className="js-tabs-bar" role="tablist">
                   <button
@@ -540,7 +553,7 @@ export default function JinshanWorkspace() {
                     className={`js-tab ${homeTab === "featured" ? "is-active" : ""}`}
                     onClick={() => setHomeTab("featured")}
                   >
-                    经典好题
+                    经典问题
                   </button>
                 </div>
 
@@ -562,12 +575,12 @@ export default function JinshanWorkspace() {
                         }
                       >
                         <div className="js-feed-item-top">
-                          <span>{starter.domain}</span>
-                          <span>· 真实知乎原帖</span>
+                          <span className="js-domain-chip">{starter.domain}</span>
+                          <span>真实知乎讨论</span>
                         </div>
                         <h2 className="js-feed-title">{starter.title}</h2>
                         <div className="js-feed-meta">
-                          <span>高分讨论 · 适合初次进山体验</span>
+                          <span>跨领域经典提问</span>
                           <span className="js-blue-cue">
                             {starter.actionCue} <span className="js-arrow">→</span>
                           </span>
@@ -629,17 +642,17 @@ export default function JinshanWorkspace() {
                 ) : (
                   <div className="js-answer-card">
                     <p className="js-muted">
-                      {hotRes?.note || "知乎热榜暂时不可用，可以先逛逛经典好题。"}
+                      {hotRes?.note || "知乎热榜暂时不可用，可以先逛逛经典问题。"}
                     </p>
                   </div>
                 )}
               </section>
             </div>
 
-            {/* Right Sidebar: Liu Kanshan Companion + Quick Resume */}
+            {/* Right Sidebar: Upgraded Single-Line Liu Kanshan Brand Card + Quick Resume */}
             <aside className="js-side-col" aria-label="关于进山">
               <section className="js-card js-kanshan-card">
-                <div className="js-kanshan-head">
+                <div className="js-kanshan-banner">
                   <img
                     src="/kanshan/idle.gif"
                     alt="刘看山"
@@ -651,16 +664,25 @@ export default function JinshanWorkspace() {
                 </div>
                 <div className="js-three-stages">
                   <div className="js-stage-row">
-                    <strong>看山</strong>
-                    <span>正常逛知乎，遇见让你好奇的真实问题</span>
+                    <span className="js-stage-num js-num">01</span>
+                    <div>
+                      <strong>看山</strong>
+                      <span>照常逛知乎，遇见让你好奇的真实问题</span>
+                    </div>
                   </div>
                   <div className="js-stage-row">
-                    <strong>进山</strong>
-                    <span>先留一句想法，看清分歧，随手试一下</span>
+                    <span className="js-stage-num js-num">02</span>
+                    <div>
+                      <strong>进山</strong>
+                      <span>先留想法，看清分歧，亲手推演一下</span>
+                    </div>
                   </div>
                   <div className="js-stage-row">
-                    <strong>出山</strong>
-                    <span>带着自己的理解，试答一道真实新问题</span>
+                    <span className="js-stage-num js-num">03</span>
+                    <div>
+                      <strong>出山</strong>
+                      <span>带着新的理解，独立试答相关新问题</span>
+                    </div>
                   </div>
                 </div>
               </section>
@@ -867,23 +889,57 @@ export default function JinshanWorkspace() {
           />
         )}
 
-        {/* SETTINGS */}
+        {/* SETTINGS DASHBOARD */}
         {view.name === "settings" && state && !state.settingsLocked && (
           <div className="js-single-col">
             <div className="js-q-topbar">
               <button type="button" className="js-text-btn" onClick={navigateHome}>
-                ← 返回
+                ← 返回逛知乎
               </button>
             </div>
-            <section className="js-card js-question-card" style={{ gap: 14 }}>
-              <h1 className="js-q-title">模型与接口设置</h1>
-              <p className="js-muted js-num">
-                今日调用 {state.usage.today} / {state.usage.limit} · 知乎开放接口：
-                {state.zhihuConfigured ? "已连接" : "未配置"}
-              </p>
 
+            <section className="js-card js-settings-status">
+              <div className="js-settings-status-top">
+                <div>
+                  <h1 className="js-q-title">模型与接口设置</h1>
+                  <p className="js-muted" style={{ margin: "4px 0 0", fontSize: 14 }}>
+                    本地密钥仅保存在本机环境配置，不会上传至外部仓库。
+                  </p>
+                </div>
+                <span
+                  className={`js-status-pill ${state.zhihuConfigured ? "is-ok" : "is-warn"}`}
+                >
+                  <span className="js-status-dot" aria-hidden="true" />
+                  知乎接口：{state.zhihuConfigured ? "已实时连接" : "未配置"}
+                </span>
+              </div>
+
+              <div className="js-quota-bar-wrap js-num">
+                <div className="js-quota-bar-head">
+                  <span>今日模型调用额度</span>
+                  <strong>
+                    {state.usage.today} / {state.usage.limit}
+                  </strong>
+                </div>
+                <div className="js-quota-track" aria-hidden="true">
+                  <div
+                    className="js-quota-fill"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.round(
+                          (state.usage.today / Math.max(1, state.usage.limit)) * 100,
+                        ),
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section className="js-card js-question-card" style={{ gap: 16 }}>
               <form
-                style={{ display: "flex", flexDirection: "column", gap: 12 }}
+                style={{ display: "flex", flexDirection: "column", gap: 16 }}
                 onSubmit={async (e) => {
                   e.preventDefault();
                   setSettingsBusy(true);
@@ -897,7 +953,7 @@ export default function JinshanWorkspace() {
                       effort: effortInput,
                     });
                     setApiKeyInput("");
-                    setSettingsMsg("配置已验证并保存。");
+                    setSettingsMsg("配置已验证并保存，后续推理立即生效。");
                   } catch (err) {
                     setError(
                       err instanceof Error ? err.message : "保存失败，请检查密钥。",
@@ -941,6 +997,8 @@ export default function JinshanWorkspace() {
                       disabled={settingsBusy}
                       onClick={async () => {
                         setSettingsBusy(true);
+                        setError("");
+                        setSettingsMsg("");
                         try {
                           const res = await postAction<{
                             models: string[];
@@ -949,6 +1007,7 @@ export default function JinshanWorkspace() {
                             type: "models",
                           });
                           setAvailableModels(res.models);
+                          setSettingsMsg(`已读取 ${res.models.length} 个可用模型。`);
                         } catch (err) {
                           setError(
                             err instanceof Error ? err.message : "读取模型失败。",
@@ -979,7 +1038,7 @@ export default function JinshanWorkspace() {
 
                 <div>
                   <label className="js-label" htmlFor="js-effort">
-                    推理强度
+                    推理强度（即时生效）
                   </label>
                   <select
                     id="js-effort"
@@ -998,10 +1057,10 @@ export default function JinshanWorkspace() {
                       )
                     }
                   >
-                    <option value="auto">auto</option>
-                    <option value="low">low</option>
-                    <option value="medium">medium</option>
-                    <option value="high">high</option>
+                    <option value="auto">auto · 由模型自动决定</option>
+                    <option value="low">low · 轻快响应（日常逛知乎最快）</option>
+                    <option value="medium">medium · 深度与速度均衡</option>
+                    <option value="high">high · 更深推理（等待稍长）</option>
                   </select>
                 </div>
 

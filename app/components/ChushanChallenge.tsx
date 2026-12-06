@@ -121,8 +121,8 @@ export default function ChushanChallenge({
           >
             <textarea
               id="chushan-answer-input"
-              className="js-textarea"
-              rows={6}
+              className="js-textarea js-challenge-sheet"
+              rows={7}
               value={draft}
               onChange={(e) => updateDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -136,15 +136,23 @@ export default function ChushanChallenge({
               autoFocus
             />
             {error && <p className="js-error">{error}</p>}
-            <div className="js-row" style={{ marginTop: 12 }}>
-              <button
-                type="submit"
-                className="js-btn js-btn-primary"
-                disabled={busy || draft.trim().length < 6}
-              >
-                {busy ? "正在审阅你的回答……" : "提交我的试答"}
-              </button>
-              <span className="js-muted">仅保存在本地，不会自动发布到知乎</span>
+            <div className="js-challenge-footer">
+              <div className="js-row" style={{ gap: 10 }}>
+                <button
+                  type="submit"
+                  className="js-btn js-btn-primary"
+                  disabled={busy || draft.trim().length < 6}
+                >
+                  {busy ? "正在审阅你的回答……" : "提交我的试答"}
+                </button>
+                <span className="js-muted js-num" style={{ fontSize: 13 }}>
+                  已写 {draft.trim().length} 字
+                  {draft.trim().length < 6 ? "（至少 6 字）" : " · ⌘/Ctrl + Enter 提交"}
+                </span>
+              </div>
+              <span className="js-muted" style={{ fontSize: 12.5 }}>
+                仅保存在本地，不会自动发布到知乎
+              </span>
             </div>
           </form>
         ) : (

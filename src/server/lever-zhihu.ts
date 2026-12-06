@@ -482,6 +482,16 @@ export async function fetchZhihuAnswerPage(options: {
   }
 }
 
+function extractShareTitleFromQuery(raw: string): string {
+  const withoutUrls = raw.replace(/https?:\/\/\S+/gi, "").replace(/(?:www\.|m\.)?zhihu\.com\/\S+/gi, "");
+  const cleaned = withoutUrls
+    .replace(/^[【「『《\s]+|[】」』》\s]+$/g, "")
+    .replace(/\s*[-—–]\s*知乎\s*$/, "")
+    .replace(/\s*-\s*[^-\s]{1,24}的回答\s*$/, "")
+    .trim();
+  return cleaned.length >= 4 ? cleaned : "";
+}
+
 export async function searchZhihuForLever(options: {
   query: string;
   env?: ZhihuEnv;
@@ -497,29 +507,63 @@ export async function searchZhihuForLever(options: {
     };
   }
 
+  const env = options.env ?? process.env;
   const pastedUrl = extractZhihuQuestionUrl(query);
   if (pastedUrl) {
     const starter = findStarterByUrl(pastedUrl);
-    const title = starter?.title || knownLiveTitle(pastedUrl) || "";
-    if (title) {
-      return {
-        mode: "live_api",
-        query,
-        items: [
-          {
-            title,
-            url: pastedUrl,
-            excerpt: "已识别为知乎问题链接，可直接进入浏览与思考。",
-            voteUpCount: 0,
-            source: starter ? "verified_starter" : "live_api",
-          },
-        ],
-        note: "已识别知乎问题链接。",
-      };
+    const shareTitle = extractShareTitleFromQuery(query);
+    let title = starter?.title || knownLiveTitle(pastedUrl) || shareTitle || "";
+    let excerpt = "已识别为知乎问题链接，可直接进入浏览该问题下的真实讨论。";
+
+    if (!title || !starter) {
+      const qid = pastedUrl.split("/").pop() || "";
+      const [pageRes, richRes] = await Promise.allSettled([
+        fetchZhihuAnswerPage({
+          questionUrl: pastedUrl,
+          offset: 0,
+          limit: 2,
+          env,
+          runner: options.runner,
+        }),
+        qid
+          ? fetchRichAnswersFromSearch({
+              query: title || qid,
+              count: 4,
+              env,
+              runner: options.runner,
+            })
+          : Promise.resolve([] as RichSearchItem[]),
+      ]);
+
+      const sameQ = (richRes.status === "fulfilled" ? richRes.value : []).find(
+        (item) => item.questionUrl === pastedUrl,
+      );
+      if (!title && sameQ?.title) title = sameQ.title;
+      const firstPreview =
+        sameQ?.summary ||
+        (pageRes.status === "fulfilled" ? pageRes.value.items[0]?.summary : "");
+      if (firstPreview) {
+        excerpt = cleanSummaryText(firstPreview, 150);
+      }
     }
+
+    const qid = pastedUrl.split("/").pop() || "";
+    return {
+      mode: "live_api",
+      query,
+      items: [
+        {
+          title: title || `知乎问题 #${qid}`,
+          url: pastedUrl,
+          excerpt,
+          voteUpCount: 0,
+          source: starter ? "verified_starter" : "live_api",
+        },
+      ],
+      note: "已识别为知乎真实问题链接，点击即可直接进入。",
+    };
   }
 
-  const env = options.env ?? process.env;
   const [searchRes, recRes] = await Promise.all([
     searchZhihuContent({ query, count: 6, env, runner: options.runner }),
     discoverZhihuQuestions({ query, count: 5, env, runner: options.runner }),

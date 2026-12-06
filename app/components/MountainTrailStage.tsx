@@ -5,6 +5,7 @@ import {
   evaluateTrailHonesty,
   latestThoughtText,
   relationLabel,
+  type AnswerableCandidate,
   type AnswerComparison,
   type InlineTryRecord,
   type LeverExploration,
@@ -50,6 +51,7 @@ type Props = {
   onSubmitTryRewrite: (answerUrl: string, rewriteText: string) => Promise<void>;
   onOpenThoughtEditor: (reflectionCue?: string | null) => void;
   onTriggerChushan: () => Promise<void>;
+  onOpenChallenge: (candidate: AnswerableCandidate) => void;
 };
 
 const MAX_TRAIL_ANSWERS = 6;
@@ -108,6 +110,7 @@ export default function MountainTrailStage({
   onSubmitTryRewrite,
   onOpenThoughtEditor,
   onTriggerChushan,
+  onOpenChallenge,
 }: Props) {
   const comparisons = exploration.answerComparisons || [];
   const inlineTries = exploration.inlineTries || [];
@@ -786,7 +789,7 @@ export default function MountainTrailStage({
                       onSelectAnswerInStream(activeStop.answer.url, true)
                     }
                   >
-                    查看下方完整回答 ↓
+                    展开原回答片段 ↓
                   </button>
                 </div>
 
@@ -870,7 +873,7 @@ export default function MountainTrailStage({
                       onSelectAnswerInStream(activeStop.answer.url, true)
                     }
                   >
-                    查看下方完整回答 ↓
+                    展开原回答片段 ↓
                   </button>
                 </div>
               </>
@@ -878,7 +881,7 @@ export default function MountainTrailStage({
           </div>
         )}
 
-        {/* SUMMIT STOP: Honest Cognitive-Shift Gate (Bright Dawn ONLY After Genuine Shift!) */}
+        {/* SUMMIT STOP: Strictly Factual Status + In-Place Chushan Results (D-047) */}
         {activeStop.kind === "summit" && (
           <div
             className={`js-trail-panel ${isBrightSummit ? "is-summit-panel" : "is-summit-mist"}`}
@@ -886,11 +889,17 @@ export default function MountainTrailStage({
             {isBrightSummit ? (
               <>
                 <div className="js-summit-headline">
-                  <strong>你已经把自己的想法往前推了一步</strong>
+                  <strong>
+                    {completedSpotlights > 0 && revisions.length >= 2
+                      ? `已完成 ${completedSpotlights} 处分歧推演，并修订了想法`
+                      : completedSpotlights > 0
+                        ? `已完成 ${completedSpotlights} 处分歧推演`
+                        : "已留下修订后的新判断"}
+                  </strong>
                   <span className="js-muted js-num">
                     浏览了 {honesty.visitedAnswerCount}/{honesty.totalAnswerCount} 处观点
                     {completedSpotlights > 0
-                      ? ` · 亲手验证 ${completedSpotlights} 处分歧`
+                      ? ` · 验证 ${completedSpotlights} 处分歧`
                       : ""}
                     {revisions.length >= 2
                       ? ` · 修订想法 ${revisions.length - 1} 次`
@@ -932,23 +941,96 @@ export default function MountainTrailStage({
                   )}
                 </div>
 
+                {/* D-047 In-Place Summit Chushan Feedback & Candidates */}
+                {loadingChushan ? (
+                  <div className="js-summit-chushan-inline">
+                    <div className="js-try-loading">
+                      <img
+                        src="/kanshan/laptop.gif"
+                        alt="正在筛选相关知乎新问题"
+                        className="js-kanshan-avatar-sm"
+                      />
+                      <span>正在从知乎筛选与你当前视角相通的新问题……</span>
+                    </div>
+                  </div>
+                ) : exploration.answerableStatus === "ready" &&
+                  exploration.answerableCandidates.length > 0 ? (
+                  <div className="js-summit-chushan-inline">
+                    <div className="js-summit-chushan-head">
+                      <span className="js-label" style={{ color: "var(--js-blue)" }}>
+                        为你找到适合独立试答的知乎新问题
+                      </span>
+                      <button
+                        type="button"
+                        className="js-text-btn"
+                        style={{ fontSize: 12.5 }}
+                        onClick={() => void onTriggerChushan()}
+                      >
+                        重新找找
+                      </button>
+                    </div>
+                    <div className="js-cand-list">
+                      {exploration.answerableCandidates.map((cand) => {
+                        const done = exploration.independentAttempts.find(
+                          (a) => a.questionUrl === cand.url,
+                        );
+                        return (
+                          <div key={cand.url} className="js-cand-row">
+                            <div className="js-cand-info">
+                              <h3>{cand.title}</h3>
+                              <p>
+                                {done
+                                  ? done.assistedByHint
+                                    ? "已完成查看提示后试答"
+                                    : "已完成独立试答"
+                                  : "隐藏他人回答与提示，带着现在的想法直接试答"}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              className="js-btn js-btn-primary"
+                              onClick={() => onOpenChallenge(cand)}
+                            >
+                              {done ? "查看我的试答 →" : "不看答案，自己试答 →"}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (exploration.answerableStatus === "empty" ||
+                    exploration.answerableStatus === "insufficient" ||
+                    exploration.answerableStatus === "error") &&
+                  exploration.answerableNote ? (
+                  <div className="js-summit-chushan-inline is-note">
+                    <p className="js-insufficient-text">
+                      {exploration.answerableNote}
+                    </p>
+                  </div>
+                ) : null}
+
                 <div className="js-trail-controls">
-                  <button
-                    type="button"
-                    className="js-btn js-btn-primary"
-                    disabled={loadingChushan}
-                    onClick={() => void onTriggerChushan()}
-                  >
-                    {loadingChushan
-                      ? "正在筛选机制相通的新问题……"
-                      : "带着现在的想法，试答知乎新问题 →"}
-                  </button>
+                  {(exploration.answerableStatus !== "ready" ||
+                    exploration.answerableCandidates.length === 0) && (
+                    <button
+                      type="button"
+                      className="js-btn js-btn-primary"
+                      disabled={loadingChushan}
+                      onClick={() => void onTriggerChushan()}
+                    >
+                      {loadingChushan
+                        ? "正在筛选相关新问题……"
+                        : exploration.answerableStatus === "idle"
+                          ? "带着现在的想法，试答知乎新问题 →"
+                          : "重新筛选相关新问题 →"}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="js-btn js-btn-soft"
                     onClick={() => onOpenThoughtEditor(null)}
                   >
-                    继续修改我的想法 ↑
+                    修改我的想法 ↑
                   </button>
                   <button
                     type="button"
@@ -968,8 +1050,48 @@ export default function MountainTrailStage({
                   </span>
                 </div>
                 <p className="js-trail-speech" style={{ color: "var(--js-ink-2)" }}>
-                  走到山顶本身并不等于想法发生了变化。挑一处山路上的琥珀色分歧点亲手试一下，或者用你自己的话修订顶部想法后，这里的晨光才会真正亮起来。
+                  走到山顶本身并不等于想法发生了变化。挑一处山路上的琥珀色分歧点亲手试一下，或者用你自己的话修订顶部想法后，这里的晨光才会亮起来。
                 </p>
+                {loadingChushan ? (
+                  <div className="js-summit-chushan-inline">
+                    <div className="js-try-loading">
+                      <img
+                        src="/kanshan/laptop.gif"
+                        alt="正在筛选相关知乎新问题"
+                        className="js-kanshan-avatar-sm"
+                      />
+                      <span>正在从知乎筛选相关新问题……</span>
+                    </div>
+                  </div>
+                ) : exploration.answerableStatus === "ready" &&
+                  exploration.answerableCandidates.length > 0 ? (
+                  <div className="js-summit-chushan-inline">
+                    <div className="js-cand-list">
+                      {exploration.answerableCandidates.map((cand) => (
+                        <div key={cand.url} className="js-cand-row">
+                          <div className="js-cand-info">
+                            <h3>{cand.title}</h3>
+                            <p>不展示他人回答，试着用自己的话答一次</p>
+                          </div>
+                          <button
+                            type="button"
+                            className="js-btn js-btn-primary"
+                            onClick={() => onOpenChallenge(cand)}
+                          >
+                            不看答案，自己试答 →
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : exploration.answerableNote &&
+                  exploration.answerableStatus !== "idle" ? (
+                  <div className="js-summit-chushan-inline is-note">
+                    <p className="js-insufficient-text">
+                      {exploration.answerableNote}
+                    </p>
+                  </div>
+                ) : null}
                 <div className="js-trail-controls">
                   {firstUnverifiedSpotlightIdx > 0 && (
                     <button

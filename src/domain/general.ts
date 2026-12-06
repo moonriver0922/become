@@ -117,7 +117,9 @@ export type StoryProgress = {
   lensCollectedAt: number | null;
 };
 export function extractZhihuQuestionUrl(input: string): string | null {
-  const match = input.match(/https:\/\/www\.zhihu\.com\/question\/(\d+)/);
+  const match = input.match(
+    /(?:https?:\/\/)?(?:www\.|m\.)?zhihu\.com\/question\/(\d+)/i,
+  );
   return match ? `https://www.zhihu.com/question/${match[1]}` : null;
 }
 export function buildZhihuDraft(input: {

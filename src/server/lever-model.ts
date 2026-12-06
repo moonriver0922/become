@@ -58,9 +58,10 @@ Strict rules:
 
 const INLINE_TRY_INSTRUCTION = `Task: Design ONE tiny, tactile 15-second verification ("进山试一下") that DIRECTLY tests the EXACT cognitive discrepancy discovered between the user's thought and THIS ONE real Zhihu answer.
 
-CRITICAL CAUSAL RULE (P0):
+CRITICAL CAUSAL & EVIDENCE-GAP RULES (P0 / D-047):
 - If \`comparison\` is provided (with comparison.line, comparison.angleTag, and especially comparison.tensionQuestion), your verification MUST directly test THAT exact discrepancy/trade-off/blind spot!
-- Example: if userThought emphasizes liquidity/cash buffer and comparison highlights "rate spread vs cash reserve", DO NOT fall back to generic rate arithmetic ("3.5% vs 2%"). Instead, test the exact boundary between rate spread and liquidity (e.g. keeping rate spread fixed while shrinking emergency cash to 1 month).
+- Example: if userThought emphasizes liquidity/cash buffer and comparison highlights "rate spread vs cash reserve", DO NOT fall back to generic rate arithmetic ("3.5% vs 2%"). Instead, test the exact boundary between rate spread and liquidity.
+- EVIDENCE-GAP HONESTY: If the supplied Zhihu excerpts lack objective statistical facts to settle a debate definitively (for instance, historical income or cost benchmarks in a social comparison), DO NOT fabricate a settled right/wrong answer. Instead, focus the condition shift on helping the user recognize WHICH missing evidence or reference benchmark is needed before concluding, and state that evidence gap honestly in outcome/explanation.
 - Ground strictly in answerSummary, userThought, and comparison. Never invent an unrelated textbook quiz.
 
 Choose ONE of 2 modes:
@@ -88,15 +89,15 @@ Rules:
 - explanation: 1–2 concise sentences pointing out what worked and one optional sharper angle. Never write a full replacement answer.
 - quotedUserText: 1–2 exact verbatim substrings directly copied from userRewrite.`;
 
-const CHUSHAN_INSIGHT_INSTRUCTION = `Task: Honestly judge whether the user's OWN written expressions demonstrate enough genuine, transferable understanding to invite them to try answering a related Zhihu question ("出山试试").
+const CHUSHAN_INSIGHT_INSTRUCTION = `Task: Honestly judge whether the user's OWN written expressions demonstrate a clear enough perspective or decision lens to invite them to try answering a related real Zhihu question ("出山试试").
 
-Strict evidence separation rules (D-046):
-- PRIMARY EVIDENCE is ONLY \`userWrittenEvidence\` (the user's own \`thoughtRevisions\` and own \`userRewrites\`).
-- \`readTryMaterials\` ONLY lists multiple-choice options clicked and AI explanations the user READ. Reading an AI explanation is NOT proof the user can explain or apply the mechanism themselves! NEVER credit \`aiExplanationShown\` as the user's own insight unless the user actually articulated a clear transferable condition, trade-off, or mechanism in \`userWrittenEvidence\`.
-- Set evidenceSufficient=false if \`userWrittenEvidence\` only contains a vague one-liner, pure confusion, or an unexamined guess (even if \`readTryMaterials\` is non-empty).
-  - When evidenceSufficient=false: set insufficientReason to 1 calm Chinese sentence inviting them to put their own updated judgment into words (e.g. "你刚看过的推演很有启发，不妨先用自己的话更新一下「我的想法」，再带着自己的判断出山试答。"), set demonstratedInsight="" and answerableQueries=[].
-- Set evidenceSufficient=true ONLY when \`userWrittenEvidence\` itself articulates a clear reusable decision condition, trade-off, or causal mechanism.
-  - When evidenceSufficient=true: set insufficientReason=null, write demonstratedInsight (15–60 chars) grounded strictly in \`userWrittenEvidence\`, and provide 2 short plain Chinese Zhihu search queries (4–12 chars each, no punctuation) targeting OTHER real Zhihu questions sharing the EXACT SAME core decision mechanism.`;
+Strict evidence calibration rules (D-046 / D-047):
+- PRIMARY EVIDENCE is \`userWrittenEvidence\` (the user's own \`thoughtRevisions\` and own \`userRewrites\`).
+- \`readTryMaterials\` only records multiple-choice options clicked and AI explanations the user read. NEVER credit unread or unadopted \`aiExplanationShown\` as mastered capability.
+- Set evidenceSufficient=false ONLY when \`userWrittenEvidence\` is non-committal filler, pure confusion, or lacks any clear stance/reasoning (e.g. "不知道", "随便看看", "不太清楚").
+  - When evidenceSufficient=false: set insufficientReason to 1 calm Chinese sentence inviting them to state a concrete judgment in their own words (e.g. "目前还只有模糊直觉，不妨先在「我的想法」里写一句你自己的具体判断，再带着想法去找相关新问题。"), set demonstratedInsight="" and answerableQueries=[].
+- Set evidenceSufficient=true when \`userWrittenEvidence\` expresses a concrete stance, trade-off, reference frame, or reasoning (including concise everyday phrasing, especially when paired with a thought revision or completed verification).
+  - When evidenceSufficient=true: set insufficientReason=null, write demonstratedInsight (15–60 chars) grounded strictly in what the user actually expressed in \`userWrittenEvidence\`, and provide 2 short plain Chinese Zhihu search queries (4–12 chars each, no punctuation) targeting OTHER real Zhihu questions sharing the SAME underlying reasoning lens.`;
 
 const PREPARE_INSTRUCTION = `Task: Analyze the user's question, the real retrieved Zhihu answer summaries (if any), and the user's initial judgment (Before), then produce ONE focused micro-practice (or a direct_fact answer if pure factual lookup).
 
@@ -248,10 +249,7 @@ async function runLeverStructured<T extends z.ZodType>(
   fetcher?: typeof fetch,
 ): Promise<z.infer<T>> {
   const c = modelConfig(env);
-  const effort =
-    c.effort === "auto" || c.effort === "none" || c.effort === "low"
-      ? c.effort
-      : "low";
+  const effort = c.effort;
   const deadline = AbortSignal.timeout(c.timeoutMs);
   const combined = signal ? AbortSignal.any([signal, deadline]) : deadline;
 

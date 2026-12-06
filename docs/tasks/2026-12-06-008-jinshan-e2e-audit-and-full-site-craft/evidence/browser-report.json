@@ -1,0 +1,37 @@
+{
+  "tabs": [
+    "知乎热榜",
+    "经典问题"
+  ],
+  "hasOldCopyHaoti": false,
+  "taglineText": "看山无数，不如亲自进山一次。",
+  "taglineHeight": 20,
+  "taglineSingleLine": true,
+  "homeOverflow": false,
+  "pastedCardTitle": "手里有笔闲钱，选择提前还房贷还是用于投资更划算？",
+  "pastedMeta": "已识别知乎问题链接带着想法进去看 →",
+  "hasExpandExcerptLabel": true,
+  "hasOldFullAnswerLabel": false,
+  "pickedHot": "美航逼华人女子从头等舱降舱给白人让座，事后仅额外补偿300美元旅行抵用金，这合理吗？当事人该如何维权？",
+  "summitHeading": "已完成 1 处分歧推演",
+  "inPlaceCandidates": 1,
+  "inPlaceNote": null,
+  "chushanAttemptReport": {
+    "ran": true,
+    "challengeTitle": "在美团上订了个酒店,到了发现被老板骗了,把房间规格从4人的海景房降成了标准的双人间,我们应该怎么维权?",
+    "feedbackBadges": [
+      "已将刚才的理解独立运用到新问题",
+      "独立试答"
+    ],
+    "quoteCount": 2
+  },
+  "statTileCount": 3,
+  "timelineItems": 1,
+  "footprintOverflow": false,
+  "hasQuotaBar": true,
+  "statusPillText": "知乎接口：已实时连接",
+  "settingsOverflow": false,
+  "mobileHome390Overflow": false,
+  "allImagesLoaded": true,
+  "consoleErrors": []
+}

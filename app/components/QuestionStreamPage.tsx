@@ -205,10 +205,7 @@ export default function QuestionStreamPage({
   }
 
   async function handleSummitTriggerChushan() {
-    chushanRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    if (exploration.answerableStatus !== "ready") {
-      await onLoadChushan();
-    }
+    await onLoadChushan();
   }
 
   return (
@@ -463,6 +460,7 @@ export default function QuestionStreamPage({
           onSubmitTryRewrite={onSubmitTryRewrite}
           onOpenThoughtEditor={focusThoughtEditor}
           onTriggerChushan={handleSummitTriggerChushan}
+          onOpenChallenge={onOpenChallenge}
         />
       )}
 

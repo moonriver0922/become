@@ -69,25 +69,25 @@ body {
   outline-offset: 2px;
 }
 
-/* Top Navigation (Zhihu-inspired crisp white sticky bar) */
+/* Top Navigation (Zhihu-inspired glassmorphic sticky bar) */
 .js-nav {
   position: sticky;
   top: 0;
   z-index: 30;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: saturate(180%) blur(16px);
   border-bottom: 1px solid var(--js-border);
-  box-shadow: 0 1px 2px rgba(18, 18, 18, 0.03);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
 }
 
 .js-nav-inner {
-  max-width: 1000px;
+  max-width: 1068px;
   margin: 0 auto;
-  padding: 0 18px;
-  height: 58px;
+  padding: 0 20px;
+  height: 60px;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 18px;
 }
 
 .js-brand {
@@ -226,20 +226,20 @@ body {
 
 /* Main Layouts */
 .js-main {
-  max-width: 1000px;
+  max-width: 1068px;
   margin: 0 auto;
-  padding: 18px 18px 72px;
+  padding: 20px 20px 76px;
 }
 
 .js-two-col {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 292px;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 18px;
   align-items: start;
 }
 
 .js-single-col {
-  max-width: 720px;
+  max-width: 740px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -429,12 +429,21 @@ body {
   border-radius: var(--js-radius) var(--js-radius) 0 0;
 }
 
-/* Sidebar Kanshan Card */
+/* Sidebar Kanshan Brand Card (D-047 Single-Line Tagline & Layered Atmosphere) */
 .js-kanshan-card {
-  padding: 20px;
+  padding: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+}
+
+.js-kanshan-banner {
+  padding: 18px 18px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(135deg, #e8f2ff 0%, #f5f9ff 62%, #ffffff 100%);
+  border-bottom: 1px solid var(--js-border);
 }
 
 .js-kanshan-head {
@@ -444,12 +453,13 @@ body {
 }
 
 .js-kanshan-avatar {
-  width: 56px;
-  height: 56px;
+  width: 50px;
+  height: 50px;
   object-fit: contain;
   flex-shrink: 0;
-  border-radius: 12px;
-  background: var(--js-blue-soft);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 8px rgba(0, 102, 255, 0.1);
 }
 
 .js-kanshan-avatar-sm {
@@ -461,33 +471,60 @@ body {
 
 .js-kanshan-tagline {
   margin: 0;
-  font-size: 15.5px;
-  font-weight: 600;
-  line-height: 1.45;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
   color: var(--js-ink);
+  white-space: nowrap;
 }
 
 .js-three-stages {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--js-border);
+  gap: 12px;
+  padding: 16px 18px 18px;
 }
 
 .js-stage-row {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 10px;
   font-size: 13.5px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--js-ink-2);
 }
 
-.js-stage-row strong {
+.js-stage-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--js-blue-soft);
   color: var(--js-blue);
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 700;
   flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.js-stage-row strong {
+  color: var(--js-ink);
+  font-weight: 700;
+  margin-right: 6px;
+}
+
+.js-domain-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--js-blue-soft);
+  color: var(--js-blue);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .js-side-recent {
@@ -2022,6 +2059,256 @@ body {
   transform: scale(0.985);
 }
 
+/* D-047 Full-Site Craft: In-Place Summit Chushan, Challenge Sheet, Footprint Timeline & Settings Dashboard */
+.js-summit-chushan-inline {
+  padding: 12px 14px;
+  border-radius: var(--js-radius-sm);
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--js-blue-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: jsFadeSlide 0.22s var(--js-spring);
+}
+
+.js-summit-chushan-inline.is-note {
+  border-color: var(--js-border-strong);
+  background: rgba(246, 248, 251, 0.92);
+}
+
+.js-summit-chushan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Chushan Editorial Focus Sheet */
+.js-challenge-sheet {
+  background: #fbfcfe;
+  font-size: 15.5px;
+  line-height: 1.75;
+  padding: 14px 16px;
+}
+
+.js-challenge-footer {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Footprint Personal Thinking Timeline */
+.js-footprint-hero {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: linear-gradient(135deg, #f3f8ff 0%, #ffffff 55%);
+}
+
+.js-footprint-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.js-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.js-stat-tile {
+  padding: 12px 14px;
+  border-radius: var(--js-radius-sm);
+  background: #ffffff;
+  border: 1px solid var(--js-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.js-stat-num {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--js-blue);
+  line-height: 1.25;
+}
+
+.js-stat-label {
+  font-size: 12.5px;
+  color: var(--js-muted);
+}
+
+.js-timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-left: 20px;
+}
+
+.js-timeline::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 18px;
+  bottom: 18px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--js-blue-border) 0%, rgba(197, 223, 255, 0.25) 100%);
+  border-radius: 2px;
+}
+
+.js-timeline-item {
+  position: relative;
+}
+
+.js-timeline-dot {
+  position: absolute;
+  left: -19px;
+  top: 22px;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2.5px solid var(--js-blue);
+  box-shadow: 0 0 0 3px var(--js-bg);
+}
+
+.js-footprint-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.js-footprint-old {
+  margin: 0;
+  font-size: 14px;
+  color: var(--js-muted);
+  line-height: 1.55;
+}
+
+.js-footprint-new {
+  margin: 0;
+  font-size: 15px;
+  color: var(--js-ink);
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.js-footprint-attempt {
+  padding: 10px 12px;
+  border-radius: var(--js-radius-sm);
+  background: var(--js-blue-soft);
+  font-size: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Settings Status & Quota Dashboard */
+.js-settings-status {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: linear-gradient(135deg, #f3f8ff 0%, #ffffff 55%);
+}
+
+.js-settings-status-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.js-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.js-status-pill.is-ok {
+  background: var(--js-green-soft);
+  color: var(--js-green);
+}
+
+.js-status-pill.is-warn {
+  background: var(--js-amber-soft);
+  color: var(--js-amber);
+}
+
+.js-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.js-quota-bar-wrap {
+  padding: 12px 14px;
+  border-radius: var(--js-radius-sm);
+  background: #ffffff;
+  border: 1px solid var(--js-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.js-quota-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13.5px;
+  color: var(--js-ink-2);
+}
+
+.js-quota-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--js-blue-soft);
+  overflow: hidden;
+}
+
+.js-quota-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0066ff 0%, #3d8bff 100%);
+  transition: width 0.45s var(--js-spring);
+}
+
+/* Feed Row Subtle Left Accent on Fine Pointer Hover */
+.js-feed-item {
+  position: relative;
+}
+
+.js-feed-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--js-blue);
+  opacity: 0;
+  transform: scaleY(0.5);
+  transition: opacity 0.18s ease, transform 0.22s var(--js-spring);
+}
+
 /* Hover intent strictly for fine pointers (no sticky mobile hover!) */
 @media (hover: hover) and (pointer: fine) {
   .js-nav-search-btn:hover:not(:disabled),
@@ -2036,7 +2323,11 @@ body {
     color: var(--js-blue);
   }
   .js-feed-item:hover {
-    background: #fafbfd;
+    background: #f8fbff;
+  }
+  .js-feed-item:hover::before {
+    opacity: 1;
+    transform: scaleY(1);
   }
   .js-feed-item:hover .js-feed-title {
     color: var(--js-blue);
@@ -2148,11 +2439,25 @@ body {
   .js-thought-card,
   .js-answer-card,
   .js-chushan-card,
-  .js-challenge-card {
-    padding: 16px;
+  .js-challenge-card,
+  .js-footprint-hero,
+  .js-settings-status {
+    padding: 14px;
+  }
+  .js-single-col {
+    gap: 10px;
+  }
+  .js-kanshan-tagline {
+    white-space: normal;
+  }
+  .js-timeline {
+    padding-left: 14px;
+  }
+  .js-timeline-dot {
+    left: -13px;
   }
   .js-feed-item {
-    padding: 16px;
+    padding: 14px;
   }
   .js-feedback-cols,
   .js-summit-grid {

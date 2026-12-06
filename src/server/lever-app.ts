@@ -35,13 +35,13 @@ import { Store } from "./store";
 import type { ZhihuRunner } from "./zhihu/questions";
 
 const actionSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("search_zhihu"), query: z.string().max(200) }).strict(),
+  z.object({ type: z.literal("search_zhihu"), query: z.string().max(800) }).strict(),
   z.object({ type: z.literal("fetch_hot") }).strict(),
   z
     .object({
       type: z.literal("start_question"),
-      questionTitle: z.string().min(1).max(300),
-      questionUrl: z.string().max(500).optional().nullable(),
+      questionTitle: z.string().min(1).max(500),
+      questionUrl: z.string().max(800).optional().nullable(),
       questionSource: z
         .enum([
           "zhihu_starter",
@@ -321,8 +321,18 @@ export async function leverAction(
     }
 
     let cleanTitle = rawTitle;
-    if (pastedUrl && cleanTitle === pastedUrl && starter) {
-      cleanTitle = starter.title;
+    if (pastedUrl) {
+      if (starter && (cleanTitle === pastedUrl || cleanTitle.includes("zhihu.com"))) {
+        cleanTitle = starter.title;
+      } else if (cleanTitle.includes("zhihu.com")) {
+        const stripped = cleanTitle
+          .replace(/https?:\/\/\S+/gi, "")
+          .replace(/(?:www\.|m\.)?zhihu\.com\/\S+/gi, "")
+          .replace(/^[【「『《\s]+|[】」』》\s]+$/g, "")
+          .replace(/\s*[-—–]\s*知乎\s*$/, "")
+          .trim();
+        cleanTitle = stripped.length >= 4 ? stripped : pastedUrl;
+      }
     }
 
     const ts = now();
@@ -496,8 +506,11 @@ export async function leverAction(
 
     // Atomic merge: never clobber concurrent thoughtRevisions or inlineTries
     let saved = store.update(act.id, owner, (latest) => {
+      const isPlaceholderTitle =
+        latest.questionTitle.startsWith("http") ||
+        /^知乎问题 #\d+$/.test(latest.questionTitle);
       const effectiveTitle =
-        latest.questionTitle.startsWith("http") && ctx.questionTitle
+        isPlaceholderTitle && ctx.questionTitle
           ? ctx.questionTitle
           : latest.questionTitle;
       const seen = new Set(ctx.answers.map((a) => a.url));

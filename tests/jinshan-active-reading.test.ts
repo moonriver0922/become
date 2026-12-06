@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { extractZhihuQuestionUrl } from "../src/domain/general";
 import {
   evaluateTrailHonesty,
   publicExploration,
@@ -990,6 +991,71 @@ describe("Jinshan Active Reading Layer & Mountain Trail Convergence (D-043 / D-0
     assert.equal(dist.readTryMaterials.length, 1);
     assert.equal(dist.readTryMaterials[0].userChoice, "房间有可能整体降温");
     assert.match(dist.readTryMaterials[0].aiExplanationShown, /散热边界/);
+
+    store.close();
+    usage.close();
+  });
+
+  it("D-047 URL & App-share pasting: resolves mobile/bare/long-share Zhihu URLs directly via search_zhihu and start_question", async () => {
+    // Mobile, bare, answer-scoped, and >200 char App copy-share strings all normalize cleanly
+    assert.equal(
+      extractZhihuQuestionUrl("https://m.zhihu.com/question/660749312/answer/3552916959?utm_psn=123"),
+      "https://www.zhihu.com/question/660749312",
+    );
+    assert.equal(
+      extractZhihuQuestionUrl("zhihu.com/question/660749312"),
+      "https://www.zhihu.com/question/660749312",
+    );
+
+    const longShare =
+      "【为什么很多人觉得越忙反而越没有成长？ - 知乎】 https://m.zhihu.com/question/5500112233/answer/999888777?utm_psn=" +
+      "a".repeat(220);
+    assert.ok(longShare.length > 250);
+
+    const store = new LeverStore(":memory:");
+    const usage = new Store(":memory:");
+    const runner = makeRunner();
+    const gateway = makeGateway();
+
+    // Pasting long >200-char App share string must NOT fail Zod max(200) and MUST recognize the exact question!
+    const searchRes = await leverAction(
+      { type: "search_zhihu", query: longShare },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    assert.equal(searchRes.search!.mode, "live_api");
+    assert.equal(searchRes.search!.items.length, 1);
+    assert.equal(
+      searchRes.search!.items[0].url,
+      "https://www.zhihu.com/question/5500112233",
+    );
+    assert.equal(
+      searchRes.search!.items[0].title,
+      "为什么很多人觉得越忙反而越没有成长？",
+    );
+
+    // Arbitrary bare unseen Zhihu URL resolves cleanly without falling through to raw-URL keyword search
+    const bareRes = await leverAction(
+      { type: "search_zhihu", query: "https://www.zhihu.com/question/6600112233" },
+      store,
+      usage,
+      testEnv,
+      { gateway, zhihuRunner: runner },
+      "local",
+    );
+    assert.equal(bareRes.search!.mode, "live_api");
+    assert.equal(bareRes.search!.items.length, 1);
+    assert.equal(
+      bareRes.search!.items[0].url,
+      "https://www.zhihu.com/question/6600112233",
+    );
+    assert.equal(
+      bareRes.search!.items[0].title,
+      "如果把空调室外机装在屋里，房间会变热吗？",
+    );
 
     store.close();
     usage.close();
