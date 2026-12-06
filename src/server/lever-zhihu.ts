@@ -1,8 +1,14 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { extractZhihuQuestionUrl } from "../domain/general";
-import type { LeverStarter, ZhihuAnswerSnippet } from "../domain/lever";
+import type {
+  LeverStarter,
+  ZhihuAnswerSnippet,
+  ZhihuHotItem,
+} from "../domain/lever";
 import {
+  cleanZhihuLinkUrl,
   discoverZhihuQuestions,
-  fetchZhihuAnswerSummaries,
   isLowQualityPromo,
   knownLiveTitle,
   searchZhihuContent,
@@ -10,10 +16,25 @@ import {
   type ZhihuRunner,
 } from "./zhihu/questions";
 
+const execFileAsync = promisify(execFile);
+const DEFAULT_CLI_PATH =
+  "/Users/wangguosheng/Library/Application Support/zhihu-cli/current/zhihu-cli";
+const CACHE_TTL_MS = 15 * 60 * 1000;
+
+const defaultRunner: ZhihuRunner = async (args, env) => {
+  const bin = env.ZHIHU_CLI_PATH || DEFAULT_CLI_PATH;
+  const { stdout } = await execFileAsync(bin, args, {
+    env: env as NodeJS.ProcessEnv,
+    timeout: 30000,
+    maxBuffer: 1024 * 1024,
+  });
+  return stdout;
+};
+
 /**
  * Four cross-domain real Zhihu questions verified directly via official zhihu-cli
  * on 2026-12-06. Clicking any starter enters 100% the exact same unified engine
- * as any searched, pasted, or typed question.
+ * as any searched, hot-list, pasted, or typed question.
  */
 export const LEVER_STARTERS: LeverStarter[] = [
   {
@@ -24,9 +45,8 @@ export const LEVER_STARTERS: LeverStarter[] = [
     url: "https://www.zhihu.com/question/2089681005284176799",
     verifiedAt: "2026-12-06",
     beforeHints: [
-      "能吧，冰箱一直在往外吹冷气，应该能让屋里凉快一点。",
-      "不能，冰箱制冷的同时机身背面也在散热，合在一起房间反而更热。",
-      "感觉可能先凉一下，但长期未必降温，具体原理说不太清。",
+      "能吧，冷气一直吹出来应该能凉快一点。",
+      "不能，冰箱背面散热也在屋里，合在一起反而更热。",
     ],
   },
   {
@@ -37,9 +57,8 @@ export const LEVER_STARTERS: LeverStarter[] = [
     url: "https://www.zhihu.com/question/1978057953316733169",
     verifiedAt: "2026-12-06",
     beforeHints: [
-      "只要投资收益跑不赢房贷利率，就应该优先提前还掉减少利息。",
-      "不能只看利率，手头留够流动性和应急现金比省利息更重要。",
-      "两边听起来都有道理，但说不清具体该按什么边界来取舍。",
+      "只要投资收益跑不赢房贷利率，就应该优先提前还掉。",
+      "不能只看利率，手头留够流动性和应急现金更重要。",
     ],
   },
   {
@@ -50,9 +69,8 @@ export const LEVER_STARTERS: LeverStarter[] = [
     url: "https://www.zhihu.com/question/1983858000163800466",
     verifiedAt: "2026-12-06",
     beforeHints: [
-      "大概率不可兼得，稳定的地方往往流程固定、晋升慢，容易消磨成长。",
-      "不一定冲突，稳定反而能给个人腾出时间和安全垫去做自己的积累。",
-      "要看具体岗位和阶段，不能一概而论。",
+      "大概率不可兼得，太稳定的地方缺少挑战，容易消磨成长。",
+      "不一定冲突，关键看具体岗位内容和自己的主动空间。",
     ],
   },
   {
@@ -63,9 +81,8 @@ export const LEVER_STARTERS: LeverStarter[] = [
     url: "https://www.zhihu.com/question/2040391971181679913",
     verifiedAt: "2026-12-06",
     beforeHints: [
-      "可能只是嘴笨或紧张，脑子转得比嘴巴快，说出来就乱了。",
-      "所谓脑子里清晰往往只是错觉，真正要讲给别人听时才暴露出逻辑断层。",
-      "自己熟悉背景默认跳过太多前提，听众跟不上所以觉得不清晰。",
+      "脑子转得快但嘴笨或紧张，组织语言跟不上思路。",
+      "所谓脑子里清晰往往跳过太多前提，讲给听众时才暴露断层。",
     ],
   },
 ];
@@ -85,15 +102,49 @@ export type LeverSearchResponse = {
   note: string;
 };
 
+export type ZhihuHotResponse = {
+  mode: "live_api" | "unavailable";
+  items: ZhihuHotItem[];
+  checkedAt: number;
+  note: string;
+};
+
+export type AnswerPageResult = {
+  mode: "live_api" | "unavailable";
+  items: ZhihuAnswerSnippet[];
+  nextOffset: number | null;
+  isEnd: boolean;
+  note: string;
+};
+
 export type QuestionContextResult = {
   questionTitle: string;
+  /** Exact Zhihu question URL ONLY when the question itself is a known Zhihu question (P0-2) */
   questionUrl: string | null;
+  /** Separate related Zhihu thread discovered for a free user question (P0-2) */
+  relatedQuestionUrl: string | null;
+  relatedQuestionTitle: string | null;
   answers: ZhihuAnswerSnippet[];
+  nextOffset: number | null;
+  isEnd: boolean;
   mode: "live_api" | "unavailable";
   note: string;
 };
 
+const hotCache = new Map<string, { expiresAt: number; result: ZhihuHotResponse }>();
+const answerPageCache = new Map<
+  string,
+  { expiresAt: number; result: AnswerPageResult }
+>();
 const inFlightContext = new Map<string, Promise<QuestionContextResult>>();
+
+function cleanSummaryText(raw: string, maxLen = 460): string {
+  return String(raw || "")
+    .replace(/<\/?em>/gi, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
 
 function tokenizeCjkAndWords(text: string): string[] {
   const clean = text
@@ -128,6 +179,208 @@ export function findStarterByUrl(url: string | null | undefined): LeverStarter |
   return LEVER_STARTERS.find((s) => s.url === canonical) || null;
 }
 
+export async function fetchZhihuHotList(options?: {
+  limit?: number;
+  env?: ZhihuEnv;
+  runner?: ZhihuRunner;
+  now?: number;
+}): Promise<ZhihuHotResponse> {
+  const now = options?.now ?? Date.now();
+  const env = options?.env ?? process.env;
+  const limit = Math.min(Math.max(options?.limit ?? 12, 3), 20);
+  const cacheKey = `hot:${limit}`;
+  if (!options?.runner) {
+    const hit = hotCache.get(cacheKey);
+    if (hit && hit.expiresAt > now) return hit.result;
+  }
+
+  if (!env.ZHIHU_ACCESS_SECRET?.trim() && !options?.runner) {
+    return {
+      mode: "unavailable",
+      items: [],
+      checkedAt: now,
+      note: "未启用知乎实时凭证，暂无法加载知乎热榜。",
+    };
+  }
+
+  try {
+    const runner = options?.runner ?? defaultRunner;
+    const stdout = await runner(
+      ["hot", "--limit", String(limit), "--timeout", "24s"],
+      env,
+    );
+    const parsed = JSON.parse(stdout) as {
+      Code?: number;
+      Data?: {
+        Items?: {
+          Title?: string;
+          Url?: string;
+          Summary?: string;
+          ThumbnailUrl?: string;
+        }[];
+      };
+    };
+    if (parsed.Code !== 0) throw Error("Zhihu hot returned non-zero code");
+
+    const items: ZhihuHotItem[] = [];
+    let rank = 1;
+    for (const raw of parsed.Data?.Items || []) {
+      const title = String(raw.Title || "").trim();
+      const url = cleanZhihuLinkUrl(String(raw.Url || ""));
+      if (!title || !url || isLowQualityPromo(title)) continue;
+      const questionUrl = extractZhihuQuestionUrl(url);
+      if (!questionUrl) continue; // Focus on real Zhihu Questions where users can form & test their own view
+      items.push({
+        rank: rank++,
+        title,
+        url: questionUrl,
+        questionUrl,
+        summary: cleanSummaryText(raw.Summary || "", 150),
+        thumbnailUrl: String(raw.ThumbnailUrl || "").trim(),
+      });
+      if (items.length >= 10) break;
+    }
+
+    const result: ZhihuHotResponse = {
+      mode: items.length > 0 ? "live_api" : "unavailable",
+      items,
+      checkedAt: now,
+      note:
+        items.length > 0
+          ? "实时同步自知乎热榜。点进任意问题，先留一句想法，再看别人怎么说。"
+          : "当前热榜暂无可浏览的问答条目。",
+    };
+    if (!options?.runner) {
+      hotCache.set(cacheKey, { expiresAt: now + CACHE_TTL_MS, result });
+    }
+    return result;
+  } catch {
+    return {
+      mode: "unavailable",
+      items: [],
+      checkedAt: now,
+      note: "知乎热榜暂时不可用，可以先搜索问题或逛逛精选探索。",
+    };
+  }
+}
+
+export async function fetchZhihuAnswerPage(options: {
+  questionUrl: string;
+  offset?: number;
+  limit?: number;
+  env?: ZhihuEnv;
+  runner?: ZhihuRunner;
+  now?: number;
+}): Promise<AnswerPageResult> {
+  const now = options.now ?? Date.now();
+  const env = options.env ?? process.env;
+  const canonical = extractZhihuQuestionUrl(options.questionUrl);
+  const offset = Math.max(0, Math.floor(options.offset ?? 0));
+  const limit = Math.min(Math.max(options.limit ?? 6, 1), 15);
+
+  if (!canonical) {
+    return {
+      mode: "unavailable",
+      items: [],
+      nextOffset: null,
+      isEnd: true,
+      note: "仅支持规范的知乎问题链接读取回答摘要。",
+    };
+  }
+
+  const cacheKey = `${canonical}:${offset}:${limit}`;
+  if (!options.runner) {
+    const hit = answerPageCache.get(cacheKey);
+    if (hit && hit.expiresAt > now) return hit.result;
+  }
+
+  if (!env.ZHIHU_ACCESS_SECRET?.trim() && !options.runner) {
+    return {
+      mode: "unavailable",
+      items: [],
+      nextOffset: null,
+      isEnd: true,
+      note: "未启用实时知乎凭证，暂不拉取回答摘要。",
+    };
+  }
+
+  try {
+    const runner = options.runner ?? defaultRunner;
+    const args = [
+      "question",
+      "answers",
+      "--question-url",
+      canonical,
+      "--offset",
+      String(offset),
+      "--limit",
+      String(limit),
+      "--timeout",
+      "28s",
+    ];
+    const stdout = await runner(args, env);
+    const parsed = JSON.parse(stdout) as {
+      Code?: number;
+      Data?: {
+        Items?: {
+          Url?: string;
+          ContentType?: string;
+          Summary?: string;
+        }[];
+        Paging?: {
+          IsEnd?: boolean;
+          NextOffset?: number;
+        };
+      };
+    };
+    if (parsed.Code !== 0) throw Error("Zhihu answers returned non-zero code");
+
+    const items: ZhihuAnswerSnippet[] = [];
+    const seen = new Set<string>();
+    for (const raw of parsed.Data?.Items || []) {
+      const url = cleanZhihuLinkUrl(String(raw.Url || ""));
+      const summary = cleanSummaryText(raw.Summary || "", 460);
+      if (!url || summary.length < 20 || seen.has(url)) continue;
+      seen.add(url);
+      items.push({
+        url,
+        contentType: String(raw.ContentType || "answer"),
+        summary,
+      });
+    }
+
+    const paging = parsed.Data?.Paging;
+    const isEnd =
+      paging?.IsEnd === true ||
+      typeof paging?.NextOffset !== "number" ||
+      paging.NextOffset <= offset;
+    const nextOffset = isEnd ? null : Number(paging?.NextOffset);
+
+    const result: AnswerPageResult = {
+      mode: items.length > 0 ? "live_api" : "unavailable",
+      items,
+      nextOffset,
+      isEnd,
+      note:
+        items.length > 0
+          ? "摘自知乎公开回答摘要，不等同于答主全文；可点击每条回答查看原文。"
+          : "当前问题暂无可展示的公开回答摘要。",
+    };
+    if (!options.runner) {
+      answerPageCache.set(cacheKey, { expiresAt: now + CACHE_TTL_MS, result });
+    }
+    return result;
+  } catch {
+    return {
+      mode: "unavailable",
+      items: [],
+      nextOffset: null,
+      isEnd: true,
+      note: "知乎回答摘要暂时无法拉取。",
+    };
+  }
+}
+
 export async function searchZhihuForLever(options: {
   query: string;
   env?: ZhihuEnv;
@@ -155,7 +408,7 @@ export async function searchZhihuForLever(options: {
           {
             title,
             url: pastedUrl,
-            excerpt: "已识别为规范的知乎问题链接，可直接进入微实践。",
+            excerpt: "已识别为知乎问题链接，可直接进入浏览与思考。",
             voteUpCount: 0,
             source: starter ? "verified_starter" : "live_api",
           },
@@ -183,7 +436,7 @@ export async function searchZhihuForLever(options: {
       items.push({
         title: item.title,
         url: qUrl,
-        excerpt: item.excerpt,
+        excerpt: cleanSummaryText(item.excerpt, 160),
         voteUpCount: item.voteUpCount,
         source: "live_api",
       });
@@ -218,7 +471,7 @@ export async function searchZhihuForLever(options: {
       mode: "live_api",
       query,
       items: items.slice(0, 6),
-      note: `从知乎实时找到 ${Math.min(items.length, 6)} 个真实问题。选一个进入微实践，或直接按你自己的提问开始。`,
+      note: `找到 ${Math.min(items.length, 6)} 个相关知乎问题`,
     };
   }
 
@@ -237,8 +490,8 @@ export async function searchZhihuForLever(options: {
     query,
     items: matchingStarters,
     note: env.ZHIHU_ACCESS_SECRET?.trim()
-      ? "暂未从知乎实时搜到高度匹配的问题，你仍可以直接以自己的原问题开始实践。"
-      : "当前未启用实时知乎 CLI 凭证；你仍可以直接输入问题开始，或点选下方已核验的知乎真实问题。",
+      ? "未搜到高度匹配的知乎问题，你仍可直接按自己的提问进入。"
+      : "未启用实时知乎凭证，可直接输入问题或逛逛下方精选。",
   };
 }
 
@@ -249,42 +502,44 @@ async function loadQuestionContextUncached(options: {
   runner?: ZhihuRunner;
 }): Promise<QuestionContextResult> {
   const env = options.env ?? process.env;
-  let resolvedUrl = options.questionUrl
+  const exactUrl = options.questionUrl
     ? extractZhihuQuestionUrl(options.questionUrl)
     : null;
   let resolvedTitle = options.questionTitle.trim();
+  let relatedUrl: string | null = null;
+  let relatedTitle: string | null = null;
+  let nextOffset: number | null = null;
+  let isEnd = true;
 
-  if (resolvedUrl && (!resolvedTitle || resolvedTitle === resolvedUrl)) {
-    const starter = findStarterByUrl(resolvedUrl);
-    resolvedTitle = starter?.title || knownLiveTitle(resolvedUrl) || resolvedTitle;
+  if (exactUrl && (!resolvedTitle || resolvedTitle === exactUrl)) {
+    const starter = findStarterByUrl(exactUrl);
+    resolvedTitle = starter?.title || knownLiveTitle(exactUrl) || resolvedTitle;
   }
 
   const answers: ZhihuAnswerSnippet[] = [];
   const seenAnswerUrls = new Set<string>();
 
-  if (resolvedUrl) {
-    const ansRes = await fetchZhihuAnswerSummaries({
-      questionUrl: resolvedUrl,
-      limit: 3,
+  if (exactUrl) {
+    const page = await fetchZhihuAnswerPage({
+      questionUrl: exactUrl,
+      offset: 0,
+      limit: 6,
       env,
       runner: options.runner,
     });
-    if (ansRes.mode === "live_api") {
-      for (const a of ansRes.items) {
+    nextOffset = page.nextOffset;
+    isEnd = page.isEnd;
+    if (page.mode === "live_api") {
+      for (const a of page.items) {
         if (seenAnswerUrls.has(a.url)) continue;
         seenAnswerUrls.add(a.url);
-        answers.push({
-          url: a.url,
-          summary: a.summary,
-          contentType: a.contentType,
-        });
+        answers.push(a);
       }
     }
 
-    // If question answers endpoint returned fewer than 2 summaries (or title still raw URL),
-    // supplement with real search excerpts specifically matching this exact question URL.
+    // Supplement if answer page returned fewer than 2 items or raw URL title needs resolution
     if (answers.length < 2 || !resolvedTitle || resolvedTitle.startsWith("http")) {
-      const qid = resolvedUrl.split("/").pop() || "";
+      const qid = exactUrl.split("/").pop() || "";
       const lookupQuery =
         resolvedTitle && !resolvedTitle.startsWith("http") ? resolvedTitle : qid;
       if (lookupQuery) {
@@ -297,21 +552,19 @@ async function loadQuestionContextUncached(options: {
         if (searchRes.mode === "live_api") {
           for (const item of searchRes.items) {
             if (item.source !== "live_api") continue;
-            if (item.questionUrl === resolvedUrl) {
+            if (item.questionUrl === exactUrl) {
               if (!resolvedTitle || resolvedTitle.startsWith("http")) {
                 resolvedTitle = item.title;
               }
-              if (
-                item.excerpt &&
-                item.excerpt.length >= 20 &&
-                !seenAnswerUrls.has(item.url) &&
-                answers.length < 3
-              ) {
+              const excerpt = cleanSummaryText(item.excerpt, 460);
+              if (excerpt.length >= 20 && !seenAnswerUrls.has(item.url) && answers.length < 6) {
                 seenAnswerUrls.add(item.url);
                 answers.push({
                   url: item.url,
-                  summary: item.excerpt,
+                  summary: excerpt,
                   contentType: item.contentType.toLowerCase(),
+                  authorName: item.authorName || undefined,
+                  voteUpCount: item.voteUpCount || undefined,
                 });
               }
             }
@@ -320,8 +573,8 @@ async function loadQuestionContextUncached(options: {
       }
     }
   } else if (resolvedTitle) {
-    // Free user question: preserve the user's exact question title (AC-1),
-    // and look up closely related real Zhihu discussions as traceable thinking material.
+    // P0-2 strict provenance: NEVER pretend a retrieved Zhihu thread IS the user's free question.
+    // Keep exactUrl = null and expose the retrieved thread explicitly as relatedQuestionUrl/Title.
     const searchRes = await searchZhihuContent({
       query: resolvedTitle,
       count: 6,
@@ -344,34 +597,37 @@ async function loadQuestionContextUncached(options: {
 
       const bestWithQuestion = ranked.find((i) => i.questionUrl);
       if (bestWithQuestion?.questionUrl) {
-        resolvedUrl = bestWithQuestion.questionUrl;
-        const ansRes = await fetchZhihuAnswerSummaries({
-          questionUrl: resolvedUrl,
-          limit: 3,
+        relatedUrl = bestWithQuestion.questionUrl;
+        relatedTitle = bestWithQuestion.title;
+        const page = await fetchZhihuAnswerPage({
+          questionUrl: relatedUrl,
+          offset: 0,
+          limit: 5,
           env,
           runner: options.runner,
         });
-        if (ansRes.mode === "live_api") {
-          for (const a of ansRes.items) {
+        nextOffset = page.nextOffset;
+        isEnd = page.isEnd;
+        if (page.mode === "live_api") {
+          for (const a of page.items) {
             if (seenAnswerUrls.has(a.url)) continue;
             seenAnswerUrls.add(a.url);
-            answers.push({
-              url: a.url,
-              summary: a.summary,
-              contentType: a.contentType,
-            });
+            answers.push(a);
           }
         }
       }
 
       if (answers.length === 0) {
-        for (const item of ranked.slice(0, 3)) {
-          if (item.excerpt.length < 20 || seenAnswerUrls.has(item.url)) continue;
+        for (const item of ranked.slice(0, 4)) {
+          const excerpt = cleanSummaryText(item.excerpt, 460);
+          if (excerpt.length < 20 || seenAnswerUrls.has(item.url)) continue;
           seenAnswerUrls.add(item.url);
           answers.push({
             url: item.url,
-            summary: item.excerpt,
+            summary: excerpt,
             contentType: item.contentType.toLowerCase(),
+            authorName: item.authorName || undefined,
+            voteUpCount: item.voteUpCount || undefined,
           });
         }
       }
@@ -379,14 +635,20 @@ async function loadQuestionContextUncached(options: {
   }
 
   return {
-    questionTitle: resolvedTitle || resolvedUrl || options.questionTitle,
-    questionUrl: resolvedUrl,
+    questionTitle: resolvedTitle || exactUrl || options.questionTitle,
+    questionUrl: exactUrl,
+    relatedQuestionUrl: relatedUrl,
+    relatedQuestionTitle: relatedTitle,
     answers,
+    nextOffset,
+    isEnd,
     mode: answers.length > 0 ? "live_api" : "unavailable",
     note:
       answers.length > 0
-        ? "以下摘自知乎公开回答摘要，不等同于答主全文；可点击原帖查看完整语境。"
-        : "暂未拉取到该问题的公开知乎回答摘要，本轮实践将直接围绕你的原问题展开。",
+        ? exactUrl
+          ? "摘自知乎公开回答摘要，不等同于全文；可点击原回答查看完整语境。"
+          : "以下为知乎上相关讨论的公开回答摘要，不等同于原问题下的完整回答。"
+        : "暂未拉取到知乎公开回答摘要，你可以直接记录自己的思考。",
   };
 }
 
@@ -469,7 +731,7 @@ export async function discoverAnswerablePool(options: {
       candidates.push({
         title,
         url: canonical,
-        excerpt: "excerpt" in item ? item.excerpt : "",
+        excerpt: "excerpt" in item ? cleanSummaryText(item.excerpt, 160) : "",
       });
       if (candidates.length >= 10) break;
     }

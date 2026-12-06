@@ -97,6 +97,43 @@ function makeFakeZhihuRunner(): ZhihuRunner {
 
 function makeFakeGateway(overrides?: Partial<LeverModelGateway>): LeverModelGateway {
   return {
+    async compareThought() {
+      return [];
+    },
+    async designInlineTry() {
+      return {
+        mode: "predict_verify",
+        prompt: "如果散热端放到室外，房间会怎样？",
+        options: [
+          {
+            id: "cool",
+            label: "可能降温",
+            outcome: "这个判断抓住了关键边界。",
+            explanation: "热量真正被排到室外后，屋内净热量开始减少。",
+          },
+          {
+            id: "unsure",
+            label: "还不确定",
+            outcome: "沿着热量去向看一眼。",
+            explanation: "散热端放室外时，热量不再回流屋内，整体可降温。",
+          },
+        ],
+        boundaryNote: null,
+      };
+    },
+    async reviewQuickRewrite() {
+      return {
+        outcome: "更清晰了。",
+        explanation: "你补上了听众缺失的前提。",
+        quotedUserText: [],
+      };
+    },
+    async distillChushanInsight() {
+      return {
+        demonstratedInsight: "热量必须排出封闭空间才能让整屋降温。",
+        answerableQueries: ["移动空调排热管"],
+      };
+    },
     async prepare(input): Promise<PrepareResult> {
       return {
         kind: "micro_practice",

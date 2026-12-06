@@ -6,6 +6,8 @@ export const zhihuAnswerSnippetSchema = z
     url: z.string().min(1),
     summary: z.string().min(1),
     contentType: z.string().optional(),
+    authorName: z.string().optional(),
+    voteUpCount: z.number().optional(),
   })
   .strict();
 
@@ -155,6 +157,109 @@ export const attemptReviewSchema = z
 
 export type AttemptReview = z.infer<typeof attemptReviewSchema>;
 
+/* --- D-043 Active Reading Layer Contracts (进山 · Become) --- */
+
+export const answerComparisonItemSchema = z
+  .object({
+    answerUrl: z.string().min(1),
+    relation: z.enum(["adds_premise", "contrasts", "supports", "deepens"]),
+    line: z.string().min(4).max(76),
+  })
+  .strict();
+
+export const answerComparisonsOutputSchema = z
+  .object({
+    comparisons: z.array(answerComparisonItemSchema).max(10),
+  })
+  .strict();
+
+export type AnswerComparison = z.infer<typeof answerComparisonItemSchema>;
+
+export const inlineTryDesignSchema = z.discriminatedUnion("mode", [
+  z
+    .object({
+      mode: z.literal("predict_verify"),
+      prompt: z.string().min(6).max(180),
+      options: z
+        .array(
+          z
+            .object({
+              id: z.string().min(1).max(24),
+              label: z.string().min(1).max(64),
+              outcome: z.string().min(4).max(120),
+              explanation: z.string().min(8).max(220),
+            })
+            .strict(),
+        )
+        .min(2)
+        .max(3),
+      boundaryNote: z.string().max(120).nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      mode: z.literal("quick_rewrite"),
+      prompt: z.string().min(6).max(180),
+      originalSnippet: z.string().min(8).max(260),
+      placeholder: z.string().min(4).max(100),
+      boundaryNote: z.string().max(120).nullable(),
+    })
+    .strict(),
+]);
+
+export type InlineTryDesign = z.infer<typeof inlineTryDesignSchema>;
+
+export const quickRewriteReviewSchema = z
+  .object({
+    outcome: z.string().min(4).max(120),
+    explanation: z.string().min(8).max(240),
+    quotedUserText: z.array(z.string().min(2).max(120)).max(2),
+  })
+  .strict();
+
+export type QuickRewriteReview = z.infer<typeof quickRewriteReviewSchema>;
+
+export const chushanInsightSchema = z
+  .object({
+    demonstratedInsight: z.string().min(6).max(140),
+    answerableQueries: z.array(z.string().min(2).max(50)).min(1).max(2),
+  })
+  .strict();
+
+export type ChushanInsight = z.infer<typeof chushanInsightSchema>;
+
+export type ThoughtRevision = {
+  text: string;
+  at: number;
+};
+
+export type InlineTryRecord = {
+  answerUrl: string;
+  mode: "predict_verify" | "quick_rewrite";
+  prompt: string;
+  options?: Array<{ id: string; label: string }>;
+  /** Server-only hidden reveals stripped by publicExploration() until user commits prediction (P0-1) */
+  privateReveals?: Record<string, { outcome: string; explanation: string }>;
+  originalSnippet?: string;
+  placeholder?: string;
+  boundaryNote?: string | null;
+  userSelectedId?: string | null;
+  userRewrite?: string;
+  completedAt?: number | null;
+  revealedOutcome?: string | null;
+  revealedExplanation?: string | null;
+  quotedUserText?: string[];
+};
+
+export type ZhihuHotItem = {
+  rank: number;
+  title: string;
+  url: string;
+  questionUrl: string | null;
+  summary: string;
+  thumbnailUrl: string;
+};
+
 export type AnswerableCandidate = {
   url: string;
   title: string;
@@ -179,6 +284,7 @@ export type IndependentAttempt = {
 export type LeverQuestionSource =
   | "zhihu_starter"
   | "zhihu_search"
+  | "zhihu_hot"
   | "zhihu_url"
   | "user_question"
   | "followup";
@@ -190,12 +296,24 @@ export type LeverExploration = {
   updatedAt: number;
   parentId: string | null;
   questionTitle: string;
+  /** Exact Zhihu question URL ONLY when user opened/pasted a real Zhihu question (P0-2) */
   questionUrl: string | null;
+  /** Separately tracked related Zhihu discussion found for a free user question (P0-2) */
+  relatedQuestionUrl?: string | null;
+  relatedQuestionTitle?: string | null;
   questionSource: LeverQuestionSource;
   domainHint: string | null;
   zhihuAnswers: ZhihuAnswerSnippet[];
   zhihuAnswersNote: string;
   zhihuAnswersMode: "live_api" | "unavailable" | "pending";
+  answersNextOffset?: number | null;
+  answersIsEnd?: boolean;
+  /** D-043: Single continuously evolving personal thought */
+  thoughtRevisions?: ThoughtRevision[];
+  answerComparisons?: AnswerComparison[];
+  inlineTries?: InlineTryRecord[];
+  activeInsight?: string | null;
+  /** Preserved D-042 fields for backward compatibility */
   beforeText: string;
   beforeUnsure: boolean;
   beforeSubmittedAt: number | null;
@@ -230,10 +348,6 @@ function normalizeForQuoteCheck(text: string): string {
     .trim();
 }
 
-/**
- * Verifies every model-claimed quote is an exact verbatim substring of the
- * user's actual written prose (ignoring surrounding quotation marks/extra spaces).
- */
 export function verifyVerbatimQuotes(
   quotes: string[],
   ...userSources: (string | null | undefined)[]
@@ -259,8 +373,8 @@ export function verifyVerbatimQuotes(
 }
 
 /**
- * Enforces AC-2: every Zhihu viewpoint cited in practice must point to an
- * actually retrieved Zhihu answer URL from this session.
+ * Enforces P0-2 strictly: every cited Zhihu viewpoint URL must match an EXACT
+ * retrieved answer URL from this exploration — ZERO cross-answer URL remapping.
  */
 export function sanitizeZhihuAngles(
   angles: ZhihuCitedAngle[],
@@ -268,33 +382,44 @@ export function sanitizeZhihuAngles(
 ): ZhihuCitedAngle[] {
   if (realAnswers.length === 0) return [];
   const allowedUrls = new Set(realAnswers.map((a) => a.url));
-  const byQuestion = new Map<string, string>();
-  for (const a of realAnswers) {
-    const q = extractZhihuQuestionUrl(a.url);
-    if (q && !byQuestion.has(q)) byQuestion.set(q, a.url);
-  }
   const out: ZhihuCitedAngle[] = [];
   for (const angle of angles) {
     const rawUrl = angle.sourceUrl.trim();
-    let matched: string | null = null;
-    if (allowedUrls.has(rawUrl)) {
-      matched = rawUrl;
-    } else {
-      const q = extractZhihuQuestionUrl(rawUrl);
-      if (q && byQuestion.has(q)) matched = byQuestion.get(q)!;
-    }
-    if (!matched) continue;
-    out.push({
-      ...angle,
-      sourceUrl: matched,
-    });
+    if (!allowedUrls.has(rawUrl)) continue;
+    out.push({ ...angle, sourceUrl: rawUrl });
   }
   return out.slice(0, 3);
 }
 
 /**
- * Enforces AC-4: capability-based "现在，轮到你回答了" picks may ONLY reference
- * real Zhihu question URLs from the live candidate pool, never origin or invented URLs.
+ * Enforces P0-2 strictly for 1-line per-answer comparisons: only exact fetched
+ * answer URLs survive, deduplicated cleanly.
+ */
+export function sanitizeAnswerComparisons(
+  comparisons: AnswerComparison[],
+  realAnswers: ZhihuAnswerSnippet[],
+): AnswerComparison[] {
+  if (realAnswers.length === 0) return [];
+  const allowed = new Set(realAnswers.map((a) => a.url));
+  const seen = new Set<string>();
+  const out: AnswerComparison[] = [];
+  for (const c of comparisons) {
+    const url = c.answerUrl.trim();
+    if (!allowed.has(url) || seen.has(url)) continue;
+    seen.add(url);
+    out.push({
+      answerUrl: url,
+      relation: c.relation,
+      line: c.line.trim(),
+    });
+  }
+  return out;
+}
+
+/**
+ * Enforces P0-3 strictly: recommended new questions may ONLY reference real
+ * live Zhihu question URLs from the candidate pool and never any URL already
+ * visited or attempted across the user's history.
  */
 export function sanitizeAnswerableCandidates(
   picks: Array<{ candidateUrl: string; reason: string }>,
@@ -333,9 +458,41 @@ export function sanitizeAnswerableCandidates(
   return out;
 }
 
-export function growthKindLabel(
-  kind: AfterReview["growthKind"],
-): string {
+/**
+ * Strips server-only unrevealed inline prediction outcomes (P0-1) before
+ * sending explorations to the client.
+ */
+export function publicExploration(exp: LeverExploration): LeverExploration {
+  if (!exp.inlineTries || exp.inlineTries.length === 0) return exp;
+  return {
+    ...exp,
+    inlineTries: exp.inlineTries.map((item) => {
+      const { privateReveals: _hidden, ...rest } = item;
+      return rest;
+    }),
+  };
+}
+
+export function latestThoughtText(exp: LeverExploration): string {
+  const revs = exp.thoughtRevisions;
+  if (revs && revs.length > 0) return revs[revs.length - 1].text;
+  return exp.afterText || exp.beforeText || "";
+}
+
+export function relationLabel(relation: AnswerComparison["relation"]): string {
+  switch (relation) {
+    case "adds_premise":
+      return "补上前提";
+    case "contrasts":
+      return "角度不同";
+    case "supports":
+      return "印证了你";
+    default:
+      return "更进一步";
+  }
+}
+
+export function growthKindLabel(kind: AfterReview["growthKind"]): string {
   switch (kind) {
     case "revised":
       return "修正了原有直觉";

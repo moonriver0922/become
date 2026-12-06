@@ -4,13 +4,21 @@ import { z } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
 import {
   afterReviewSchema,
+  answerComparisonsOutputSchema,
   answerablePickSchema,
   attemptReviewSchema,
+  chushanInsightSchema,
+  inlineTryDesignSchema,
   prepareResultSchema,
+  quickRewriteReviewSchema,
   type AfterReview,
+  type AnswerComparison,
   type AttemptReview,
+  type ChushanInsight,
+  type InlineTryDesign,
   type LeverPractice,
   type PrepareResult,
+  type QuickRewriteReview,
   type ZhihuAnswerSnippet,
   type ZhihuCitedAngle,
 } from "../domain/lever";
@@ -18,63 +26,126 @@ import { modelClient } from "./learning-model";
 import { modelConfig, type Env } from "./model-config";
 import { ProviderOutputError } from "./ai-errors";
 
-const LEVER_SYSTEM_POLICY = `You power Become ("从一个想问的问题，到一个能回答的问题"), a calm, restrained Chinese cognitive-transformation lever built on top of Zhihu's real Q&A ecosystem.
+const LEVER_SYSTEM_POLICY = `You power 「进山 · Become」, a quiet, restrained Chinese cognitive layer embedded inside Zhihu Q&A reading ("看山无数，不如亲自进山一次").
 
-Core design principles (strictly binding):
-1. Question sovereignty: NEVER replace the user's real question with a preset curriculum topic or textbook syllabus. Everything serves the exact question the user brought.
-2. Traceable to real Zhihu content: When real Zhihu answer summaries are supplied, weave them directly into the micro-practice so the user tests, applies, or challenges real community reasoning. NEVER invent Zhihu quotes or pretend a short summary is a full answer. If no Zhihu summaries are supplied, say so honestly and return zhihuAngles: [].
-3. Respect the user's starting point: NEVER assume the user's initial judgment ("Before") is wrong. Recognize accurate insight, partial intuition, misconception, and honest uncertainty without condescension or manufactured drama.
-4. No forced practice for pure facts: If the user asks a simple factual lookup (date, definition with no tension, weather, simple lookup), return kind="direct_fact" with a crisp directAnswer and practice=null.
-5. Editorial voice: Calm, peer-level, concise Chinese (The Economist / 晚点 restraint). Zero exclamation marks (! or ！). Zero cheerleading ("太棒了", "恭喜", "非常正确"). Zero exam/textbook jargon ("知识点", "考核要点", "本课小结", "核心痛点").
-6. Honest human ownership: NEVER ghostwrite a Zhihu answer for the user. When giving feedback, quote exact verbatim substrings from the user's own text and focus on what holds up and one concrete boundary still worth checking.`;
+Core discipline (strictly binding):
+1. Step into the background: The real Zhihu question, the real community answers, and the user's own thinking are the stars — NEVER lecture, NEVER turn browsing into an exam or multi-step classroom.
+2. Brevity & zero AI-ese: Natural, peer-level Chinese. Short crisp sentences. Zero exclamation marks (! or ！). Zero cheerleading ("太棒了", "非常好", "恭喜", "核心痛点"). Zero exam jargon ("知识点", "考核", "学习目标", "本课小结").
+3. Traceable truth: Only reference exact supplied Zhihu answer URLs and summaries. Never pretend a short summary is full text; never invent quotes.
+4. Respect the user: Never assume the user's initial thought is wrong. Never ghostwrite a Zhihu answer for them.`;
+
+const COMPARE_INSTRUCTION = `Task: Given a Zhihu question, the user's own short thought ("我的想法"), and a list of real Zhihu answer summaries, produce ONE ultra-concise comparison line per answer showing how THAT specific answer relates to the user's thought.
+
+Strict rules:
+- Copy answerUrl verbatim from answers[].url. Never invent or swap URLs.
+- relation must be honestly chosen:
+  - "adds_premise": this answer adds a crucial condition or factor the user didn't mention yet;
+  - "contrasts": this answer leans in a different direction or challenges an assumption in the user's thought;
+  - "supports": this answer aligns with or gives concrete backing to the user's thought;
+  - "deepens": this answer shares a similar direction and pushes one layer deeper.
+- line: ONE sharp, natural Chinese sentence of 14–36 characters (NEVER long prose!). Speak directly to the concrete difference/connection without fluff (e.g. "补上了你没提到的背面散热与耗电发热", "他把成长归因于岗位自主权，而非是否稳定").
+- If an answer summary is too vague or off-topic to meaningfully compare, simply omit it.`;
+
+const INLINE_TRY_INSTRUCTION = `Task: Design ONE tiny, 15-second inline verification ("进山试一下") directly testing or applying the specific reasoning inside THIS ONE real Zhihu answer summary.
+
+Strict rules:
+- Ground directly in answerSummary (and userThought if provided). Never invent a generic textbook quiz.
+- Choose ONE of 2 modes:
+  1) "predict_verify" (default for causal, physical, financial, career, decision, or premise claims):
+     - prompt: ONE crisp concrete condition-shift question (15–55 chars) testing the premise of this answer (e.g., "如果把冰箱背面的散热端放到窗外，其他条件不变，房间会怎样？").
+     - options: 3 short crisp choices (each 4–24 chars), ALWAYS including an honest uncertain option like "还不确定".
+     - For EACH option, provide:
+       - outcome: 1 crisp sentence directly addressing that choice (e.g. "这个判断抓住了关键边界" or "再把散热端的位置算进来，结果会反过来" or "正好，我们沿着热量去向看一眼").
+       - explanation: 1–2 concise sentences (<= 95 chars) revealing what actually happens and why, anchored in the specific condition shift.
+  2) "quick_rewrite" (best ONLY for writing, expression, communication, or rhetoric answers):
+     - prompt: 1 crisp 1-line invite (e.g. "下面这句话漏掉了听众不知道的前提，试着补上一句让新同事能听懂").
+     - originalSnippet: 1–2 short realistic sentences illustrating the issue.
+     - placeholder: short starting cue.
+- boundaryNote: optional <= 45-char honest caveat (or null).`;
+
+const REWRITE_REVIEW_INSTRUCTION = `Task: Give crisp, honest 2-sentence feedback on the user's 1-sentence rewrite in "进山试一下".
+
+Rules:
+- outcome: 1 concise sentence summarizing what changed in clarity/reasoning.
+- explanation: 1–2 concise sentences pointing out what worked and one optional sharper angle. Never write a full replacement answer.
+- quotedUserText: 1–2 exact verbatim substrings directly copied from userRewrite.`;
+
+const CHUSHAN_INSIGHT_INSTRUCTION = `Task: Based ONLY on what the user actually wrote in their own thought revisions and completed inline verifications, distill:
+1. demonstratedInsight: 1 concise sentence (15–60 chars) stating the transferable understanding or judgment lens the user genuinely expressed.
+2. answerableQueries: 2 short plain Chinese Zhihu search queries (4–12 chars each, no punctuation) aimed at finding OTHER real Zhihu questions with a different surface scenario that the user could now try answering using this exact understanding.`;
 
 const PREPARE_INSTRUCTION = `Task: Analyze the user's question, the real retrieved Zhihu answer summaries (if any), and the user's initial judgment (Before), then produce ONE focused micro-practice (or a direct_fact answer if pure factual lookup).
 
 Rules for kind="micro_practice":
 - beforeReading: honestly classify posture ("misconception" | "partial" | "accurate" | "unsure") and write 1 calm sentence acknowledging what the user already noticed or where the genuine question lies.
-- zhihuAngles: extract 1-3 distinct perspectives ONLY from the supplied zhihuAnswers. Every angle MUST copy its exact sourceUrl verbatim from zhihuAnswers[].url. Do NOT force 3 conflicting views if the supplied summaries only express 1-2 angles. If zhihuAnswers is empty, return [].
-- practice: choose the ONE standardized mode that naturally fits THIS question (do not force a single template onto every topic):
-  1) "condition_compare": best for causal, physical, economic, financial, or premise-dependent questions where toggling 2-3 concrete conditions reveals how changing ONE condition flips or clarifies the outcome. Keep any numbers simple and transparently verified (never complex unverified formulas).
-  2) "text_rewrite": best for writing, expression, communication, or clarity questions where inspecting a short flawed 2-4 sentence snippet and rewriting 1-2 sentences produces immediate firsthand clarity.
-  3) "scenario_judge": best for career, decision, boundary, or open analytical questions where judging a realistic concrete scenario/counterexample tests the reasoning from Zhihu.
-- practice.connectionToZhihu: 1 concise sentence explaining how this practice directly tests, compares, or applies the real Zhihu perspective(s) above.
-- factBoundaryNote: if professional facts or summary limitations matter, add 1 concise caveat (otherwise null).`;
+- zhihuAngles: extract 1-3 distinct perspectives ONLY from the supplied zhihuAnswers. Every angle MUST copy its exact sourceUrl verbatim from zhihuAnswers[].url. If zhihuAnswers is empty, return [].
+- practice: choose the ONE standardized mode ("condition_compare" | "text_rewrite" | "scenario_judge") that naturally fits THIS question.
+- practice.connectionToZhihu: 1 concise sentence linking this practice to the real Zhihu perspective(s).
+- factBoundaryNote: optional 1-sentence caveat (or null).`;
 
 const REVIEW_INSTRUCTION = `Task: Review the user's completed Before -> Action -> After cycle on this question.
+- quotedUserText: copy 1-2 SHORT EXACT VERBATIM substrings directly from userAfter (or actionNote).
+- Never ghostwrite a Zhihu answer.
+- answerableQueries: 2 short Chinese Zhihu search queries (4-14 chars) targeting OTHER real Zhihu questions answerable with demonstratedInsight.`;
 
-Rules:
-- Compare userBefore and userAfter honestly. Set growthKind:
-  - "revised" if the user genuinely corrected an earlier misconception or assumption;
-  - "deepened" if the user kept a valid direction and added a sharper condition, mechanism, or boundary;
-  - "verified" if the user started accurate and confirmed/applied it solidly in their own words;
-  - "exploring" if the user's response is still brief or tentative.
-- quotedUserText: copy 1-2 SHORT EXACT VERBATIM substrings (8-50 Chinese characters each) directly from userAfter (or actionNote if userAfter is very short). Every character must match verbatim — never paraphrase.
-- whatHoldsUp: 1-2 crisp sentences grounded in what the user actually wrote.
-- boundaryToWatch: 1-2 crisp sentences pointing to one subtle premise, edge case, or angle still worth checking — NEVER write a full replacement answer for the user.
-- demonstratedInsight: 1 concise sentence stating the transferable mechanism or judgment principle the user ACTUALLY demonstrated (NOT what they merely saw on screen).
-- followUpSuggestions: 2 natural next questions the user might genuinely wonder about next.
-- answerableQueries: 2 short Chinese Zhihu search queries (4-14 characters each, plain keywords without punctuation) aimed at finding OTHER real Zhihu questions that can be answered using demonstratedInsight (different surface scenario, same underlying mechanism/lens — do not simply repeat the origin question).`;
-
-const MATCH_ANSWERABLE_INSTRUCTION = `Task: Select 0, 1, or 2 real Zhihu questions from candidates that the user is now genuinely equipped to try answering using their demonstratedInsight ("现在，轮到你回答了").
+const MATCH_ANSWERABLE_INSTRUCTION = `Task: Select 0, 1, or 2 real Zhihu questions from candidates that the user is now genuinely equipped to try answering using their demonstratedInsight ("出山试试 · 现在，轮到你回答了").
 
 Strict rules:
 - ONLY pick candidateUrl values verbatim from the supplied candidates list. Never invent URLs.
-- Reject off-topic posts, spam, pure gossip, or near-duplicates of originQuestion.
-- A good pick has a DIFFERENT surface situation from originQuestion, yet demonstratedInsight genuinely helps analyze or answer it.
-- If NO candidate is a genuinely strong capability match, return {"picks": []} honestly. Never force a weak match.
-- For each pick, write a calm, specific 1-sentence reason connecting what the user just understood to the new question (e.g., "你刚才已经理清了……，这个问题背后的判断逻辑相通，现在或许可以试着自己回答。").`;
+- Reject off-topic posts, spam, gossip, or near-duplicates of originQuestion.
+- A good pick has a DIFFERENT surface scenario from originQuestion, yet demonstratedInsight genuinely helps answer it.
+- If NO candidate is a strong match, return {"picks": []} honestly.
+- reason: 1 concise sentence explaining why the user's recent insight connects to this new question (kept concise and calm).`;
 
 const REVIEW_ATTEMPT_INSTRUCTION = `Task: Give restrained, honest feedback on the user's unassisted independent answer to a newly recommended real Zhihu question.
 
 Rules:
-- The user answered WITHOUT seeing other people's answers and WITHOUT teaching hints.
-- verdict: "applied" if they clearly applied the underlying reasoning to the new question; "partial" if they started well but missed a key link or condition; "needs_more_thought" if the answer stayed off-point or too thin.
-- quotedUserText: copy 1-2 SHORT EXACT VERBATIM substrings directly from userAnswer.
-- feedbackHeadline: 1 calm concise sentence summarizing how their attempt landed.
-- whatWorked: 1-2 sentences grounded in their actual words.
-- nextRefinement: 1-2 sentences pointing to one concrete way they could sharpen their own reasoning before deciding whether to share it on Zhihu. NEVER ghostwrite a complete Zhihu answer for them.`;
+- The user answered WITHOUT seeing other people's answers and WITHOUT hints.
+- verdict: "applied" | "partial" | "needs_more_thought".
+- quotedUserText: 1–2 SHORT EXACT VERBATIM substrings directly copied from userAnswer.
+- feedbackHeadline: 1 calm sentence.
+- whatWorked: 1–2 concise sentences grounded in their actual words.
+- nextRefinement: 1–2 concise sentences noting one angle to sharpen before deciding whether to share on Zhihu. Never ghostwrite a Zhihu answer.`;
 
 export interface LeverModelGateway {
+  compareThought(
+    input: {
+      questionTitle: string;
+      userThought: string;
+      answers: ZhihuAnswerSnippet[];
+    },
+    signal?: AbortSignal,
+  ): Promise<AnswerComparison[]>;
+
+  designInlineTry(
+    input: {
+      questionTitle: string;
+      userThought: string;
+      answerUrl: string;
+      answerSummary: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<InlineTryDesign>;
+
+  reviewQuickRewrite(
+    input: {
+      questionTitle: string;
+      originalSnippet: string;
+      answerSummary: string;
+      userRewrite: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<QuickRewriteReview>;
+
+  distillChushanInsight(
+    input: {
+      questionTitle: string;
+      thoughtRevisions: string[];
+      completedTries: Array<{ prompt: string; outcome: string; userInput: string }>;
+    },
+    signal?: AbortSignal,
+  ): Promise<ChushanInsight>;
+
   prepare(
     input: {
       questionTitle: string;
@@ -166,7 +237,7 @@ async function runLeverStructured<T extends z.ZodType>(
           content: JSON.stringify(envelope),
         },
       ],
-      text: { format: zodTextFormat(schema, `become_${stage}`) },
+      text: { format: zodTextFormat(schema, `jinshan_${stage}`) },
     },
     { signal: combined },
   );
@@ -189,6 +260,53 @@ export function createOpenAILeverGateway(
   fetcher?: typeof fetch,
 ): LeverModelGateway {
   return {
+    async compareThought(input, signal) {
+      const res = await runLeverStructured(
+        "compare_thought",
+        answerComparisonsOutputSchema,
+        COMPARE_INSTRUCTION,
+        input,
+        env,
+        signal,
+        fetcher,
+      );
+      return res.comparisons;
+    },
+    async designInlineTry(input, signal) {
+      const wrapped = z.object({ item: inlineTryDesignSchema }).strict();
+      const res = await runLeverStructured(
+        "inline_try",
+        wrapped,
+        INLINE_TRY_INSTRUCTION + "\nReturn the design inside the `item` field.",
+        input,
+        env,
+        signal,
+        fetcher,
+      );
+      return res.item;
+    },
+    reviewQuickRewrite(input, signal) {
+      return runLeverStructured(
+        "review_rewrite",
+        quickRewriteReviewSchema,
+        REWRITE_REVIEW_INSTRUCTION,
+        input,
+        env,
+        signal,
+        fetcher,
+      );
+    },
+    distillChushanInsight(input, signal) {
+      return runLeverStructured(
+        "chushan_insight",
+        chushanInsightSchema,
+        CHUSHAN_INSIGHT_INSTRUCTION,
+        input,
+        env,
+        signal,
+        fetcher,
+      );
+    },
     prepare(input, signal) {
       return runLeverStructured(
         "lever_prepare",

@@ -1,5 +1,5 @@
-import LeverWorkspace from "./components/LeverWorkspace";
+import JinshanWorkspace from "./components/JinshanWorkspace";
 
 export default function Page() {
-  return <LeverWorkspace />;
+  return <JinshanWorkspace />;
 }

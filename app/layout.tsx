@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import "./lever.css";
+import "./jinshan.css";
 
 export const metadata: Metadata = {
-  title: "become. · 从一个想问的问题，到一个能回答的问题",
+  title: "进山 · become — 看山无数，不如亲自进山一次",
   description:
-    "以知乎真实问题与多元讨论为起点，通过一次低门槛的微实践，让知识真正变成你自己的理解与表达能力。",
+    "带着自己的想法走进知乎回答，对照观点分歧、随手亲自验证，再出山独立试答一道真实知乎新问题。",
 };
 
 export default function RootLayout({
