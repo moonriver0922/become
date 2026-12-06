@@ -5,6 +5,11 @@ export const metadata: Metadata = {
   title: "进山 · become — 看山无数，不如亲自进山一次",
   description:
     "带着自己的想法走进知乎回答，对照观点分歧、随手亲自验证，再出山独立试答一道真实知乎新问题。",
+  icons: {
+    icon: "/logo.svg",
+    shortcut: "/logo.svg",
+    apple: "/logo.svg",
+  },
 };
 
 export default function RootLayout({

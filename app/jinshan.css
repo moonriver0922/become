@@ -92,14 +92,22 @@ body {
 
 .js-brand {
   display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
+  align-items: center;
+  gap: 7px;
   background: none;
   border: none;
   padding: 4px 0;
   cursor: pointer;
   flex-shrink: 0;
   touch-action: manipulation;
+}
+
+.js-brand-logo {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  display: block;
 }
 
 .js-brand-zh {

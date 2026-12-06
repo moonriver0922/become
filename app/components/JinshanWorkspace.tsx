@@ -398,6 +398,12 @@ export default function JinshanWorkspace() {
       <nav className="js-nav" aria-label="主导航">
         <div className="js-nav-inner">
           <button type="button" className="js-brand" onClick={navigateHome}>
+            <img
+              src="/logo.svg"
+              alt=""
+              aria-hidden="true"
+              className="js-brand-logo"
+            />
             <span className="js-brand-zh">进山</span>
             <span className="js-brand-en">become</span>
           </button>
