@@ -1,4 +1,6 @@
 import { execFile } from "node:child_process";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import type { PackZhihuQuestion } from "../../domain/curriculum";
 import { extractZhihuQuestionUrl, type ZhihuLink } from "../../domain/general";
@@ -6,8 +8,14 @@ import { getAllFinanceNodes } from "../finance-pack";
 import { shouldUseZhihuHttp, zhihuHttpRunner } from "./http-runner";
 
 const execFileAsync = promisify(execFile);
-const DEFAULT_CLI_PATH =
-  "/Users/wangguosheng/Library/Application Support/zhihu-cli/current/zhihu-cli";
+const DEFAULT_CLI_PATH = join(
+  homedir(),
+  "Library",
+  "Application Support",
+  "zhihu-cli",
+  "current",
+  "zhihu-cli",
+);
 const CACHE_TTL_MS = 15 * 60 * 1000;
 
 export type ZhihuEnv = Record<string, string | undefined>;

@@ -1,4 +1,6 @@
 import { execFile } from "node:child_process";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { extractZhihuQuestionUrl } from "../domain/general";
 import type {
@@ -19,8 +21,14 @@ import {
 } from "./zhihu/questions";
 
 const execFileAsync = promisify(execFile);
-const DEFAULT_CLI_PATH =
-  "/Users/wangguosheng/Library/Application Support/zhihu-cli/current/zhihu-cli";
+const DEFAULT_CLI_PATH = join(
+  homedir(),
+  "Library",
+  "Application Support",
+  "zhihu-cli",
+  "current",
+  "zhihu-cli",
+);
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const HOT_CACHE_TTL_MS = 30 * 60 * 1000;
 
