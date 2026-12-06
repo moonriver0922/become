@@ -2,6 +2,13 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import type { Env } from "./model-config";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+const INTERNAL_BIND_HOSTS = new Set([
+  "127.0.0.1",
+  "localhost",
+  "[::1]",
+  "0.0.0.0",
+  "[::]",
+]);
 const COOKIE_NAME = "become_preview";
 const GUEST_ID_RE = /^guest-[a-f0-9]{12,32}$/;
 const TUNNEL_HOST_PATTERNS = [
@@ -162,7 +169,7 @@ export function verifyHostAndOrigin(
       );
     }
     if (
-      !LOOPBACK_HOSTS.has(url.hostname.toLowerCase()) &&
+      !INTERNAL_BIND_HOSTS.has(url.hostname.toLowerCase()) &&
       !matchesAllowedHost(url.hostname, env)
     ) {
       throw new PreviewAuthError("当前服务地址未获授权。", 403);

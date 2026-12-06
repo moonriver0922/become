@@ -373,3 +373,32 @@ test("FP-04: Voice transcription honors preview auth over Cloudflare HTTPS tunne
     usage.close();
   }
 });
+
+test("FP-05: Public demo behind Docker 0.0.0.0:3000 + Caddy X-Forwarded-Host auto-mints isolated guest cookie while rejecting bare 0.0.0.0 host", () => {
+  const env = {
+    BECOME_PUBLIC_DEMO: "1",
+    BECOME_ALLOWED_HOSTS: "168-144-33-6.sslip.io",
+    BECOME_SESSION_SECRET: "test-session-secret",
+  };
+  const proxiedReq = new Request("http://0.0.0.0:3000/api/lever/state", {
+    headers: {
+      host: "168-144-33-6.sslip.io",
+      "x-forwarded-host": "168-144-33-6.sslip.io",
+      "x-forwarded-proto": "https",
+    },
+  });
+  const ctx = authorizeRequest(proxiedReq, env);
+  assert.match(ctx.owner, /^guest-[a-f0-9]{16}$/);
+  assert.equal(ctx.settingsLocked, true);
+  assert.equal(ctx.secure, true);
+  assert.ok(ctx.setCookieHeader?.includes("HttpOnly"));
+  assert.ok(ctx.setCookieHeader?.includes("Secure"));
+
+  const bareZeroReq = new Request("http://0.0.0.0:3000/api/lever/state", {
+    headers: { host: "0.0.0.0:3000" },
+  });
+  assert.throws(
+    () => authorizeRequest(bareZeroReq, env),
+    (err: unknown) => err instanceof PreviewAuthError && err.status === 403,
+  );
+});
