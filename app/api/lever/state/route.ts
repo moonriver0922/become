@@ -12,9 +12,13 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   try {
     const auth = authorizeRequest(request, process.env);
+    const headers: Record<string, string> = { "Cache-Control": "no-store" };
+    if (auth.setCookieHeader) {
+      headers["Set-Cookie"] = auth.setCookieHeader;
+    }
     return NextResponse.json(
       leverState(getLeverStore(), getUsageStore(), process.env, auth.owner),
-      { headers: { "Cache-Control": "no-store" } },
+      { headers },
     );
   } catch (err) {
     if (err instanceof PreviewAuthError) {

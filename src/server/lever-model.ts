@@ -1,7 +1,7 @@
 import "./network-tuning";
 import OpenAI from "openai";
 import { z } from "zod";
-import { zodTextFormat } from "openai/helpers/zod";
+import { zodResponseFormat, zodTextFormat } from "openai/helpers/zod";
 import {
   afterReviewSchema,
   answerComparisonsOutputSchema,
@@ -240,6 +240,108 @@ export interface LeverModelGateway {
   ): Promise<AttemptReview>;
 }
 
+export function isOpenRouterEnabled(env: Env = process.env): boolean {
+  return Boolean(env.OPENROUTER_API_KEY?.trim());
+}
+
+export function hasLeverModelConfigured(env: Env = process.env): boolean {
+  return isOpenRouterEnabled(env) || Boolean(env.OPENAI_API_KEY?.trim());
+}
+
+export function extractJsonPayload(raw: string): unknown {
+  const withoutThink = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  const fenced = withoutThink.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = (fenced ? fenced[1] : withoutThink).trim();
+  try {
+    return JSON.parse(candidate);
+  } catch {
+    const firstBrace = candidate.indexOf("{");
+    const lastBrace = candidate.lastIndexOf("}");
+    if (firstBrace >= 0 && lastBrace > firstBrace) {
+      return JSON.parse(candidate.slice(firstBrace, lastBrace + 1));
+    }
+    throw new ProviderOutputError();
+  }
+}
+
+async function runOpenRouterStructured<T extends z.ZodType>(
+  stage: string,
+  schema: T,
+  instruction: string,
+  envelope: unknown,
+  env: Env,
+  signal: AbortSignal,
+  deadline: AbortSignal,
+  userSignal?: AbortSignal,
+  fetcher?: typeof fetch,
+): Promise<z.infer<T>> {
+  const c = modelConfig(env);
+  const baseURL = (
+    env.OPENROUTER_BASE_URL?.trim() || "https://openrouter.ai/api/v1"
+  ).replace(/\/+$/, "");
+  const model = env.OPENROUTER_MODEL?.trim() || "minimax/minimax-m4";
+  const client = new OpenAI({
+    apiKey: env.OPENROUTER_API_KEY!.trim(),
+    baseURL,
+    maxRetries: 0,
+    timeout: c.timeoutMs,
+    defaultHeaders: {
+      "HTTP-Referer": env.OPENROUTER_SITE_URL?.trim() || "https://become.jinshan.app",
+      "X-Title": "Jinshan Become",
+    },
+    ...(fetcher ? { fetch: fetcher } : {}),
+  });
+
+  const rf = zodResponseFormat(schema, `jinshan_${stage}`);
+  const systemContent = `${LEVER_SYSTEM_POLICY}\n\nSTAGE: ${stage}\n${instruction}\n\nReturn ONLY a single valid JSON object strictly matching the required schema (no markdown fences, no commentary).`;
+  const userContent = JSON.stringify(envelope);
+
+  const callCompletion = async (useStrictSchema: boolean) => {
+    const schemaHint = useStrictSchema
+      ? ""
+      : `\n\nJSON Schema (strictly required fields & types):\n${JSON.stringify(rf.json_schema.schema)}`;
+    return client.chat.completions
+      .create(
+        {
+          model,
+          max_tokens: c.maxOutputTokens,
+          temperature: 0.4,
+          messages: [
+            { role: "system", content: systemContent + schemaHint },
+            { role: "user", content: userContent },
+          ],
+          response_format: useStrictSchema ? rf : { type: "json_object" },
+        },
+        { signal },
+      )
+      .catch((error: unknown) => {
+        if (deadline.aborted && !userSignal?.aborted) {
+          throw new OpenAI.APIConnectionTimeoutError();
+        }
+        throw error;
+      });
+  };
+
+  let completion;
+  try {
+    completion = await callCompletion(true);
+  } catch (err) {
+    const status = (err as { status?: number })?.status;
+    if (status === 400 || status === 422) {
+      completion = await callCompletion(false);
+    } else {
+      throw err;
+    }
+  }
+
+  const text = completion.choices?.[0]?.message?.content;
+  if (!text || typeof text !== "string") {
+    throw new ProviderOutputError();
+  }
+  const parsed = extractJsonPayload(text);
+  return schema.parse(parsed);
+}
+
 async function runLeverStructured<T extends z.ZodType>(
   stage: string,
   schema: T,
@@ -253,6 +355,20 @@ async function runLeverStructured<T extends z.ZodType>(
   const effort = c.effort;
   const deadline = AbortSignal.timeout(c.timeoutMs);
   const combined = signal ? AbortSignal.any([signal, deadline]) : deadline;
+
+  if (isOpenRouterEnabled(env)) {
+    return runOpenRouterStructured(
+      stage,
+      schema,
+      instruction,
+      envelope,
+      env,
+      combined,
+      deadline,
+      signal,
+      fetcher,
+    );
+  }
 
   const stream = modelClient(env, fetcher).responses.stream(
     {

@@ -15,6 +15,8 @@ import {
 import { friendlyProviderFailure } from "./ai-errors";
 import {
   createOpenAILeverGateway,
+  hasLeverModelConfigured,
+  isOpenRouterEnabled,
   type LeverModelGateway,
 } from "./lever-model";
 import { LeverStore } from "./lever-store";
@@ -181,6 +183,10 @@ export function leverState(
   owner = "local",
 ): LeverStatePayload {
   const cfg = modelConfig(env);
+  const configured = hasLeverModelConfigured(env);
+  const activeModel = isOpenRouterEnabled(env)
+    ? env.OPENROUTER_MODEL?.trim() || "minimax/minimax-m4"
+    : cfg.model;
   const locked = isSettingsLocked(env);
   const zhihuStatus = getZhihuConnectionStatus(env);
   return {
@@ -192,14 +198,14 @@ export function leverState(
     settingsLocked: locked,
     model: locked
       ? {
-          configured: cfg.configured,
+          configured,
           model: "",
           effort: "auto",
           dailyLimit: cfg.dailyLimit,
           maxOutputTokens: cfg.maxOutputTokens,
           timeoutMs: cfg.timeoutMs,
         }
-      : cfg,
+      : { ...cfg, configured, model: activeModel },
     usage: {
       today: usageStore.usageCount("local"),
       limit: cfg.dailyLimit,
@@ -209,8 +215,8 @@ export function leverState(
 
 function reserveQuota(usageStore: Store, env: Env) {
   const cfg = modelConfig(env);
-  if (!cfg.configured) {
-    throw Error("请先在设置中配置 OpenAI API Key 后再使用 AI 辅助功能。");
+  if (!hasLeverModelConfigured(env)) {
+    throw Error("请先配置模型 API Key 后再使用 AI 辅助功能。");
   }
   usageStore.reserveCall("local", cfg.dailyLimit);
 }
@@ -590,7 +596,7 @@ export async function leverAction(
       thoughtAfterLoad &&
       saved.zhihuAnswers.length > 0 &&
       (saved.answerComparisons || []).length === 0 &&
-      modelConfig(env).configured
+      hasLeverModelConfigured(env)
     ) {
       try {
         reserveQuota(usageStore, env);
@@ -716,8 +722,7 @@ export async function leverAction(
       };
     }
 
-    const cfg = modelConfig(env);
-    if (!cfg.configured) {
+    if (!hasLeverModelConfigured(env)) {
       return {
         exploration: publicExploration(persistedThought),
         state: leverState(store, usageStore, env, owner),

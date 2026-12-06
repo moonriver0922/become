@@ -13,9 +13,11 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   let owner = "local";
+  let setCookieHeader: string | undefined;
   try {
     const auth = authorizeRequest(request, process.env);
     owner = auth.owner;
+    setCookieHeader = auth.setCookieHeader;
   } catch (err) {
     if (err instanceof PreviewAuthError) {
       return NextResponse.json(
@@ -24,6 +26,11 @@ export async function POST(request: Request) {
       );
     }
     return NextResponse.json({ error: "拒绝跨来源访问。" }, { status: 403 });
+  }
+
+  const baseHeaders: Record<string, string> = { "Cache-Control": "no-store" };
+  if (setCookieHeader) {
+    baseHeaders["Set-Cookie"] = setCookieHeader;
   }
 
   try {
@@ -37,7 +44,7 @@ export async function POST(request: Request) {
       owner,
     );
     return NextResponse.json(res, {
-      headers: { "Cache-Control": "no-store" },
+      headers: baseHeaders,
     });
   } catch (error) {
     const message =
@@ -49,7 +56,7 @@ export async function POST(request: Request) {
           : "操作暂未完成，请重试。";
     return NextResponse.json(
       { error: message },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
+      { status: 400, headers: baseHeaders },
     );
   }
 }

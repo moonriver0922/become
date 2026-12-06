@@ -468,3 +468,14 @@ On 5 December 2026 the owner approved the task 008 roadmap and requested impleme
   3. **Technical Race & Cache Hygiene**: Tag `InlineTryRecord` with `thoughtVersion` so revising a thought never reuses a stale pre-edit micro-practice; guard `load_answerable` persistence with `thoughtSnapshot` so in-flight calls cannot overwrite newer thoughts; reset `zhihuStatus` back to `"configured"` when live Zhihu probes fail.
   4. **Official Code Freeze**: Upon verification and push of `D-049`, freeze feature work and shift exclusively to public deployment, human walkthrough, and S3 final submission materials.
 - Impact: tracked in `2026-12-06-010-jinshan-final-freeze-patch` on `v3/zhihu-lever`; auto-pushed non-force per `D-044`. Protected branches untouched.
+
+## D-050. Public Demo Deployment Architecture — DigitalOcean + OpenRouter (`minimax/minimax-m4`) + Pure HTTPS Zhihu API + Zero-Password Per-Visitor Isolation
+
+- Date: 2026-12-06 22:08 (UTC+8).
+- Source: Owner's explicit deployment confirmation (`"我还有 openrouter 的 api，可以接 minimax m4 作为上线版的底层模型"` + `"我有 digital ocean 的云服务器，不用口令，但是不能和别人混吧，然后就是链接我希望是固定的，但是提交之后我依然可以更新项目"`).
+- Converged architecture:
+  1. **Zero-Password Public Demo Mode (`BECOME_PUBLIC_DEMO=1`)**: Visitors open the fixed public URL directly without an invite code; the server automatically mints a signed `HttpOnly` `guest-<16hex>` cookie per browser (strictly isolating each visitor's SQLite explorations/footprints), locks Settings server-side, and enforces the shared daily call ceiling.
+  2. **OpenRouter Structured Adapter**: When `OPENROUTER_API_KEY` is configured, `lever-model.ts` calls `https://openrouter.ai/api/v1/chat/completions` (`OPENROUTER_MODEL`, default `minimax/minimax-m4`) with `zodResponseFormat` + strict Zod validation; local OpenAI Responses API remains untouched when `OPENROUTER_API_KEY` is absent.
+  3. **Official Pure HTTPS Zhihu Transport**: Automatically calls `https://developer.zhihu.com/api/v1/*` with `Authorization: Bearer` + `X-Request-Timestamp` whenever `ZHIHU_TRANSPORT=http` or `zhihu-cli` is absent on the cloud host.
+  4. **DigitalOcean Fixed-URL Updatable Packaging**: `Dockerfile` + `docker-compose.prod.yml` (Next.js + Caddy automatic HTTPS) + persistent `/data` volume + `scripts/deploy-do.sh` (`git pull --ff-only && docker compose up -d --build`) allowing zero-URL-change updates after submission.
+- Impact: tracked in `2026-12-06-011-openrouter-and-digitalocean-public-demo` on `v3/zhihu-lever`; zero product-feature changes to the frozen `88eab53` experience; auto-pushed non-force per `D-044`. Protected branches untouched.

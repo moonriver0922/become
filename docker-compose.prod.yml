@@ -1,0 +1,41 @@
+services:
+  become:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: become-jinshan
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      ZHIHU_TRANSPORT: http
+      BECOME_PUBLIC_DEMO: "1"
+      BECOME_LOCK_SETTINGS: "1"
+      BECOME_DB_PATH: /data/become.sqlite
+      BECOME_USAGE_DB_PATH: /data/become.sqlite
+    volumes:
+      - become_data:/data
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: become-caddy
+    restart: unless-stopped
+    depends_on:
+      - become
+    env_file:
+      - .env.production
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  become_data:
+  caddy_data:
+  caddy_config:

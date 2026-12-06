@@ -1,0 +1,9 @@
+# Fixed HTTPS reverse proxy for DigitalOcean
+# Set PUBLIC_DOMAIN in .env.production (e.g. jinshan.yourdomain.com OR <your-droplet-ip>.sslip.io)
+{$PUBLIC_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy become:3000 {
+		header_up X-Forwarded-Host {host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

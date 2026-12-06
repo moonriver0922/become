@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import type { PackZhihuQuestion } from "../../domain/curriculum";
 import { extractZhihuQuestionUrl, type ZhihuLink } from "../../domain/general";
 import { getAllFinanceNodes } from "../finance-pack";
+import { shouldUseZhihuHttp, zhihuHttpRunner } from "./http-runner";
 
 const execFileAsync = promisify(execFile);
 const DEFAULT_CLI_PATH =
@@ -157,6 +158,9 @@ function seedQuestionsForNode(nodeId?: string): ZhihuLink[] {
 
 const defaultRunner: ZhihuRunner = async (args, env) => {
   const bin = env.ZHIHU_CLI_PATH || DEFAULT_CLI_PATH;
+  if (shouldUseZhihuHttp(env, bin)) {
+    return zhihuHttpRunner(args, env);
+  }
   const { stdout } = await execFileAsync(bin, args, {
     env: env as NodeJS.ProcessEnv,
     timeout: 30000,

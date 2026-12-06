@@ -7,6 +7,7 @@ import type {
   ZhihuDiscoverItem,
   ZhihuHotItem,
 } from "../domain/lever";
+import { shouldUseZhihuHttp, zhihuHttpRunner } from "./zhihu/http-runner";
 import {
   cleanZhihuLinkUrl,
   discoverZhihuQuestions,
@@ -25,6 +26,9 @@ const HOT_CACHE_TTL_MS = 30 * 60 * 1000;
 
 const defaultRunner: ZhihuRunner = async (args, env) => {
   const bin = env.ZHIHU_CLI_PATH || DEFAULT_CLI_PATH;
+  if (shouldUseZhihuHttp(env, bin)) {
+    return zhihuHttpRunner(args, env);
+  }
   const { stdout } = await execFileAsync(bin, args, {
     env: env as NodeJS.ProcessEnv,
     timeout: 30000,

@@ -29,6 +29,8 @@ export type AuthorizedContext = {
   previewMode: boolean;
   settingsLocked: boolean;
   secure: boolean;
+  /** Set when Public Demo mode automatically mints an isolated signed guest cookie */
+  setCookieHeader?: string;
 };
 
 const failedAttempts = new Map<string, number[]>();
@@ -41,11 +43,18 @@ export function isPreviewMode(env: Env = process.env): boolean {
   return Boolean(env.BECOME_INVITE_CODE?.trim());
 }
 
+export function isPublicDemoMode(env: Env = process.env): boolean {
+  return (
+    env.BECOME_PUBLIC_DEMO === "1" || env.BECOME_PUBLIC_DEMO === "true"
+  );
+}
+
 export function isSettingsLocked(env: Env = process.env): boolean {
   return (
     env.BECOME_LOCK_SETTINGS === "1" ||
     env.BECOME_LOCK_SETTINGS === "true" ||
-    isPreviewMode(env)
+    isPreviewMode(env) ||
+    isPublicDemoMode(env)
   );
 }
 
@@ -132,11 +141,13 @@ function matchesAllowedHost(hostname: string, env: Env): boolean {
 export function verifyHostAndOrigin(
   request: Request,
   env: Env = process.env,
-): { effective: URL; secure: boolean; previewMode: boolean } {
+): { effective: URL; secure: boolean; previewMode: boolean; publicDemo: boolean } {
   const preview = isPreviewMode(env);
+  const publicDemo = isPublicDemoMode(env);
+  const remoteAllowed = preview || publicDemo;
   const { url, effective, secure } = effectiveRequestOrigin(request);
 
-  if (!preview) {
+  if (!remoteAllowed) {
     if (
       !LOOPBACK_HOSTS.has(effective.hostname.toLowerCase()) ||
       !LOOPBACK_HOSTS.has(url.hostname.toLowerCase())
@@ -162,12 +173,12 @@ export function verifyHostAndOrigin(
   if (origin && origin !== effective.origin) {
     throw new PreviewAuthError("拒绝跨来源访问。", 403);
   }
-  return { effective, secure, previewMode: preview };
+  return { effective, secure, previewMode: preview, publicDemo };
 }
 
 export function verifyGuestCookie(
   cookieHeader: string | null,
-  inviteCode: string,
+  signingSecret: string,
 ): string | null {
   const raw = parseCookies(cookieHeader)[COOKIE_NAME];
   if (!raw) return null;
@@ -176,16 +187,60 @@ export function verifyGuestCookie(
   const guestId = raw.slice(0, dot);
   const sig = raw.slice(dot + 1);
   if (!GUEST_ID_RE.test(guestId) || !/^[a-f0-9]{64}$/.test(sig)) return null;
-  const expected = signGuestId(guestId, inviteCode);
+  const expected = signGuestId(guestId, signingSecret);
   return safeEqualText(sig, expected) ? guestId : null;
+}
+
+function buildGuestCookieHeader(
+  owner: string,
+  signingSecret: string,
+  secure: boolean,
+  maxAgeSec = 2592000,
+): string {
+  const sig = signGuestId(owner, signingSecret);
+  return [
+    `${COOKIE_NAME}=${owner}.${sig}`,
+    "HttpOnly",
+    "SameSite=Lax",
+    "Path=/",
+    `Max-Age=${maxAgeSec}`,
+    ...(secure ? ["Secure"] : []),
+  ].join("; ");
 }
 
 export function authorizeRequest(
   request: Request,
   env: Env = process.env,
 ): AuthorizedContext {
-  const { secure, previewMode } = verifyHostAndOrigin(request, env);
+  const { secure, previewMode, publicDemo } = verifyHostAndOrigin(request, env);
   const settingsLocked = isSettingsLocked(env);
+
+  // D-050: Zero-password Public Demo mode with automatic per-browser isolated signed guest cookie
+  if (publicDemo && !previewMode) {
+    const signingSecret =
+      env.BECOME_SESSION_SECRET?.trim() || "become-public-demo-session-v1";
+    const existingGuest = verifyGuestCookie(
+      request.headers.get("cookie"),
+      signingSecret,
+    );
+    if (existingGuest) {
+      return {
+        owner: existingGuest,
+        previewMode: false,
+        settingsLocked: true,
+        secure,
+      };
+    }
+    const freshOwner = `guest-${randomBytes(8).toString("hex")}`;
+    return {
+      owner: freshOwner,
+      previewMode: false,
+      settingsLocked: true,
+      secure,
+      setCookieHeader: buildGuestCookieHeader(freshOwner, signingSecret, secure),
+    };
+  }
+
   if (!previewMode) {
     return {
       owner: "local",
