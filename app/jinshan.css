@@ -63,8 +63,8 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Focus visibility for keyboard accessibility */
-.js-root :focus-visible {
+/* Focus visibility for keyboard accessibility (inputs/textareas use custom focus rings) */
+.js-root :focus-visible:not(input):not(textarea) {
   outline: 2px solid var(--js-blue);
   outline-offset: 2px;
 }
@@ -156,6 +156,12 @@ body {
   height: 36px;
   outline: none;
   font-family: inherit;
+}
+
+.js-nav-search input:focus,
+.js-nav-search input:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .js-nav-search input::placeholder {
