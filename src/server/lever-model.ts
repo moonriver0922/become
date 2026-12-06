@@ -303,23 +303,28 @@ async function runOpenRouterStructured<T extends z.ZodType>(
   const rf = zodResponseFormat(schema, `jinshan_${stage}`);
   const systemContent = `${LEVER_SYSTEM_POLICY}\n\nSTAGE: ${stage}\n${instruction}\n\nReturn ONLY a single valid JSON object strictly matching the required schema (no markdown fences, no commentary).`;
   const userContent = JSON.stringify(envelope);
+  const reasoningEffort = env.OPENROUTER_REASONING_EFFORT?.trim() || "low";
+  // minimax/minimax-m4 supports response_format (json_object) & reasoning_effort, NOT structured_outputs (json_schema)
+  const preferJsonObjectDirectly = /^minimax\/minimax-m4\b/i.test(model);
 
   const callCompletion = async (useStrictSchema: boolean) => {
     const schemaHint = useStrictSchema
       ? ""
       : `\n\nJSON Schema (strictly required fields & types):\n${JSON.stringify(rf.json_schema.schema)}`;
+    const body = {
+      model,
+      max_tokens: Math.max(c.maxOutputTokens, 4096),
+      temperature: 0.4,
+      reasoning: { effort: reasoningEffort },
+      messages: [
+        { role: "system" as const, content: systemContent + schemaHint },
+        { role: "user" as const, content: userContent },
+      ],
+      response_format: useStrictSchema ? rf : ({ type: "json_object" } as const),
+    };
     return client.chat.completions
       .create(
-        {
-          model,
-          max_tokens: c.maxOutputTokens,
-          temperature: 0.4,
-          messages: [
-            { role: "system", content: systemContent + schemaHint },
-            { role: "user", content: userContent },
-          ],
-          response_format: useStrictSchema ? rf : { type: "json_object" },
-        },
+        body as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming,
         { signal },
       )
       .catch((error: unknown) => {
@@ -331,14 +336,18 @@ async function runOpenRouterStructured<T extends z.ZodType>(
   };
 
   let completion;
-  try {
-    completion = await callCompletion(true);
-  } catch (err) {
-    const status = (err as { status?: number })?.status;
-    if (status === 400 || status === 422) {
-      completion = await callCompletion(false);
-    } else {
-      throw err;
+  if (preferJsonObjectDirectly) {
+    completion = await callCompletion(false);
+  } else {
+    try {
+      completion = await callCompletion(true);
+    } catch (err) {
+      const status = (err as { status?: number })?.status;
+      if (status === 400 || status === 422) {
+        completion = await callCompletion(false);
+      } else {
+        throw err;
+      }
     }
   }
 
