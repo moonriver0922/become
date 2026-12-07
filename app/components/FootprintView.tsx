@@ -57,7 +57,9 @@ export function explorationStage(exp: LeverExploration): MountainStage {
   if (exp.independentAttempts.length > 0) return "chushan";
   const tried = (exp.inlineTries || []).some((t) => Boolean(t.completedAt));
   const revised = (exp.thoughtRevisions || []).length >= 2;
-  if (tried || revised) return "jinshan";
+  const hasTrail =
+    Boolean(latestThoughtText(exp)) && (exp.answerComparisons || []).length > 0;
+  if (tried || revised || hasTrail) return "jinshan";
   return "kanshan";
 }
 
@@ -138,9 +140,11 @@ export default function FootprintView({
     return counts;
   }, [explorations]);
 
-  // Build chronological anti-collision mountain trajectory (oldest left -> newest right, up to 12 peaks)
+  // Build chronological anti-collision mountain trajectory (createdAt ASC so parent -> child arcs always flow left-to-right!)
   const peaks: FootprintPeak[] = useMemo(() => {
-    const ordered = [...explorations].slice(0, 12).reverse();
+    const ordered = [...explorations]
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .slice(-12);
     if (ordered.length === 0) return [];
     const startX = ordered.length === 1 ? 360 : 72;
     const endX = ordered.length === 1 ? 360 : 648;
@@ -205,10 +209,12 @@ export default function FootprintView({
     setKeyword("");
     setFocusedId(id);
     requestAnimationFrame(() => {
-      const el = cardRefs.current.get(id);
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
+      requestAnimationFrame(() => {
+        const el = cardRefs.current.get(id);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      });
     });
     setTimeout(() => {
       setFocusedId((cur) => (cur === id ? null : cur));

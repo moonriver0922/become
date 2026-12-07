@@ -159,3 +159,35 @@
 ### Handoff
 - Strictly committed ONLY on `v5/jinshan-zero-tradeoff-100x` (`main`, `v3/zhihu-lever`, `v4/jinshan-100x` untouched at `c7ba8a1`; zero remote push or deploy). Local production server restarted on `http://127.0.0.1:3000` for immediate owner verification.
 - **Status**: `awaiting_acceptance` (`2026-12-07-003-zero-tradeoff-100x-quality`).
+
+---
+
+## R005 — Exhaustive Live Real-API Click-Strategy Audit (36/36 Live Checks) & Edge-Case Hardening on `v5/jinshan-zero-tradeoff-100x`
+
+### Start and Context
+- Time started: `2026-12-07 22:36 HKT`
+- Trigger: Owner requested an exhaustive end-to-end test of every clicking strategy and flow path from scratch (`"全部从头试一遍，所有可能的点击策略，流程走向，确保不会出现问题"`).
+- Spec baseline: `v5`.
+
+### Real Defects Caught by Combined Code Walkthrough + First Live Real-API Browser Pass & Fixed
+1. **Silent Error Swallowing in `InlineTryBox.tsx`**: When `prepare_inline_try` failed (`!loading && !item && error`), `if (!item) return null` hid the error with zero retry button. Added an inline error card with `"重新生成推演卡片"` (`onRetryPrepare`) wired in both `MountainTrailStage.tsx` and `QuestionStreamPage.tsx`.
+2. **300ms Frozen Trail Stutter on Thought Revision & 1-Frame Flash on Chushan Branch B**: Switched `hasActiveTrail` (`!isStreamingComparisons`) and `ThinkingSteps` to engage immediately on Frame 0 whenever `savingThought || retryingComparisons || autoStartingTrail` (backed by `autoStartingTrailId` state in `JinshanWorkspace.tsx`).
+3. **Selection `"追问这句"` Blocked While `InlineTryBox` Open + Cross-Card `followupError` Bleed**: Passed `followupPrefill` into `InlineTryBox` (closing an uncompleted `InlineTryBox` when `"追问这句"` is clicked) and scoped `followupError` by `{ url, message }`.
+4. **Unhandled Rejection on `onLoadMoreAnswers`, Lingering Search Panel on Free Question, & Pasted App-Share Title**: Added `catch` handling to `onLoadMoreAnswers`, cleared `searchRes`/`queryInput` on `"直接按「...」进入"`, and passed full `q` as `questionTitle` so pasted Zhihu App share strings show clean titles on Frame 0.
+5. **Bright vs Misty Summit Candidate Badge Parity & Stale `"回到顶部"` Copy**: Unified Bright and Misty Summit Chushan candidates to display the same green `"已试答"` pill + completion subtitle + `"查看我的试答 →"`; replaced `"回到顶部"` in the 3-turn follow-up limit with `"不妨在「我的想法」里用自己的话消化成新的判断。"` + clickable `"去修订想法"` button (`DiscrepancyFollowupBox.tsx`, `src/server/lever-app.ts`).
+6. **Footprint Causal Skyline Order, `已进山` Stage Accuracy & Mobile Sticky Ridge Readability**: Sorted Footprint skyline peaks by `createdAt ASC` so parent mountains always sit left of follow-up children (golden lineage arcs flow forward left→right); classified explorations with a saved thought + unfolded trail (`answerComparisons.length > 0`) as `已进山` (`jinshan`) instead of `看山中`; used double-rAF scroll after clearing Footprint filters; raised `.js-sticky-ridge-bar` frosted opacity to `0.985` eliminating scrolled text bleed on `390px` mobile.
+
+### Verification Evidence (`2026-12-07 22:58 HKT`)
+- `PATH="/opt/homebrew/bin:$PATH" npm run typecheck` — exited `0` (`tsc --noEmit`).
+- `PATH="/opt/homebrew/bin:$PATH" npm test` — exited `0`, **`196 / 196` passing** (`5` suites, `0` failed).
+- `PATH="/opt/homebrew/bin:$PATH" npm run build` (`next build && node scripts/check-build.mjs`) — exited `0`.
+- `bash -n scripts/deploy-do.sh scripts/setup-digitalocean.sh` — exited `0`.
+- **Offline Deterministic Browser QA (`qa-v5-browser.mjs`, `task-1545`)** — exited `0` (`0` console errors, `0` page errors, `0` overflow across Desktop `1440×900` & Mobile `390×844`).
+- **Exhaustive 15-Stage Live Real-API Headless Chrome Audit (`qa-v5-all-flows-live.mjs`, isolated SQLite + real `.env.local` Zhihu API & live LLM SSE streaming, `task-1553`)** — exited `0`:
+  - **`36 / 36` live checks PASSED, `0` bugs, `0` console errors, `0` page errors, `0` HTTP `>=400` failures, `0` horizontal overflow**:
+    - Live Zhihu Hot List (`10/10` cards zero truncation) → Discover + 6 topic pills → Search + `/` + `Esc` → Hot List #1 clean detail + posture chip + draft reload persistence → Live SSE thought submit (`459` 40ms samples, `0` split drops, 8 nodes, 2 spotlights) → Trail↔Answer sync (`当前对照`) → P0-1 spoiler-free `InlineTryBox` + scroll-spy pause protection + keyboard `2`+`Enter` submit + `2` counterfactuals → Live universal Socratic follow-up → Summit scroll-spy pause + in-place Summit thought editor + live SSE re-compare (`457` 40ms samples, `0` split drops, restored to Bright Summit `☀出山`) → Live Chushan discovery (`2` candidates) + spoiler-free check + independent attempt (`2` verbatim marks) + community reveal (`5` real answers) → **Branch A** `"顺着这题继续进山"` (preserved thought + auto-unfolded 7-node Split-Screen trail) → Mid-stream `"停止等待"` cancel + calm blue `"铺开进山步道"` card + successful resume → **Branch B** unrevealed `"顺着这题继续进山"` (preserved thought + auto-fetched 4 live answers + auto-unfolded 6-node Split-Screen trail) → **Branch C** repeat `"顺着这题继续进山"` idempotent reuse (`0` duplicate rows) → Footprint chronological left→right skyline (`leftPct: 10, 50, 90`, `2` golden arcs, stages `["已进山","已出山","已进山"]`, 2-step delete cancel) → Pasted Zhihu App share URL 1-click direct jump → Free question entry → `⌘K` + `history.back` auto-close → Settings → Mobile `390×844` Sticky Mini Ridge Bar (`sw: 390 === iw: 390`).
+  - Visually inspected live screenshots saved under `evidence/`: `live-footprint-causal-skyline.png`, `live-mobile-sticky-clean.png`.
+
+### Handoff
+- Strictly committed ONLY on `v5/jinshan-zero-tradeoff-100x` (`main`, `v3/zhihu-lever`, `v4/jinshan-100x` untouched at `c7ba8a1`; zero remote push or deploy). Local production server restarted on `http://127.0.0.1:3000`.
+- **Status**: `awaiting_acceptance` (`2026-12-07-003-zero-tradeoff-100x-quality`).

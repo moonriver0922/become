@@ -173,3 +173,28 @@ Owner's live local trial surfaced three critical consistency gaps plus a request
 - **AC-10 (Clean Truncation, Zero-Bounce, Chushan Continuation & Cancel Recovery)**:
   - Unit tests verify `cleanQuestionDetailDisplay` removes `[图片]` and trims Zhihu mid-word cutoffs, `foldAtSentenceBoundary` folds long answers cleanly, and `start_question` with `initialThought` + `parentId` preserves the user's Chushan answer in `thoughtRevisions` AND reuses parent `chushanRevealedAnswers` cleanly.
   - Live Headless Chrome QA verifies: (a) clean complete-sentence question detail with zero `[图片]` or mid-word `…`, (b) clicking `"修改我的想法"` directly on bright Summit opens an inline editor inside the Summit card, (c) triggering re-comparison keeps `.js-split-left` & `.js-split-right` locked side by side with `0` layout bounce, (d) clicking `"顺着这题继续进山"` carries the user's Chushan answer into the new mountain's 「我的想法」 without losing it, and `0` console/page errors & `0` horizontal overflow.
+
+---
+
+## 8. R005 Expansion (`v5` — Exhaustive End-to-End Live Click-Strategy Audit & Remaining Edge-Case Closure)
+
+Per owner's explicit request (`"全部从头试一遍，所有可能的点击策略，流程走向，确保不会出现问题"`), executed a full 12-stage live real-API Headless Chrome click-strategy audit plus line-by-line component audit, uncovering and closing 9 concrete subtle edge cases:
+
+1. **InlineTryBox Failed-Preparation Recovery (`InlineTryBox.tsx`, `MountainTrailStage.tsx`, `QuestionStreamPage.tsx`)**:
+   - Previously `if (!item) return null` silently swallowed `prepare_inline_try` failures; render an inline error card with the honest message and a `"重新生成推演卡片"` retry button (`onRetryPrepare`).
+2. **0ms Instant Streaming Transition on Thought Revision & Chushan Branch B (`QuestionStreamPage.tsx`, `JinshanWorkspace.tsx`)**:
+   - Suppress the stale trail (`!isStreamingComparisons`) and show `ThinkingSteps` on Frame 0 whenever `savingThought || retryingComparisons || autoStartingTrail` so editing a thought never leaves a 300ms frozen trail before switching to loading, and Chushan Branch B (continuing without revealing answers first) never flickers the `"铺开进山步道"` banner for 1 frame before SSE starts.
+3. **Selection `"追问这句"` Works While `InlineTryBox` Is Open & Per-Card `followupError` Isolation (`InlineTryBox.tsx`, `QuestionStreamPage.tsx`)**:
+   - Pass `followupPrefill` down into `InlineTryBox` (and close an uncompleted `InlineTryBox` on `"追问这句"` click so the prefilled follow-up box opens immediately); scope `followupError` by `{ url, message }` so an error on Answer #1 never bleeds into Answer #2.
+4. **Error-Guarded `onLoadMoreAnswers`, Clean Free-Question Search Exit & Frame-0 Pasted App-Share Title (`JinshanWorkspace.tsx`)**:
+   - Add `catch` handling on `onLoadMoreAnswers` (eliminating unhandled promise rejections); clear `searchRes` & `queryInput` when clicking `"直接按「...」进入"`; pass full `q` as `questionTitle` on pasted Zhihu App share strings so `start_question` extracts the real title on Frame 0.
+5. **Bright & Misty Summit Candidate Parity + Split-Screen-Consistent 3-Turn Copy (`MountainTrailStage.tsx`, `DiscrepancyFollowupBox.tsx`, `lever-app.ts`)**:
+   - Unify Bright Summit and Misty Summit Chushan candidate cards so BOTH display the exact same green `"已试答"` pill + completion subtitle + `"查看我的试答 →"` button; replace leftover `"回到顶部"` copy in 3-turn follow-up cap with split-screen-consistent `"不妨在「我的想法」里用自己的话消化成新的判断。"` + clickable `"去修订想法"` action.
+6. **Footprint Causal Skyline Ordering, Accurate `已进山` Stage & Double-rAF Filter Scroll (`FootprintView.tsx`, `JinshanWorkspace.tsx`)**:
+   - Order Footprint skyline peaks chronologically by `createdAt ASC` so parent mountains ALWAYS sit left of their Chushan children (arcs always flow forward left→right); mark explorations with a saved thought + unfolded trail (`answerComparisons.length > 0`) cleanly as `已进山` (`jinshan`) rather than `看山中`; use double `requestAnimationFrame` in `scrollToFootprint` after resetting active filters.
+7. **Mobile Sticky Mini Ridge Bar Readability (`app/jinshan.css`)**:
+   - Raise `.js-sticky-ridge-bar` background opacity to `rgba(255, 255, 255, 0.96)` (`backdrop-filter: blur(16px)`) eliminating scrolled-behind text bleed on `390px` mobile.
+
+### Additional R005 Acceptance Criteria
+- **AC-11 (Exhaustive Live Real-API + Offline Click-Strategy Verification)**:
+  - `npm run typecheck`, `npm test` (`196/196+`), `npm run build` (`check-build.mjs`), `bash -n`, offline deterministic `qa-v5-browser.mjs`, AND the complete 12-stage live real-API Headless Chrome audit (`qa-v5-all-flows-live.mjs`: live Hot List zero-truncation across all 10 cards, Discover + topic pills, Search + `/` + `Esc` + URL paste + free question, Question detail + draft reload, Live SSE stream + 40ms-sampled zero split-bounce, Trail sync + Scroll-Spy + P0-1 InlineTry keyboard submit + Counterfactuals + Follow-up + Selection bar, Summit in-place edit + 40ms-sampled zero split-bounce, Chushan discovery + spoiler-free submit + Branch A reveal→continue auto-trail + Mid-stream cancel `"停止等待"` & `"铺开进山步道"` resume + Branch B unrevealed continue auto-fetch & auto-trail + repeat-click idempotency, Footprint lineage arcs & chronological order & 2-step delete, `⌘K` + `history.back` auto-close, Settings, and Mobile `390px` Sticky Mini Ridge Bar) ALL pass with **`0` bugs, `0` console errors, `0` page errors, `0` HTTP >=400 failures, and `0` horizontal overflow**, with visually inspected live screenshots.

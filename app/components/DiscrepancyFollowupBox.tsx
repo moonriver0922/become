@@ -209,9 +209,21 @@ export default function DiscrepancyFollowupBox({
           {error && <p className="js-error">{error}</p>}
         </form>
       ) : (
-        <p className="js-muted" style={{ fontSize: 12.5, margin: 0 }}>
-          已追问完 3 轮，回到顶部用你自己的话消化成新的判断吧。
-        </p>
+        <div className="js-row" style={{ justifyContent: "space-between", gap: 8 }}>
+          <p className="js-muted" style={{ fontSize: 12.5, margin: 0 }}>
+            已追问完 3 轮，不妨在「我的想法」里用自己的话消化成新的判断。
+          </p>
+          {onOpenThoughtEditor && (
+            <button
+              type="button"
+              className="js-text-btn"
+              style={{ fontSize: 12.5, flexShrink: 0 }}
+              onClick={() => onOpenThoughtEditor(null)}
+            >
+              去修订想法
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

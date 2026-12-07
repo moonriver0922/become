@@ -1169,6 +1169,16 @@ export default function MountainTrailStage({
                       followupError={followupError}
                       enableShortcuts={enableTryShortcuts}
                       onClose={() => setStageTryOpenUrl(null)}
+                      onRetryPrepare={() => {
+                        setLocalTryError("");
+                        void onPrepareTry(activeStop.answer.url).catch((err) => {
+                          setLocalTryError(
+                            err instanceof Error
+                              ? err.message
+                              : "暂时无法生成小验证，请重试。",
+                          );
+                        });
+                      }}
                       onSubmitPredict={async (selectedId) => {
                         setLocalTryError("");
                         try {
@@ -1402,7 +1412,17 @@ export default function MountainTrailStage({
                         return (
                           <div key={cand.url} className="js-cand-row">
                             <div className="js-cand-info">
-                              <h3>{cand.title}</h3>
+                              <h3>
+                                {cand.title}
+                                {done && (
+                                  <span
+                                    className="js-badge js-badge-green"
+                                    style={{ marginLeft: 8, verticalAlign: "1px" }}
+                                  >
+                                    已试答
+                                  </span>
+                                )}
+                              </h3>
                               {done && (
                                 <p>
                                   {done.assistedByHint

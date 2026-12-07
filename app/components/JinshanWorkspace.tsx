@@ -94,6 +94,9 @@ export default function JinshanWorkspace() {
   const [loadingMoreId, setLoadingMoreId] = useState<string | null>(null);
   const [savingThought, setSavingThought] = useState(false);
   const [retryingComparisons, setRetryingComparisons] = useState(false);
+  const [autoStartingTrailId, setAutoStartingTrailId] = useState<string | null>(
+    null,
+  );
   const [streamComparisons, setStreamComparisons] = useState<AnswerComparison[]>([]);
   const [streamStatusLabel, setStreamStatusLabel] = useState<string | null>(null);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -301,12 +304,14 @@ export default function JinshanWorkspace() {
 
   const cancelCompareStream = useCallback(() => {
     pendingAutoCompareIdRef.current = null;
+    setAutoStartingTrailId(null);
     compareAbortRef.current?.abort();
   }, []);
 
   const triggerRetryCompare = useCallback(
     async (id: string) => {
       setRetryingComparisons(true);
+      setAutoStartingTrailId((cur) => (cur === id ? null : cur));
       setError("");
       try {
         await runCompareStream({
@@ -361,9 +366,13 @@ export default function JinshanWorkspace() {
           !res.exploration.comparisonsError
         ) {
           void triggerRetryCompare(targetId);
+        } else {
+          setAutoStartingTrailId((cur) => (cur === targetId ? null : cur));
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        setAutoStartingTrailId((cur) => (cur === targetId ? null : cur));
+      })
       .finally(() => {
         if (!ctrl.signal.aborted) {
           setLoadingAnswersId((cur) => (cur === targetId ? null : cur));
@@ -551,6 +560,7 @@ export default function JinshanWorkspace() {
 
   function navigateHome() {
     pendingAutoCompareIdRef.current = null;
+    setAutoStartingTrailId(null);
     answersAbortRef.current?.abort();
     setLoadingAnswersId(null);
     compareAbortRef.current?.abort();
@@ -566,6 +576,7 @@ export default function JinshanWorkspace() {
   function leaveHomeTo(next: ViewState) {
     if (view.name === "question" && (next.name !== "question" || next.id !== view.id)) {
       pendingAutoCompareIdRef.current = null;
+      setAutoStartingTrailId(null);
       answersAbortRef.current?.abort();
       setLoadingAnswersId(null);
       compareAbortRef.current?.abort();
@@ -608,7 +619,7 @@ export default function JinshanWorkspace() {
       setQueryInput("");
       setSearchRes(null);
       await handleOpenQuestion({
-        questionTitle: pastedZhihuUrl,
+        questionTitle: q,
         questionUrl: pastedZhihuUrl,
         questionSource: "zhihu_url",
       });
@@ -715,6 +726,7 @@ export default function JinshanWorkspace() {
           void triggerRetryCompare(exp.id);
         } else if (exp.zhihuAnswersMode === "pending") {
           pendingAutoCompareIdRef.current = exp.id;
+          setAutoStartingTrailId(exp.id);
         }
       }
     } catch (err) {
@@ -867,17 +879,25 @@ export default function JinshanWorkspace() {
     const existing = exploredByUrl.get(url);
     if (!existing) return null;
     const st = explorationStage(existing);
-    const label = st === "chushan" ? "已出山" : st === "jinshan" ? "已进山" : "已留想法";
+    const label =
+      st === "chushan"
+        ? "已出山"
+        : st === "jinshan"
+          ? "已进山"
+          : latestThoughtText(existing)
+            ? "已留想法"
+            : "看过";
     return <span className={`js-stage-chip is-${st}`}>{label}</span>;
   }
 
-  // D-053 R004 Lockstep Zero-Bounce: stays split during editing, streaming, retry & comparisons (never collapses!)
+  // D-053 R004/R005 Lockstep Zero-Bounce: stays split during editing, streaming, retry & comparisons (never collapses!)
   const isSplitQuestion =
     view.name === "question" &&
     Boolean(activeExploration) &&
     (Boolean(latestThoughtText(activeExploration!)) ||
       savingThought ||
-      retryingComparisons) &&
+      retryingComparisons ||
+      autoStartingTrailId === activeExploration!.id) &&
     activeExploration!.zhihuAnswers.length > 0;
 
   return (
@@ -1073,12 +1093,15 @@ export default function JinshanWorkspace() {
                           type="button"
                           className="js-btn js-btn-soft"
                           style={{ minHeight: 34, padding: "0 12px", fontSize: 13.5 }}
-                          onClick={() =>
+                          onClick={() => {
+                            const freeQ = searchRes.query;
+                            setSearchRes(null);
+                            setQueryInput("");
                             void handleOpenQuestion({
-                              questionTitle: searchRes.query,
+                              questionTitle: freeQ,
                               questionSource: "user_question",
-                            })
-                          }
+                            });
+                          }}
                         >
                           直接按「{searchRes.query.slice(0, 14)}
                           {searchRes.query.length > 14 ? "…" : ""}」进入
@@ -1459,6 +1482,7 @@ export default function JinshanWorkspace() {
             loadingMoreAnswers={loadingMoreId === activeExploration.id}
             savingThought={savingThought}
             retryingComparisons={retryingComparisons}
+            autoStartingTrail={autoStartingTrailId === activeExploration.id}
             streamComparisons={streamComparisons}
             streamStatusLabel={streamStatusLabel}
             onCancelCompare={cancelCompareStream}
@@ -1470,12 +1494,19 @@ export default function JinshanWorkspace() {
             onBack={navigateHome}
             onLoadMoreAnswers={async () => {
               setLoadingMoreId(activeExploration.id);
+              setError("");
               try {
                 await postAction({
                   type: "fetch_answers",
                   id: activeExploration.id,
                   loadMore: true,
                 });
+              } catch (err) {
+                setError(
+                  err instanceof Error
+                    ? err.message
+                    : "加载更多回答暂未完成，请重试。",
+                );
               } finally {
                 setLoadingMoreId(null);
               }

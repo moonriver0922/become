@@ -1943,7 +1943,7 @@ export async function leverAction(
     const prevTurns = exp.discrepancyFollowups?.[targetAnswer.url] || [];
     if (prevTurns.length >= MAX_FOLLOWUPS_PER_ANSWER) {
       throw Error(
-        `这条分歧的追问已达到 ${MAX_FOLLOWUPS_PER_ANSWER} 轮上限，回到顶部用自己的话修订想法吧。`,
+        `这条分歧的追问已达到 ${MAX_FOLLOWUPS_PER_ANSWER} 轮上限，不妨在「我的想法」里用自己的话修订想法。`,
       );
     }
     if (!gateway.answerDiscrepancyFollowup) {

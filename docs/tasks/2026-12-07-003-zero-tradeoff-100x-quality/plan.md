@@ -82,3 +82,14 @@
 17. **[Completed] Module 17 — R004 Tests, Build Gate, Live Chrome Visual QA, Commit & Local Server Restart**:
     - Added R004 unit & integration tests to `tests/jinshan-v5-zero-tradeoff.test.ts` (`196/196` passing).
     - Verified `npm run typecheck`, `npm test`, `npm run build` (`check-build.mjs`), `bash -n`, and extended Headless Chrome QA (`desktop-question-trail.png`, `desktop-summit-inline-edit.png`, `desktop-chushan-continue.png`, `mobile-question.png`, `0` console/page errors, `0` overflow), committed cleanly on `v5/jinshan-zero-tradeoff-100x`, and restarted `http://127.0.0.1:3000`.
+
+## R005 Execution Steps (`v5` — Exhaustive Live Click-Strategy Audit & Remaining Edge-Case Closure)
+
+18. **[Completed] Module 18 — Error-Recovery, 0ms Streaming Transition & Selection/Follow-Up Hardening (`InlineTryBox.tsx`, `QuestionStreamPage.tsx`, `MountainTrailStage.tsx`, `DiscrepancyFollowupBox.tsx`, `JinshanWorkspace.tsx`, `lever-app.ts`)**:
+    - Rendered recoverable inline error + `"重新生成推演卡片"` retry in `InlineTryBox` when `!item && error`; forwarded `followupPrefill` to nested `DiscrepancyFollowupBox` and scoped `followupError` per answer URL.
+    - Transitioned straight into `ThinkingSteps` on Frame 0 whenever `savingThought || retryingComparisons || autoStartingTrail` (tracking `autoStartingTrailId` in `JinshanWorkspace.tsx`).
+    - Added `catch` handling to `onLoadMoreAnswers`, cleared search overlay on free-question launch, preserved Zhihu App share title on pasted URL launch, unified Bright/Misty Summit `"已试答"` badges, and updated 3-turn follow-up copy away from `"回到顶部"`.
+19. **[Completed] Module 19 — Footprint Causal Skyline Order, `已进山` Stage Accuracy & Mobile Sticky Bar Opacity (`FootprintView.tsx`, `JinshanWorkspace.tsx`, `app/jinshan.css`)**:
+    - Sorted Footprint skyline peaks by `createdAt ASC`, marked thought + unfolded trail explorations as `jinshan` (`已进山`), used double-rAF scroll after filter reset, and raised `.js-sticky-ridge-bar` frosted opacity to `0.985`.
+20. **[Completed] Module 20 — Full Automated Suite + Re-Run 15-Stage Live Real-API Chrome Audit + Visual Inspection + Commit & Server Restart**:
+    - Stopped local daemon, verified `npm run typecheck`, `npm test` (`196/196`), `npm run build` (`check-build.mjs`), `bash -n`, offline `qa-v5-browser.mjs`, AND the complete 15-stage live real-API Headless Chrome audit (`qa-v5-all-flows-live.mjs`: **`36/36` live checks passed, `0` bugs, `0` console errors, `0` page errors, `0` HTTP `>=400` failures, `0` overflow**), visually inspected live screenshots, committed strictly on `v5/jinshan-zero-tradeoff-100x`, and restarted `http://127.0.0.1:3000`.

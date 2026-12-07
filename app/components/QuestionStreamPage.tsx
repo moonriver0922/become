@@ -52,6 +52,7 @@ type Props = {
   loadingMoreAnswers: boolean;
   savingThought: boolean;
   retryingComparisons: boolean;
+  autoStartingTrail?: boolean;
   /** D-053 Leap 1: Real-time SSE streamed comparisons arriving while M4 is still running */
   streamComparisons?: AnswerComparison[];
   streamStatusLabel?: string | null;
@@ -103,6 +104,7 @@ export default function QuestionStreamPage({
   loadingMoreAnswers,
   savingThought,
   retryingComparisons,
+  autoStartingTrail = false,
   streamComparisons = [],
   streamStatusLabel = null,
   onCancelCompare,
@@ -134,7 +136,10 @@ export default function QuestionStreamPage({
   const [showRevisions, setShowRevisions] = useState(false);
   const [openTryUrl, setOpenTryUrl] = useState<string | null>(null);
   const [tryError, setTryError] = useState("");
-  const [followupError, setFollowupError] = useState("");
+  const [followupError, setFollowupError] = useState<{
+    url: string;
+    message: string;
+  } | null>(null);
   const [copiedThought, setCopiedThought] = useState(false);
   const [detailExpanded, setDetailExpanded] = useState(false);
   const [expandedAnswerUrls, setExpandedAnswerUrls] = useState<Record<string, boolean>>({});
@@ -181,7 +186,7 @@ export default function QuestionStreamPage({
     setHighlightedAnswerUrl(null);
     setReflectionCue(null);
     setAnswerFilter("all");
-    setFollowupError("");
+    setFollowupError(null);
     setSelectionQuote(null);
     setFollowupPrefillByUrl({});
     setActiveTrailStop(null);
@@ -217,10 +222,12 @@ export default function QuestionStreamPage({
   const revisions = exploration.thoughtRevisions || [];
   const thoughtVersion = revisions.length;
   const committedComparisons = exploration.answerComparisons || [];
-  const isStreamingComparisons = savingThought || retryingComparisons;
-  // Live progressive SSE comparisons light up answer cards immediately while M4 streams
+  const isStreamingComparisons =
+    savingThought || retryingComparisons || autoStartingTrail;
+  // Live progressive SSE comparisons light up answer cards immediately while M4 streams;
+  // switching immediately on Frame 0 avoids a frozen stale trail during thought revisions.
   const comparisons =
-    committedComparisons.length > 0
+    !isStreamingComparisons && committedComparisons.length > 0
       ? committedComparisons
       : isStreamingComparisons
         ? streamComparisons
@@ -246,7 +253,9 @@ export default function QuestionStreamPage({
     (Boolean(displayedThought) || isStreamingComparisons) &&
     exploration.zhihuAnswers.length > 0;
   const hasActiveTrail =
-    Boolean(displayedThought) && committedComparisons.length > 0;
+    Boolean(displayedThought) &&
+    committedComparisons.length > 0 &&
+    !isStreamingComparisons;
 
   // Ordered stop metadata shared by Mobile Sticky Mini Ridge Bar
   const trailStopsMeta = useMemo(() => {
@@ -1046,7 +1055,7 @@ export default function QuestionStreamPage({
         )}
 
       {/* Live Stepped + Streaming Progress while Mountain Trail is preparing right after thought save */}
-      {isStreamingComparisons && committedComparisons.length === 0 && (
+      {isStreamingComparisons && (
         <section className="js-card js-trail-loading" aria-busy="true">
           <ThinkingSteps
             steps={COMPARE_STEPS}
@@ -1287,6 +1296,9 @@ export default function QuestionStreamPage({
                           className="js-selection-btn is-primary"
                           onClick={() => {
                             const q = selectionQuote.quote.slice(0, 56);
+                            if (openTryUrl === ans.url && !isTried) {
+                              setOpenTryUrl(null);
+                            }
                             setFollowupPrefillByUrl((prev) => ({
                               ...prev,
                               [ans.url]: {
@@ -1396,8 +1408,21 @@ export default function QuestionStreamPage({
                     error={tryError}
                     followupTurns={followupsMap[ans.url] || []}
                     followupBusy={askingFollowupUrl === ans.url}
-                    followupError={followupError}
+                    followupError={
+                      followupError?.url === ans.url ? followupError.message : ""
+                    }
+                    followupPrefill={followupPrefillByUrl[ans.url] || null}
                     onClose={() => setOpenTryUrl(null)}
+                    onRetryPrepare={() => {
+                      setTryError("");
+                      void onPrepareTry(ans.url).catch((err) => {
+                        setTryError(
+                          err instanceof Error
+                            ? err.message
+                            : "暂时无法生成小验证，请重试。",
+                        );
+                      });
+                    }}
                     onSubmitPredict={async (selectedId) => {
                       setTryError("");
                       try {
@@ -1419,13 +1444,15 @@ export default function QuestionStreamPage({
                       }
                     }}
                     onAskFollowup={async (q) => {
-                      setFollowupError("");
+                      setFollowupError(null);
                       try {
                         await onAskFollowup(ans.url, q);
                       } catch (err) {
-                        setFollowupError(
-                          err instanceof Error ? err.message : "追问暂未完成，请重试。",
-                        );
+                        setFollowupError({
+                          url: ans.url,
+                          message:
+                            err instanceof Error ? err.message : "追问暂未完成，请重试。",
+                        });
                         throw err;
                       }
                     }}
@@ -1438,7 +1465,9 @@ export default function QuestionStreamPage({
                   <DiscrepancyFollowupBox
                     turns={followupsMap[ans.url] || []}
                     busy={askingFollowupUrl === ans.url}
-                    error={followupError}
+                    error={
+                      followupError?.url === ans.url ? followupError.message : ""
+                    }
                     angleTag={cmp?.angleTag}
                     triggerLabel={
                       cmp?.angleTag
@@ -1447,13 +1476,15 @@ export default function QuestionStreamPage({
                     }
                     prefillRequest={followupPrefillByUrl[ans.url] || null}
                     onAsk={async (q) => {
-                      setFollowupError("");
+                      setFollowupError(null);
                       try {
                         await onAskFollowup(ans.url, q);
                       } catch (err) {
-                        setFollowupError(
-                          err instanceof Error ? err.message : "追问暂未完成，请重试。",
-                        );
+                        setFollowupError({
+                          url: ans.url,
+                          message:
+                            err instanceof Error ? err.message : "追问暂未完成，请重试。",
+                        });
                         throw err;
                       }
                     }}

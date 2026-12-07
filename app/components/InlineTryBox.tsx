@@ -16,8 +16,10 @@ type Props = {
   followupTurns?: DiscrepancyFollowupTurn[];
   followupBusy?: boolean;
   followupError?: string;
+  followupPrefill?: { text: string; seq: number } | null;
   enableShortcuts?: boolean;
   onClose: () => void;
+  onRetryPrepare?: () => void;
   onSubmitPredict: (selectedId: string) => Promise<void>;
   onSubmitRewrite: (rewriteText: string) => Promise<void>;
   onAskFollowup?: (question: string) => Promise<void>;
@@ -63,8 +65,10 @@ export default function InlineTryBox({
   followupTurns = [],
   followupBusy = false,
   followupError = "",
+  followupPrefill = null,
   enableShortcuts = true,
   onClose,
+  onRetryPrepare,
   onSubmitPredict,
   onSubmitRewrite,
   onAskFollowup,
@@ -130,7 +134,34 @@ export default function InlineTryBox({
     );
   }
 
-  if (!item) return null;
+  if (!item) {
+    if (!error) return null;
+    return (
+      <div className="js-try-box" role="alert" aria-live="polite">
+        <div className="js-try-head">
+          <span className="js-try-tag">进山试一下</span>
+          <button type="button" className="js-text-btn" onClick={onClose}>
+            收起
+          </button>
+        </div>
+        <p className="js-error" style={{ margin: "2px 0 8px" }}>
+          {error}
+        </p>
+        {onRetryPrepare && (
+          <div className="js-row">
+            <button
+              type="button"
+              className="js-btn js-btn-soft"
+              style={{ minHeight: 34, padding: "0 14px", fontSize: 13.5 }}
+              onClick={onRetryPrepare}
+            >
+              重新生成推演卡片
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const counterfactualEntries =
     isDone &&
@@ -374,6 +405,7 @@ export default function InlineTryBox({
               busy={followupBusy}
               error={followupError}
               angleTag={item.sourceAngleTag}
+              prefillRequest={followupPrefill}
               onAsk={onAskFollowup}
               onOpenThoughtEditor={onUpdateMyThought}
             />
