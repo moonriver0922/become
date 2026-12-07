@@ -63,3 +63,10 @@
 - Temporary QA SQLite directory `.data/qa-v4` removed after verification; `.data/become.sqlite` untouched.
 - Hardware microphone capture in `VoiceThoughtButton` remains pending owner device check (reuses previously verified `VoiceRecorder` & `/api/transcribe` suite).
 - Task status set to `awaiting_acceptance` in [docs/tasks/README.md](../README.md).
+
+## R002 — Owner Acceptance, Fast-Forward Merge & Non-Force Push
+
+- Time: `2026-12-07 10:20 HKT`
+- Acceptance source: Explicit owner approval in chat on `2026-12-07` (`"我觉得可以，提交合并吧"`).
+- Status updated to `accepted` in [docs/tasks/README.md](../README.md).
+- Action: Fast-forward merge `v4/jinshan-100x` into `v3/zhihu-lever` and `main`, verify tests/typecheck/outgoing-history hygiene, and push non-force to `origin` (`v3/zhihu-lever` & `main`). Protected V2 branches (`v2/finance-alpha`, `v2/self-complete-ux`) remain untouched.
