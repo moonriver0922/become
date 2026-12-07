@@ -73,6 +73,7 @@ export default function ChushanChallenge({
   const [polishText, setPolishText] = useState(existingAttempt?.userAnswer || "");
   const [revealError, setRevealError] = useState("");
   const [continuing, setContinuing] = useState(false);
+  const [expandedRevealUrls, setExpandedRevealUrls] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (initialHintOpened || existingAttempt?.assistedByHint) {
@@ -111,10 +112,15 @@ export default function ChushanChallenge({
   async function handleSubmit() {
     const clean = draft.trim();
     if (clean.length < 6 || busy) return;
-    await onSubmit(clean, hintOpened);
     try {
-      window.localStorage.removeItem(storageKey);
-    } catch {}
+      await onSubmit(clean, hintOpened);
+      // Clear local draft ONLY after server confirms submission saved (zero essay loss on failure!)
+      try {
+        window.localStorage.removeItem(storageKey);
+      } catch {}
+    } catch {
+      // Error banner is displayed by workspace; draft remains safely persisted in localStorage
+    }
   }
 
   async function handleCopy(text: string) {
@@ -485,10 +491,32 @@ export default function ChushanChallenge({
                       </a>
                     </div>
                     <p className="js-reveal-body">
-                      {ans.summary.length > 360
+                      {ans.summary.length > 360 && !expandedRevealUrls[ans.url]
                         ? `${ans.summary.slice(0, 360)}……`
                         : ans.summary}
                     </p>
+                    {ans.summary.length > 360 && (
+                      <button
+                        type="button"
+                        className="js-text-btn js-expand-btn"
+                        onClick={() =>
+                          setExpandedRevealUrls((prev) => ({
+                            ...prev,
+                            [ans.url]: !prev[ans.url],
+                          }))
+                        }
+                      >
+                        {expandedRevealUrls[ans.url]
+                          ? "收起片段 ▴"
+                          : "展开完整片段 ▾"}
+                      </button>
+                    )}
+                    {ans.commentSnippets && ans.commentSnippets.length > 0 && (
+                      <div className="js-comment-box">
+                        <span className="js-comment-kicker">精选评论</span>
+                        <span>“{ans.commentSnippets[0]}”</span>
+                      </div>
+                    )}
                   </article>
                 ))
               ) : (

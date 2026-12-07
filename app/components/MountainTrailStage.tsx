@@ -6,6 +6,7 @@ import {
   findCurrentInlineTry,
   latestThoughtText,
   relationLabel,
+  selectTrailAnswers,
   type AnswerableCandidate,
   type AnswerComparison,
   type InlineTryRecord,
@@ -66,7 +67,7 @@ type Props = {
   onSubmitTryRewrite: (answerUrl: string, rewriteText: string) => Promise<void>;
   onAskFollowup: (answerUrl: string, userQuestion: string) => Promise<void>;
   onOpenThoughtEditor: (reflectionCue?: string | null) => void;
-  onTriggerChushan: () => Promise<void>;
+  onTriggerChushan: (refresh?: boolean) => Promise<void>;
   onPrefetchChushan?: () => void;
   onOpenChallenge: (candidate: AnswerableCandidate) => void;
 };
@@ -150,35 +151,11 @@ export default function MountainTrailStage({
   const thoughtVersion = revisions.length;
 
   const stops: TrailStop[] = useMemo(() => {
-    const matched = exploration.zhihuAnswers
-      .map((answer, answerIndex) => {
-        const comparison = comparisons.find((c) => c.answerUrl === answer.url);
-        if (!comparison) return null;
-        return { answer, comparison, answerIndex };
-      })
-      .filter(
-        (
-          entry,
-        ): entry is {
-          answer: ZhihuAnswerSnippet;
-          comparison: AnswerComparison;
-          answerIndex: number;
-        } => Boolean(entry),
-      );
-
-    const spotlights = matched.filter((m) => m.comparison.spotlight);
-    const ordinary = matched.filter((m) => !m.comparison.spotlight);
-    const ordinaryCap = Math.max(0, MAX_TRAIL_ANSWERS - spotlights.length);
-    const pickedOrdinary = ordinary.slice(0, ordinaryCap);
-    const firstHalfOrd = pickedOrdinary.slice(0, Math.ceil(pickedOrdinary.length / 2));
-    const secondHalfOrd = pickedOrdinary.slice(Math.ceil(pickedOrdinary.length / 2));
-
-    const chosen: typeof matched = [...firstHalfOrd];
-    if (spotlights[0]) chosen.push(spotlights[0]);
-    chosen.push(...secondHalfOrd);
-    for (const extraSpot of spotlights.slice(1)) {
-      if (chosen.length < MAX_TRAIL_ANSWERS) chosen.push(extraSpot);
-    }
+    const chosen = selectTrailAnswers(
+      exploration.zhihuAnswers,
+      comparisons,
+      MAX_TRAIL_ANSWERS,
+    );
 
     const total = chosen.length + 2;
     const coords = buildTrailCoordinates(total);
@@ -266,12 +243,11 @@ export default function MountainTrailStage({
     const url = target.answer.url;
     const cacheKey = `${exploration.id}:${url}:${thoughtVersion}`;
     if (prefetchedRef.current.has(cacheKey)) return;
-    const alreadyPreparedOrTried = inlineTries.some(
+    const alreadyPreparedForVersion = inlineTries.some(
       (t) =>
-        t.answerUrl === url &&
-        ((t.thoughtVersion ?? 0) === thoughtVersion || Boolean(t.completedAt)),
+        t.answerUrl === url && (t.thoughtVersion ?? 0) === thoughtVersion,
     );
-    if (alreadyPreparedOrTried || preparingTryUrl === url) return;
+    if (alreadyPreparedForVersion || preparingTryUrl === url) return;
     prefetchedRef.current.add(cacheKey);
     onPrefetchTry(url);
   }, [
@@ -747,6 +723,11 @@ export default function MountainTrailStage({
           const isSpot = stop.kind === "answer" && stop.comparison.spotlight;
           const isTried =
             stop.kind === "answer" && triedUrls.has(stop.answer.url);
+          const labelAbove =
+            stops.length >= 6 &&
+            idx > 0 &&
+            idx < stops.length - 1 &&
+            idx % 2 === 1;
           const left = `${(stop.x / 720) * 100}%`;
           const top = `${(stop.y / 224) * 100}%`;
 
@@ -761,6 +742,7 @@ export default function MountainTrailStage({
                 isVisited ? "is-visited" : "",
                 isSpot ? "is-spotlight" : "",
                 isTried ? "is-tried" : "",
+                labelAbove ? "is-label-above" : "",
                 stop.kind === "summit" ? "is-summit-node" : "",
                 stop.kind === "summit" && honesty.hasGenuineCognitiveShift
                   ? "is-summit-ready"
@@ -920,6 +902,16 @@ export default function MountainTrailStage({
                 </div>
 
                 <div className="js-trail-controls">
+                  {stepIdx > 0 && (
+                    <button
+                      type="button"
+                      className="js-btn js-btn-ghost"
+                      onClick={() => goToStep(stepIdx - 1)}
+                    >
+                      <IconArrowLeft size={14} />
+                      <span>上一步</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="js-btn js-btn-primary"
@@ -1003,6 +995,7 @@ export default function MountainTrailStage({
                               ? err.message
                               : "追问暂未完成，请重试。",
                           );
+                          throw err;
                         }
                       }}
                       onUpdateMyThought={(cue) => onOpenThoughtEditor(cue)}
@@ -1024,6 +1017,7 @@ export default function MountainTrailStage({
                             ? err.message
                             : "追问暂未完成，请重试。",
                         );
+                        throw err;
                       }
                     }}
                     onOpenThoughtEditor={(cue) => onOpenThoughtEditor(cue)}
@@ -1174,11 +1168,18 @@ export default function MountainTrailStage({
                         type="button"
                         className="js-text-btn"
                         style={{ fontSize: 12.5 }}
-                        onClick={() => void onTriggerChushan()}
+                        disabled={loadingChushan}
+                        onClick={() => void onTriggerChushan(true)}
                       >
                         换一批
                       </button>
                     </div>
+                    {exploration.activeInsight && (
+                      <div className="js-chushan-lens-bar">
+                        <span className="js-chushan-lens-kicker">本轮提炼视角</span>
+                        <span>{exploration.activeInsight}</span>
+                      </div>
+                    )}
                     <div className="js-cand-list">
                       {exploration.answerableCandidates.map((cand) => {
                         const done = exploration.independentAttempts.find(
@@ -1298,7 +1299,8 @@ export default function MountainTrailStage({
                               target="_blank"
                               rel="noopener noreferrer"
                             >
-                              原问题 <span className="js-arrow">↗</span>
+                              <span>原问题</span>
+                              <IconExternal size={13} />
                             </a>
                             <button
                               type="button"

@@ -160,10 +160,12 @@ export type QuestionContextResult = {
 };
 
 const hotCache = new Map<string, { expiresAt: number; result: ZhihuHotResponse }>();
+const inFlightHot = new Map<string, Promise<ZhihuHotResponse>>();
 const discoverCache = new Map<
   string,
   { expiresAt: number; result: ZhihuDiscoverResponse }
 >();
+const inFlightDiscover = new Map<string, Promise<ZhihuDiscoverResponse>>();
 const answerPageCache = new Map<
   string,
   { expiresAt: number; result: AnswerPageResult }
@@ -454,9 +456,9 @@ export async function fetchZhihuHotList(options?: {
   const env = options?.env ?? process.env;
   const limit = Math.min(Math.max(options?.limit ?? 12, 3), 20);
   const cacheKey = `hot:${limit}`;
-  if (!options?.runner && !options?.refresh) {
-    const hit = hotCache.get(cacheKey);
-    if (hit && hit.expiresAt > now) return hit.result;
+  const staleHit = !options?.runner ? hotCache.get(cacheKey) : undefined;
+  if (staleHit && !options?.refresh && staleHit.expiresAt > now) {
+    return staleHit.result;
   }
 
   if (!env.ZHIHU_ACCESS_SECRET?.trim() && !options?.runner) {
@@ -468,75 +470,101 @@ export async function fetchZhihuHotList(options?: {
     };
   }
 
-  try {
-    const runner = options?.runner ?? defaultRunner;
-    const stdout = await runner(
-      ["hot", "--limit", String(limit), "--timeout", "24s"],
-      env,
-    );
-    const parsed = JSON.parse(stdout) as {
-      Code?: number;
-      Data?: {
-        Items?: {
-          Title?: string;
-          Url?: string;
-          Summary?: string;
-          ThumbnailUrl?: string;
-        }[];
+  if (!options?.runner) {
+    const pending = inFlightHot.get(cacheKey);
+    if (pending) return pending;
+  }
+
+  const run = async (): Promise<ZhihuHotResponse> => {
+    try {
+      const runner = options?.runner ?? defaultRunner;
+      const stdout = await runner(
+        ["hot", "--limit", String(limit), "--timeout", "24s"],
+        env,
+      );
+      const parsed = JSON.parse(stdout) as {
+        Code?: number;
+        Data?: {
+          Items?: {
+            Title?: string;
+            Url?: string;
+            Summary?: string;
+            ThumbnailUrl?: string;
+          }[];
+        };
       };
-    };
-    if (parsed.Code === 30001) {
+      if (parsed.Code === 30001) {
+        if (staleHit && staleHit.result.items.length > 0) {
+          return {
+            ...staleHit.result,
+            note: "知乎热榜接口已触达今日频率限制，当前展示稍早缓存的真实热榜。",
+          };
+        }
+        return {
+          mode: "unavailable",
+          items: [],
+          checkedAt: now,
+          note: "知乎热榜接口已触达今日额度或频率限制，可切换「知乎发现」或直接搜索。",
+        };
+      }
+      if (parsed.Code !== 0) throw Error("Zhihu hot returned non-zero code");
+
+      const items: ZhihuHotItem[] = [];
+      let rank = 1;
+      for (const raw of parsed.Data?.Items || []) {
+        const title = String(raw.Title || "").trim();
+        const url = cleanZhihuLinkUrl(String(raw.Url || ""));
+        if (!title || !url || isLowQualityPromo(title)) continue;
+        const questionUrl = extractZhihuQuestionUrl(url);
+        if (!questionUrl) continue; // Focus on real Zhihu Questions where users can form & test their own view
+        items.push({
+          rank: rank++,
+          title,
+          url: questionUrl,
+          questionUrl,
+          summary: cleanSummaryText(raw.Summary || "", 2000),
+          thumbnailUrl: String(raw.ThumbnailUrl || "").trim(),
+        });
+        if (items.length >= 10) break;
+      }
+
+      const result: ZhihuHotResponse = {
+        mode: items.length > 0 ? "live_api" : "unavailable",
+        items,
+        checkedAt: now,
+        note:
+          items.length > 0
+            ? "实时同步自知乎热榜"
+            : "当前热榜暂无可浏览的问答条目。",
+      };
+      if (items.length > 0) markZhihuLiveSuccess(now);
+      if (!options?.runner && items.length > 0) {
+        hotCache.set(cacheKey, { expiresAt: now + HOT_CACHE_TTL_MS, result });
+      }
+      return result;
+    } catch {
+      if (staleHit && staleHit.result.items.length > 0) {
+        return {
+          ...staleHit.result,
+          note: "知乎热榜接口暂时波动，当前展示稍早缓存的真实热榜。",
+        };
+      }
+      markZhihuLiveFailed();
       return {
         mode: "unavailable",
         items: [],
         checkedAt: now,
-        note: "知乎热榜接口已触达今日额度或频率限制，可切换「知乎发现」或直接搜索。",
+        note: "知乎热榜暂时不可用，可以先试试「知乎发现」或直接搜索。",
       };
     }
-    if (parsed.Code !== 0) throw Error("Zhihu hot returned non-zero code");
+  };
 
-    const items: ZhihuHotItem[] = [];
-    let rank = 1;
-    for (const raw of parsed.Data?.Items || []) {
-      const title = String(raw.Title || "").trim();
-      const url = cleanZhihuLinkUrl(String(raw.Url || ""));
-      if (!title || !url || isLowQualityPromo(title)) continue;
-      const questionUrl = extractZhihuQuestionUrl(url);
-      if (!questionUrl) continue; // Focus on real Zhihu Questions where users can form & test their own view
-      items.push({
-        rank: rank++,
-        title,
-        url: questionUrl,
-        questionUrl,
-        summary: cleanSummaryText(raw.Summary || "", 2000),
-        thumbnailUrl: String(raw.ThumbnailUrl || "").trim(),
-      });
-      if (items.length >= 10) break;
-    }
-
-    const result: ZhihuHotResponse = {
-      mode: items.length > 0 ? "live_api" : "unavailable",
-      items,
-      checkedAt: now,
-      note:
-        items.length > 0
-          ? "实时同步自知乎热榜"
-          : "当前热榜暂无可浏览的问答条目。",
-    };
-    if (items.length > 0) markZhihuLiveSuccess(now);
-    if (!options?.runner) {
-      hotCache.set(cacheKey, { expiresAt: now + HOT_CACHE_TTL_MS, result });
-    }
-    return result;
-  } catch {
-    markZhihuLiveFailed();
-    return {
-      mode: "unavailable",
-      items: [],
-      checkedAt: now,
-      note: "知乎热榜暂时不可用，可以先试试「知乎发现」或直接搜索。",
-    };
-  }
+  if (options?.runner) return run();
+  const promise = run().finally(() => {
+    inFlightHot.delete(cacheKey);
+  });
+  inFlightHot.set(cacheKey, promise);
+  return promise;
 }
 
 export const DISCOVER_BATCH_THEMES: Array<{ tag: string; query: string | null }> = [
@@ -568,12 +596,10 @@ export async function fetchZhihuDiscoverList(options?: {
   const theme = DISCOVER_BATCH_THEMES[themeIdx];
   const limit = Math.min(Math.max(options?.limit ?? 10, 4), 14);
   const cacheKey = `discover:${themeIdx}:${limit}`;
+  const staleHit = !options?.runner ? discoverCache.get(cacheKey) : undefined;
 
-  if (!options?.runner && !options?.refresh) {
-    const hit = discoverCache.get(cacheKey);
-    if (hit && hit.expiresAt > now) {
-      return { ...hit.result, batch: rawBatch };
-    }
+  if (staleHit && !options?.refresh && staleHit.expiresAt > now) {
+    return { ...staleHit.result, batch: rawBatch };
   }
 
   if (!env.ZHIHU_ACCESS_SECRET?.trim() && !options?.runner) {
@@ -586,106 +612,135 @@ export async function fetchZhihuDiscoverList(options?: {
     };
   }
 
-  try {
-    const runner = options?.runner ?? defaultRunner;
-    const args = theme.query
-      ? [
-          "question",
-          "recommend",
-          "--query",
-          theme.query,
-          "--count",
-          String(Math.min(limit + 4, 20)),
-          "--timeout",
-          "24s",
-        ]
-      : [
-          "question",
-          "recommend",
-          "--count",
-          String(Math.min(limit + 4, 20)),
-          "--timeout",
-          "24s",
-        ];
-    const seen = new Set<string>();
-    const items: ZhihuDiscoverItem[] = [];
-
-    try {
-      const stdout = await runner(args, env);
-      const parsed = JSON.parse(stdout) as {
-        Code?: number;
-        Data?: {
-          Items?: {
-            Title?: string;
-            Url?: string;
-          }[];
-        };
-      };
-      if (parsed.Code === 0) {
-        for (const raw of parsed.Data?.Items || []) {
-          const title = String(raw.Title || "").trim();
-          const cleaned = cleanZhihuLinkUrl(String(raw.Url || ""));
-          const url = cleaned ? extractZhihuQuestionUrl(cleaned) : null;
-          if (!title || !url || seen.has(url) || isLowQualityPromo(title)) continue;
-          seen.add(url);
-          items.push({ title, url, topicTag: theme.tag });
-          if (items.length >= limit) break;
-        }
-      }
-    } catch {
-      // question_discovery quota (100/day) may exhaust; gracefully fall back to high-quota zhihu_search (5000/day)
-    }
-
-    if (items.length < 4) {
-      const fallbackQuery = theme.query || "为什么 如何看待 反常识 决策 经验";
-      const searchFallback = await searchZhihuContent({
-        query: fallbackQuery,
-        count: 10,
-        env,
-        runner: options?.runner,
-      });
-      if (searchFallback.mode === "live_api") {
-        for (const sItem of searchFallback.items) {
-          if (sItem.source !== "live_api") continue;
-          const qUrl = sItem.questionUrl || extractZhihuQuestionUrl(sItem.url);
-          if (!qUrl || seen.has(qUrl) || isLowQualityPromo(sItem.title)) continue;
-          seen.add(qUrl);
-          items.push({
-            title: sItem.title,
-            url: qUrl,
-            topicTag: theme.tag,
-          });
-          if (items.length >= limit) break;
-        }
-      }
-    }
-
-    const result: ZhihuDiscoverResponse = {
-      mode: items.length > 0 ? "live_api" : "unavailable",
-      items,
-      batch: rawBatch,
-      checkedAt: now,
-      note:
-        items.length > 0
-          ? `实时推荐 · ${theme.tag}`
-          : "这一批暂无可展示的问题，点「换一批」试试。",
-    };
-    if (items.length > 0) markZhihuLiveSuccess(now);
-    else markZhihuLiveFailed();
-    if (!options?.runner) {
-      discoverCache.set(cacheKey, { expiresAt: now + CACHE_TTL_MS, result });
-    }
-    return result;
-  } catch {
-    markZhihuLiveFailed();
-    return {
-      mode: "unavailable",
-      items: [],
-      batch: rawBatch,
-      checkedAt: now,
-      note: "知乎推荐暂时不可用，可以点「换一批」或直接搜索。",
-    };
+  if (!options?.runner) {
+    const pending = inFlightDiscover.get(cacheKey);
+    if (pending) return pending.then((r) => ({ ...r, batch: rawBatch }));
   }
+
+  const run = async (): Promise<ZhihuDiscoverResponse> => {
+    try {
+      const runner = options?.runner ?? defaultRunner;
+      const args = theme.query
+        ? [
+            "question",
+            "recommend",
+            "--query",
+            theme.query,
+            "--count",
+            String(Math.min(limit + 4, 20)),
+            "--timeout",
+            "24s",
+          ]
+        : [
+            "question",
+            "recommend",
+            "--count",
+            String(Math.min(limit + 4, 20)),
+            "--timeout",
+            "24s",
+          ];
+      const seen = new Set<string>();
+      const items: ZhihuDiscoverItem[] = [];
+
+      try {
+        const stdout = await runner(args, env);
+        const parsed = JSON.parse(stdout) as {
+          Code?: number;
+          Data?: {
+            Items?: {
+              Title?: string;
+              Url?: string;
+            }[];
+          };
+        };
+        if (parsed.Code === 0) {
+          for (const raw of parsed.Data?.Items || []) {
+            const title = String(raw.Title || "").trim();
+            const cleaned = cleanZhihuLinkUrl(String(raw.Url || ""));
+            const url = cleaned ? extractZhihuQuestionUrl(cleaned) : null;
+            if (!title || !url || seen.has(url) || isLowQualityPromo(title)) continue;
+            seen.add(url);
+            items.push({ title, url, topicTag: theme.tag });
+            if (items.length >= limit) break;
+          }
+        }
+      } catch {
+        // question_discovery quota (100/day) may exhaust; gracefully fall back to high-quota zhihu_search (5000/day)
+      }
+
+      if (items.length < 4) {
+        const fallbackQuery = theme.query || "为什么 如何看待 反常识 决策 经验";
+        const searchFallback = await searchZhihuContent({
+          query: fallbackQuery,
+          count: 10,
+          env,
+          runner: options?.runner,
+        });
+        if (searchFallback.mode === "live_api") {
+          for (const sItem of searchFallback.items) {
+            if (sItem.source !== "live_api") continue;
+            const qUrl = sItem.questionUrl || extractZhihuQuestionUrl(sItem.url);
+            if (!qUrl || seen.has(qUrl) || isLowQualityPromo(sItem.title)) continue;
+            seen.add(qUrl);
+            items.push({
+              title: sItem.title,
+              url: qUrl,
+              topicTag: theme.tag,
+            });
+            if (items.length >= limit) break;
+          }
+        }
+      }
+
+      if (items.length === 0 && staleHit && staleHit.result.items.length > 0) {
+        return {
+          ...staleHit.result,
+          batch: rawBatch,
+          note: `知乎推荐接口暂忙，当前展示稍早缓存的「${theme.tag}」问题。`,
+        };
+      }
+
+      const result: ZhihuDiscoverResponse = {
+        mode: items.length > 0 ? "live_api" : "unavailable",
+        items,
+        batch: rawBatch,
+        checkedAt: now,
+        note:
+          items.length > 0
+            ? `实时推荐 · ${theme.tag}`
+            : "这一批暂无可展示的问题，点「换一批」试试。",
+      };
+      if (items.length > 0) markZhihuLiveSuccess(now);
+      else markZhihuLiveFailed();
+      if (!options?.runner && items.length > 0) {
+        discoverCache.set(cacheKey, { expiresAt: now + CACHE_TTL_MS, result });
+      }
+      return result;
+    } catch {
+      if (staleHit && staleHit.result.items.length > 0) {
+        return {
+          ...staleHit.result,
+          batch: rawBatch,
+          note: `知乎推荐接口暂忙，当前展示稍早缓存的「${theme.tag}」问题。`,
+        };
+      }
+      markZhihuLiveFailed();
+      return {
+        mode: "unavailable",
+        items: [],
+        batch: rawBatch,
+        checkedAt: now,
+        note: "知乎推荐暂时不可用，可以点「换一批」或直接搜索。",
+      };
+    }
+  };
+
+  if (options?.runner) return run();
+  const promise = run().finally(() => {
+    inFlightDiscover.delete(cacheKey);
+  });
+  inFlightDiscover.set(cacheKey, promise);
+  return promise;
 }
 
 export async function fetchZhihuAnswerPage(options: {
@@ -911,10 +966,15 @@ export async function searchZhihuForLever(options: {
     };
   }
 
-  const [searchRes, recRes] = await Promise.all([
-    searchZhihuContent({ query, count: 6, env, runner: options.runner }),
-    discoverZhihuQuestions({ query, count: 5, env, runner: options.runner }),
-  ]);
+  // D-053 Quota-Smart Search: query high-quota `zhihu_search` (5,000/day) first
+  // so routine searches are faster and preserve scarce `question_discovery` (100/day);
+  // supplement with `discoverZhihuQuestions` only when fewer than 4 live matches return.
+  const searchRes = await searchZhihuContent({
+    query,
+    count: 8,
+    env,
+    runner: options.runner,
+  });
 
   const seen = new Set<string>();
   const items: LeverSearchItem[] = [];
@@ -935,20 +995,28 @@ export async function searchZhihuForLever(options: {
     }
   }
 
-  if (recRes.mode === "live_api") {
-    for (const item of recRes.items) {
-      if (item.source !== "live_api") continue;
-      const qUrl = extractZhihuQuestionUrl(item.url);
-      if (!qUrl || seen.has(qUrl) || isLowQualityPromo(item.title)) continue;
-      if (relevanceScore(query, item.title) < 0.15) continue;
-      seen.add(qUrl);
-      items.push({
-        title: item.title,
-        url: qUrl,
-        excerpt: "",
-        voteUpCount: 0,
-        source: "live_api",
-      });
+  if (items.length < 4) {
+    const recRes = await discoverZhihuQuestions({
+      query,
+      count: 5,
+      env,
+      runner: options.runner,
+    });
+    if (recRes.mode === "live_api") {
+      for (const item of recRes.items) {
+        if (item.source !== "live_api") continue;
+        const qUrl = extractZhihuQuestionUrl(item.url);
+        if (!qUrl || seen.has(qUrl) || isLowQualityPromo(item.title)) continue;
+        if (relevanceScore(query, item.title) < 0.15) continue;
+        seen.add(qUrl);
+        items.push({
+          title: item.title,
+          url: qUrl,
+          excerpt: "",
+          voteUpCount: 0,
+          source: "live_api",
+        });
+      }
     }
   }
 

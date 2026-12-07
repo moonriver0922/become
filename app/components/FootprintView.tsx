@@ -6,7 +6,10 @@ import {
   latestThoughtText,
   type LeverExploration,
 } from "../../src/domain/lever";
-import { formatExplorationMarkdown } from "../../src/domain/thought-diff";
+import {
+  formatAllExplorationsMarkdown,
+  formatExplorationMarkdown,
+} from "../../src/domain/thought-diff";
 import {
   IconArrowLeft,
   IconCopy,
@@ -91,6 +94,7 @@ export default function FootprintView({
   onNotify,
 }: Props) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [hoveredPeakId, setHoveredPeakId] = useState<string | null>(null);
@@ -212,6 +216,25 @@ export default function FootprintView({
     }
   }
 
+  function handleExportAllMarkdown() {
+    if (explorations.length === 0) return;
+    try {
+      const md = formatAllExplorationsMarkdown(explorations);
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `jinshan-footprints-${new Date().toISOString().slice(0, 10)}.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      onNotify?.(`已导出全部 ${explorations.length} 座山的 Markdown 笔记`);
+    } catch {
+      onNotify?.("导出未完成，请重试");
+    }
+  }
+
   return (
     <div className="js-single-col">
       <div className="js-q-topbar">
@@ -219,6 +242,16 @@ export default function FootprintView({
           <IconArrowLeft size={14} />
           <span>返回逛知乎</span>
         </button>
+        {explorations.length > 0 && (
+          <button
+            type="button"
+            className="js-text-btn"
+            onClick={handleExportAllMarkdown}
+          >
+            <IconCopy size={13} />
+            <span>导出全部笔记 (.md)</span>
+          </button>
+        )}
       </div>
 
       {/* Cohesive Shanshui Mountain Footprint Stage */}
@@ -612,15 +645,39 @@ export default function FootprintView({
                         <IconExternal size={13} />
                       </a>
                     )}
-                    <button
-                      type="button"
-                      className="js-text-btn"
-                      style={{ marginLeft: "auto" }}
-                      disabled={isDeleting}
-                      onClick={() => void handleDelete(exp.id)}
-                    >
-                      {isDeleting ? "删除中……" : "删除"}
-                    </button>
+                    {confirmDeleteId === exp.id ? (
+                      <div className="js-fp-delete-confirm">
+                        <button
+                          type="button"
+                          className="js-text-btn js-danger-btn"
+                          disabled={isDeleting}
+                          onClick={() => {
+                            setConfirmDeleteId(null);
+                            void handleDelete(exp.id);
+                          }}
+                        >
+                          {isDeleting ? "删除中……" : "确认删除"}
+                        </button>
+                        <button
+                          type="button"
+                          className="js-text-btn"
+                          disabled={isDeleting}
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          取消
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="js-text-btn"
+                        style={{ marginLeft: "auto" }}
+                        disabled={isDeleting}
+                        onClick={() => setConfirmDeleteId(exp.id)}
+                      >
+                        {isDeleting ? "删除中……" : "删除"}
+                      </button>
+                    )}
                   </div>
                 </article>
               </div>

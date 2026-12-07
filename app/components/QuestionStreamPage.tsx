@@ -5,6 +5,7 @@ import {
   findCurrentInlineTry,
   latestThoughtText,
   relationLabel,
+  selectTrailAnswers,
   type AnswerableCandidate,
   type AnswerComparison,
   type LeverExploration,
@@ -49,7 +50,7 @@ type Props = {
   onSubmitTryPredict: (answerUrl: string, selectedId: string) => Promise<void>;
   onSubmitTryRewrite: (answerUrl: string, rewriteText: string) => Promise<void>;
   onAskFollowup: (answerUrl: string, userQuestion: string) => Promise<void>;
-  onLoadChushan: () => Promise<void>;
+  onLoadChushan: (refresh?: boolean) => Promise<void>;
   onPrefetchChushan?: () => void;
   onOpenChallenge: (candidate: AnswerableCandidate) => void;
   onNotify?: (message: string) => void;
@@ -184,6 +185,11 @@ export default function QuestionStreamPage({
     [comparisons],
   );
 
+  const trailUrlSet = useMemo(() => {
+    const selected = selectTrailAnswers(exploration.zhihuAnswers, comparisons);
+    return new Set(selected.map((s) => s.answer.url));
+  }, [exploration.zhihuAnswers, comparisons]);
+
   const filteredAnswers = useMemo(() => {
     if (answerFilter === "all" || comparisons.length === 0) {
       return exploration.zhihuAnswers;
@@ -195,6 +201,17 @@ export default function QuestionStreamPage({
       return cmp.relation === answerFilter;
     });
   }, [answerFilter, comparisonByUrl, comparisons.length, exploration.zhihuAnswers]);
+
+  // Prevent empty-filter dead-end if thought revision alters comparison relations
+  useEffect(() => {
+    if (
+      answerFilter !== "all" &&
+      exploration.zhihuAnswers.length > 0 &&
+      filteredAnswers.length === 0
+    ) {
+      setAnswerFilter("all");
+    }
+  }, [answerFilter, exploration.zhihuAnswers.length, filteredAnswers.length]);
 
   function focusTrailAnswer(answerUrl: string) {
     setFocusStopRequest({ answerUrl, seq: ++focusSeqRef.current });
@@ -249,14 +266,26 @@ export default function QuestionStreamPage({
     if (autoExpand) {
       setExpandedAnswerUrls((prev) => ({ ...prev, [answerUrl]: true }));
     }
-    const el = answerRefs.current.get(answerUrl);
-    if (!el) return;
-    setHighlightedAnswerUrl(answerUrl);
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
-    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
-    highlightTimerRef.current = setTimeout(() => {
-      setHighlightedAnswerUrl((cur) => (cur === answerUrl ? null : cur));
-    }, 2400);
+    const performScroll = () => {
+      const el = answerRefs.current.get(answerUrl);
+      if (!el) return;
+      setHighlightedAnswerUrl(answerUrl);
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = setTimeout(() => {
+        setHighlightedAnswerUrl((cur) => (cur === answerUrl ? null : cur));
+      }, 2400);
+    };
+    // If an active perspective filter is hiding this answer, reset filter first so scroll always lands!
+    const isVisible = filteredAnswers.some((a) => a.url === answerUrl);
+    if (!isVisible && answerFilter !== "all") {
+      setAnswerFilter("all");
+      requestAnimationFrame(() => {
+        requestAnimationFrame(performScroll);
+      });
+      return;
+    }
+    performScroll();
   }
 
   async function handleToggleTry(answerUrl: string) {
@@ -291,8 +320,8 @@ export default function QuestionStreamPage({
     }
   }
 
-  async function handleSummitTriggerChushan() {
-    await onLoadChushan();
+  async function handleSummitTriggerChushan(refresh = false) {
+    await onLoadChushan(refresh);
   }
 
   return (
@@ -393,8 +422,8 @@ export default function QuestionStreamPage({
               target="_blank"
               rel="noopener noreferrer"
             >
-              {exploration.relatedQuestionTitle || "查看讨论"}{" "}
-              <span className="js-arrow">↗</span>
+              <span>{exploration.relatedQuestionTitle || "查看讨论"}</span>
+              <IconExternal size={13} />
             </a>
           </div>
         )}
@@ -550,6 +579,7 @@ export default function QuestionStreamPage({
                   before={revisions[0].text}
                   after={revisions[revisions.length - 1].text}
                   revisionCount={revisions.length}
+                  revisions={revisions}
                 />
               </div>
             )}
@@ -755,7 +785,7 @@ export default function QuestionStreamPage({
                     )}
                   </div>
                   <div className="js-row" style={{ gap: 10 }}>
-                    {cmp && displayedThought && (
+                    {cmp && displayedThought && trailUrlSet.has(ans.url) && (
                       <button
                         type="button"
                         className="js-text-btn"
@@ -803,7 +833,12 @@ export default function QuestionStreamPage({
                 {ans.commentSnippets && ans.commentSnippets.length > 0 && (
                   <div className="js-comment-box">
                     <span className="js-comment-kicker">精选评论</span>
-                    <span>“{ans.commentSnippets[0]}”</span>
+                    <span>
+                      {ans.commentSnippets
+                        .slice(0, 2)
+                        .map((c) => `“${c}”`)
+                        .join(" · ")}
+                    </span>
                   </div>
                 )}
 
@@ -895,6 +930,7 @@ export default function QuestionStreamPage({
                         setFollowupError(
                           err instanceof Error ? err.message : "追问暂未完成，请重试。",
                         );
+                        throw err;
                       }
                     }}
                     onUpdateMyThought={focusThoughtEditor}
@@ -931,10 +967,30 @@ export default function QuestionStreamPage({
               alt="刘看山邀请你出山试试"
               className="js-kanshan-avatar"
             />
-            <div>
+            <div style={{ flex: 1, minWidth: 0 }}>
               <h2>出山试试 · 带着现在的想法去试答</h2>
             </div>
+            {exploration.answerableStatus === "ready" &&
+              exploration.answerableCandidates.length > 0 && (
+                <button
+                  type="button"
+                  className="js-text-btn"
+                  style={{ fontSize: 13 }}
+                  disabled={loadingChushan}
+                  onClick={() => void onLoadChushan(true)}
+                >
+                  换一批
+                </button>
+              )}
           </div>
+
+          {exploration.activeInsight &&
+            exploration.answerableStatus === "ready" && (
+              <div className="js-chushan-lens-bar">
+                <span className="js-chushan-lens-kicker">本轮提炼视角</span>
+                <span>{exploration.activeInsight}</span>
+              </div>
+            )}
 
           {loadingChushan ? (
             <ThinkingSteps
@@ -970,7 +1026,8 @@ export default function QuestionStreamPage({
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        原问题 <span className="js-arrow">↗</span>
+                        <span>原问题</span>
+                        <IconExternal size={13} />
                       </a>
                       <button
                         type="button"

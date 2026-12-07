@@ -211,7 +211,9 @@ export type HighlightedSpan = {
 
 /**
  * Highlights exact verbatim quotes inside a user's own text without mutating
- * any characters. Overlapping quotes resolve longest-first cleanly.
+ * any characters. Overlapping quotes resolve longest-first cleanly, and falls
+ * back to punctuation/whitespace-normalized span mapping matching
+ * `verifyVerbatimQuotes` so verified quotes always highlight reliably.
  */
 export function highlightVerbatimSpans(
   sourceText: string,
@@ -225,13 +227,49 @@ export function highlightVerbatimSpans(
   }
 
   const marks = new Uint8Array(sourceText.length);
+  const stripQuoteNoise = (ch: string) => /[“”"'「」『』《》\s]/.test(ch);
+  let compactSource = "";
+  let compactToOrig: number[] | null = null;
+
+  const ensureCompactIndex = () => {
+    if (compactToOrig) return;
+    compactToOrig = [];
+    const chars: string[] = [];
+    for (let i = 0; i < sourceText.length; i++) {
+      const ch = sourceText[i];
+      if (stripQuoteNoise(ch)) continue;
+      chars.push(ch);
+      compactToOrig.push(i);
+    }
+    compactSource = chars.join("");
+  };
+
   for (const quote of cleanQuotes) {
+    let matchedDirect = false;
     let idx = sourceText.indexOf(quote);
     while (idx !== -1) {
+      matchedDirect = true;
       for (let k = idx; k < idx + quote.length; k++) {
         marks[k] = 1;
       }
       idx = sourceText.indexOf(quote, idx + quote.length);
+    }
+    if (!matchedDirect) {
+      const compactQuote = quote.replace(/[“”"'「」『』《》\s]/g, "");
+      if (compactQuote.length >= 3) {
+        ensureCompactIndex();
+        let cIdx = compactSource.indexOf(compactQuote);
+        while (cIdx !== -1 && compactToOrig) {
+          const origStart = compactToOrig[cIdx];
+          const origEnd = compactToOrig[cIdx + compactQuote.length - 1];
+          if (origStart !== undefined && origEnd !== undefined) {
+            for (let k = origStart; k <= origEnd; k++) {
+              marks[k] = 1;
+            }
+          }
+          cIdx = compactSource.indexOf(compactQuote, cIdx + compactQuote.length);
+        }
+      }
     }
   }
 
@@ -269,10 +307,22 @@ export function formatExplorationMarkdown(exp: LeverExploration): string {
 
   const revs = exp.thoughtRevisions || [];
   const latest = latestThoughtText(exp);
-  if (revs.length >= 2) {
+  if (revs.length >= 3) {
+    lines.push("## 想法演进");
+    revs.forEach((rev, idx) => {
+      const label =
+        idx === 0
+          ? "最初的想法"
+          : idx === revs.length - 1
+            ? `修订后（第 ${idx + 1} 版）`
+            : `第 ${idx + 1} 版`;
+      lines.push(`- **${label}**：${rev.text}`);
+    });
+    lines.push("");
+  } else if (revs.length === 2) {
     lines.push("## 想法演进");
     lines.push(`- **最初的想法**：${revs[0].text}`);
-    lines.push(`- **修订后的想法**：${revs[revs.length - 1].text}`);
+    lines.push(`- **修订后的想法**：${revs[1].text}`);
     lines.push("");
   } else if (latest) {
     lines.push("## 我的想法");
@@ -280,9 +330,22 @@ export function formatExplorationMarkdown(exp: LeverExploration): string {
     lines.push("");
   }
 
+  if (exp.thoughtSynthesis) {
+    lines.push("## 社区观点对照概览");
+    lines.push(exp.thoughtSynthesis.synthesisLine);
+    if (exp.thoughtSynthesis.coveredAngles.length > 0) {
+      lines.push(`- 你已想到：${exp.thoughtSynthesis.coveredAngles.join("、")}`);
+    }
+    if (exp.thoughtSynthesis.missingAngles.length > 0) {
+      lines.push(`- 路上补上的视角：${exp.thoughtSynthesis.missingAngles.join("、")}`);
+    }
+    lines.push("");
+  }
+
   const comparisons = exp.answerComparisons || [];
   const spotlights = comparisons.filter((c) => c.spotlight);
   const completedTries = (exp.inlineTries || []).filter((t) => Boolean(t.completedAt));
+  const followupsMap = exp.discrepancyFollowups || {};
 
   if (spotlights.length > 0 || completedTries.length > 0) {
     lines.push("## 进山核对的分歧");
@@ -292,6 +355,32 @@ export function formatExplorationMarkdown(exp: LeverExploration): string {
       lines.push(`- **${relationLabel(sp.relation)} · ${sp.angleTag}**${status}：${sp.line}`);
       if (done?.revealedOutcome) {
         lines.push(`  - 推演结论：${done.revealedOutcome}`);
+      }
+      const turns = followupsMap[sp.answerUrl] || [];
+      for (const turn of turns) {
+        lines.push(`  - 追问：${turn.userQuestion}`);
+        lines.push(`    - 回应：${turn.aiReply}`);
+        if (turn.groundedExcerpt) {
+          lines.push(`    - 原回答依据：“${turn.groundedExcerpt}”`);
+        }
+      }
+    }
+    lines.push("");
+  }
+
+  // Also include any follow-ups made on non-spotlight answers
+  const spotlightUrls = new Set(spotlights.map((s) => s.answerUrl));
+  const extraFollowupEntries = Object.entries(followupsMap).filter(
+    ([url, turns]) => !spotlightUrls.has(url) && turns.length > 0,
+  );
+  if (extraFollowupEntries.length > 0) {
+    lines.push("## 分歧追问记录");
+    for (const [url, turns] of extraFollowupEntries) {
+      const cmp = comparisons.find((c) => c.answerUrl === url);
+      lines.push(`- **${cmp?.angleTag || "回答追问"}**`);
+      for (const turn of turns) {
+        lines.push(`  - 追问：${turn.userQuestion}`);
+        lines.push(`    - 回应：${turn.aiReply}`);
       }
     }
     lines.push("");
@@ -316,4 +405,24 @@ export function formatExplorationMarkdown(exp: LeverExploration): string {
   lines.push("---");
   lines.push("*由「进山 · Become」整理，保留个人原话。*");
   return lines.join("\n");
+}
+
+/**
+ * Exports all explorations as a single clean Markdown archive for personal
+ * knowledge tools (Obsidian / Notion / local backup).
+ */
+export function formatAllExplorationsMarkdown(
+  explorations: LeverExploration[],
+): string {
+  const dateStr = new Date().toISOString().slice(0, 10);
+  const header = [
+    "# 进山 · 个人思考足迹合集",
+    "",
+    `- 导出日期：${dateStr}`,
+    `- 共计探索：${explorations.length} 座山`,
+    "",
+    "---",
+    "",
+  ].join("\n");
+  return header + explorations.map(formatExplorationMarkdown).join("\n\n");
 }

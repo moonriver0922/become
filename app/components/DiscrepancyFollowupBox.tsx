@@ -6,6 +6,7 @@ import {
   type DiscrepancyFollowupTurn,
 } from "../../src/domain/lever";
 import { IconComment, IconSpark } from "./Icons";
+import ThinkingSteps from "./ThinkingSteps";
 
 type Props = {
   turns: DiscrepancyFollowupTurn[];
@@ -20,6 +21,11 @@ const QUICK_PROBES = [
   "举个具体反例看看",
   "这个前提具体卡在哪？",
   "如果条件放宽一点呢？",
+];
+
+const FOLLOWUP_STEPS = [
+  "回到答主原文核对你的追问",
+  "组织克制且有依据的回应",
 ];
 
 /**
@@ -42,8 +48,13 @@ export default function DiscrepancyFollowupBox({
   async function submit(raw: string) {
     const q = raw.trim();
     if (q.length < 2 || busy || remaining <= 0) return;
-    setInput("");
-    await onAsk(q);
+    try {
+      await onAsk(q);
+      // Clear input ONLY after server confirms follow-up succeeded (zero text loss on error!)
+      setInput("");
+    } catch {
+      setInput(q);
+    }
   }
 
   if (!open && turns.length === 0) {
@@ -164,6 +175,14 @@ export default function DiscrepancyFollowupBox({
               {busy ? "思考中…" : "追问"}
             </button>
           </div>
+          {busy && (
+            <ThinkingSteps
+              steps={FOLLOWUP_STEPS}
+              avatarSrc="/kanshan/laptop.gif"
+              avatarAlt="正在核对你的追问"
+              compact
+            />
+          )}
           {error && <p className="js-error">{error}</p>}
         </form>
       ) : (

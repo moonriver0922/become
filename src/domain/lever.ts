@@ -410,6 +410,8 @@ export type LeverExploration = {
   comparisonsError?: string | null;
   inlineTries?: InlineTryRecord[];
   activeInsight?: string | null;
+  /** D-053: Persisted Chushan search queries tied to activeInsight so "换一批" skips redundant M4 distillation */
+  activeAnswerableQueries?: string[];
   /** Preserved D-042 fields for backward compatibility */
   beforeText: string;
   beforeUnsure: boolean;
@@ -736,4 +738,53 @@ export function evaluateTrailHonesty(input: {
     contiguousVisitedEnd,
     hasGenuineCognitiveShift,
   };
+}
+
+export const MAX_TRAIL_ANSWERS = 6;
+
+export type SelectedTrailAnswer = {
+  answer: ZhihuAnswerSnippet;
+  comparison: AnswerComparison;
+  answerIndex: number;
+};
+
+/**
+ * D-053 Single Source of Truth: deterministically selects and orders the
+ * compared answers placed onto the Mountain Trail (placing spotlight forks in
+ * mid-climb) so both MountainTrailStage and QuestionStreamPage's "步道定位"
+ * agree 100% on which answers sit on the trail.
+ */
+export function selectTrailAnswers(
+  answers: ZhihuAnswerSnippet[],
+  comparisons: AnswerComparison[],
+  maxAnswers = MAX_TRAIL_ANSWERS,
+): SelectedTrailAnswer[] {
+  const matched: SelectedTrailAnswer[] = [];
+  const cmpByUrl = new Map(comparisons.map((c) => [c.answerUrl, c]));
+  answers.forEach((answer, answerIndex) => {
+    const comparison = cmpByUrl.get(answer.url);
+    if (comparison) {
+      matched.push({ answer, comparison, answerIndex });
+    }
+  });
+
+  const spotlights = matched.filter((m) => m.comparison.spotlight);
+  const ordinary = matched.filter((m) => !m.comparison.spotlight);
+  const ordinaryCap = Math.max(0, maxAnswers - spotlights.length);
+  const pickedOrdinary = ordinary.slice(0, ordinaryCap);
+  const firstHalfOrd = pickedOrdinary.slice(
+    0,
+    Math.ceil(pickedOrdinary.length / 2),
+  );
+  const secondHalfOrd = pickedOrdinary.slice(
+    Math.ceil(pickedOrdinary.length / 2),
+  );
+
+  const chosen: SelectedTrailAnswer[] = [...firstHalfOrd];
+  if (spotlights[0]) chosen.push(spotlights[0]);
+  chosen.push(...secondHalfOrd);
+  for (const extraSpot of spotlights.slice(1)) {
+    if (chosen.length < maxAnswers) chosen.push(extraSpot);
+  }
+  return chosen;
 }

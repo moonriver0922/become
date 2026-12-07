@@ -42,6 +42,7 @@ const COMPARE_INSTRUCTION = `Task: Given a Zhihu question, the user's own short 
 
 Strict rules:
 - Copy answerUrl verbatim from answers[].url. Never invent or swap URLs.
+- Long answers may contain "……（中段略）……" preserving BOTH the opening argument and the closing conclusion/reversal. Read BOTH opening and closing parts carefully so you never miss an author's ending twist or boundary condition.
 - For each meaningful answer in comparisons[]:
   - relation:
     - "adds_premise": adds a crucial condition, constraint, or blind spot the user hasn't mentioned yet;
@@ -49,10 +50,10 @@ Strict rules:
     - "supports": aligns with or backs up the user's thought;
     - "deepens": shares a similar direction and pushes one layer deeper.
   - angleTag: ultra-short 3–8 Chinese char plain label (e.g. "现金流安全垫", "差价怎么算", "排热位置", "岗位自主权").
-  - answerDigest: ONE complete, plain-spoken everyday Chinese sentence (22–52 chars, ending cleanly with 。, NEVER cut mid-sentence or ending with ……) telling a friend directly what THIS author thinks and why. Must sound like real human speech (e.g. "他觉得房贷利率虽高，但手头留够半年应急现金更踏实。"), NEVER stiff summary prose ("该答主从流动性视角论证了……").
+  - answerDigest: ONE complete, plain-spoken everyday Chinese sentence (22–52 chars, ending cleanly with 。, NEVER cut mid-sentence or ending with ……) telling a friend directly what THIS author concretely claims and why — never just echo userThought back. Must sound like real human speech (e.g. "他觉得房贷利率虽高，但手头留够半年应急现金更踏实。"), NEVER stiff summary prose ("该答主从流动性视角论证了……").
   - line: ONE sharp, plain-spoken Chinese sentence (12–34 chars) saying concretely how this view differs from or adds to userThought.
   - spotlight: boolean. Mark AT MOST 1 or 2 answers as spotlight=true (if maxSpotlights is provided, obey <= maxSpotlights strictly!). Choose ONLY the 1–2 answers with the sharpest genuine blind spot or cognitive tension vs userThought. All other answers MUST have spotlight=false.
-  - tensionQuestion: REQUIRED for spotlight=true (14–48 chars): ONE crisp plain-spoken condition-testing question directly expressing the tension between userThought and this answer (e.g. "如果提前还贷后只剩1个月生活费，原判断还成立吗？"). MUST be null when spotlight=false.
+  - tensionQuestion: REQUIRED for spotlight=true (14–48 chars): ONE crisp plain-spoken condition-testing question naming a CONCRETE variable, boundary, or trade-off from this answer (e.g. "如果提前还贷后只剩1个月生活费，原判断还成立吗？") — NEVER a vague question like "你同意这位答主的观点吗？". MUST be null when spotlight=false.
   - trailCue: ONE warm, brief 10–26 char companion whisper Liu Kanshan says when walking past this stop (e.g. for ordinary stops: "这位答主和你想得挺近，顺路看看就行"; for spotlight stops: "等等，这里好像漏了一个挺关键的条件").
 - synthesis:
   - coveredAngles: 1–3 concise tags (3–10 chars each) of dimensions userThought ALREADY covers.
@@ -61,9 +62,10 @@ Strict rules:
 
 const INLINE_TRY_INSTRUCTION = `Task: Design ONE tiny, tactile 15-second verification ("进山试一下") that DIRECTLY tests the EXACT cognitive discrepancy discovered between the user's thought and THIS ONE real Zhihu answer.
 
-CRITICAL CAUSAL & EVIDENCE-GAP RULES (P0 / D-047):
+CRITICAL CAUSAL & EVIDENCE-GAP RULES (P0 / D-047 / D-053):
 - If \`comparison\` is provided (with comparison.line, comparison.angleTag, and especially comparison.tensionQuestion), your verification MUST directly test THAT exact discrepancy/trade-off/blind spot!
 - Example: if userThought emphasizes liquidity/cash buffer and comparison highlights "rate spread vs cash reserve", DO NOT fall back to generic rate arithmetic ("3.5% vs 2%"). Instead, test the exact boundary between rate spread and liquidity.
+- ANTI-TAUTOLOGY RULE: In "predict_verify", every non-unsure option MUST sound like an instinct a thoughtful adult could genuinely hold — NEVER write one obviously "textbook-correct" slogan paired with a strawman!
 - EVIDENCE-GAP HONESTY: If the supplied Zhihu excerpts lack objective statistical facts to settle a debate definitively (for instance, historical income or cost benchmarks in a social comparison), DO NOT fabricate a settled right/wrong answer. Instead, focus the condition shift on helping the user recognize WHICH missing evidence or reference benchmark is needed before concluding, and state that evidence gap honestly in outcome/explanation.
 - Ground strictly in answerSummary, userThought, and comparison. Never invent an unrelated textbook quiz.
 
@@ -130,17 +132,17 @@ const REVIEW_ATTEMPT_INSTRUCTION = `Task: Give restrained, honest feedback on th
 Rules:
 - Notice \`assistedByHint\`: if false, the user answered independently without hints; if true, the user expanded the recommendation hint before writing. Never claim an assisted attempt was purely unassisted.
 - verdict: "applied" | "partial" | "needs_more_thought".
-- quotedUserText: 1–2 SHORT EXACT VERBATIM substrings directly copied from userAnswer.
-- feedbackHeadline: 1 calm sentence.
-- whatWorked: 1–2 concise sentences grounded in their actual words.
-- nextRefinement: 1–2 concise sentences noting one angle to sharpen before deciding whether to share on Zhihu. Never ghostwrite a Zhihu answer.`;
+- quotedUserText: 1–2 SHORT EXACT VERBATIM load-bearing judgment phrases (6–38 chars each) directly copied from userAnswer.
+- feedbackHeadline: 1 calm sentence directly naming what the user's answer achieved or missed.
+- whatWorked: 1–2 concise sentences engaging directly with the concrete mechanism/trade-off in their actual words (zero generic flattery).
+- nextRefinement: 1–2 concise sentences naming one concrete boundary, counter-case, or missing nuance to sharpen before deciding whether to share on Zhihu. Never ghostwrite a Zhihu answer.`;
 
 const FOLLOWUP_INSTRUCTION = `Task: Answer ONE brief follow-up curiosity or counter-question from the user about a specific Zhihu answer discrepancy ("追问这处分歧").
 
-Strict rules (D-051):
-- Stay strictly grounded in \`answerSummary\`, \`questionTitle\`, \`userThought\`, and \`comparison\`. If \`answerSummary\` does not contain the facts or numbers needed to settle the user's question, say so honestly instead of inventing facts.
+Strict rules (D-051 / D-053):
+- Stay strictly grounded in \`answerSummary\`, \`questionTitle\`, \`questionDetail\` (if provided), \`userThought\`, and \`comparison\`. If \`answerSummary\` does not contain the facts or numbers needed to settle the user's question, say so honestly instead of inventing facts.
 - reply: 1–3 crisp, plain-spoken everyday Chinese sentences (<= 160 chars) directly addressing the user's question with concrete reasoning or a concrete counter-example. Zero exclamation marks, zero lecturing, zero AI-ese.
-- groundedExcerpt: optional short exact phrase (<= 60 chars) copied from \`answerSummary\` that directly relates to the question, or null if none fits cleanly.
+- groundedExcerpt: optional short exact phrase (<= 60 chars) copied verbatim from \`answerSummary\` that directly relates to the question, or null if none fits cleanly.
 - reflectionQuestion: optional 1 short calm question (<= 48 chars, ending with ？) turning the insight back to the user's own judgment, or null.
 - NEVER write a Zhihu answer or ready-made replacement paragraph for the user to copy.`;
 
@@ -148,6 +150,7 @@ export interface LeverModelGateway {
   answerDiscrepancyFollowup?(
     input: {
       questionTitle: string;
+      questionDetail?: string | null;
       userThought: string;
       answerSummary: string;
       authorName?: string;
@@ -286,18 +289,59 @@ export function hasLeverModelConfigured(env: Env = process.env): boolean {
   return isOpenRouterEnabled(env) || Boolean(env.OPENAI_API_KEY?.trim());
 }
 
+function repairControlCharsInJsonStrings(text: string): string {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) {
+        out += ch;
+        escaped = false;
+      } else if (ch === "\\") {
+        out += ch;
+        escaped = true;
+      } else if (ch === '"') {
+        out += ch;
+        inString = false;
+      } else if (ch === "\n") {
+        out += "\\n";
+      } else if (ch === "\r") {
+        out += "\\r";
+      } else if (ch === "\t") {
+        out += "\\t";
+      } else {
+        out += ch;
+      }
+    } else {
+      if (ch === '"') inString = true;
+      out += ch;
+    }
+  }
+  return out;
+}
+
 export function extractJsonPayload(raw: string): unknown {
   const withoutBom = raw.replace(/^\uFEFF/, "");
-  const withoutThink = withoutBom.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  let withoutThink = withoutBom.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  // Handle rare unclosed <think> tag followed by a JSON block
+  if (/^<think>/i.test(withoutThink)) {
+    const brace = withoutThink.indexOf("{");
+    if (brace >= 0) withoutThink = withoutThink.slice(brace);
+  }
   const fenced = withoutThink.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = (fenced ? fenced[1] : withoutThink).trim();
   const tryParse = (text: string): unknown | undefined => {
     try {
       return JSON.parse(text);
     } catch {
-      const noTrailingCommas = text.replace(/,\s*([}\]])/g, "$1");
+      const repaired = repairControlCharsInJsonStrings(text).replace(
+        /,\s*([}\]])/g,
+        "$1",
+      );
       try {
-        return JSON.parse(noTrailingCommas);
+        return JSON.parse(repaired);
       } catch {
         return undefined;
       }
@@ -312,6 +356,217 @@ export function extractJsonPayload(raw: string): unknown {
     if (sliced !== undefined) return sliced;
   }
   throw new ProviderOutputError();
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function trimDisplayString(value: unknown, maxLen: number): unknown {
+  if (typeof value !== "string") return value;
+  const clean = value.replace(/\s+/g, " ").trim();
+  if (clean.length <= maxLen) return clean;
+  const slice = clean.slice(0, maxLen);
+  const lastStop = Math.max(
+    slice.lastIndexOf("。"),
+    slice.lastIndexOf("？"),
+    slice.lastIndexOf("！"),
+    slice.lastIndexOf("；"),
+  );
+  if (lastStop >= Math.floor(maxLen * 0.55)) {
+    return slice.slice(0, lastStop + 1);
+  }
+  const lastComma = slice.lastIndexOf("，");
+  if (lastComma >= Math.floor(maxLen * 0.65)) {
+    return `${slice.slice(0, lastComma)}。`;
+  }
+  return slice.trimEnd();
+}
+
+function trimNullableString(value: unknown, maxLen: number): unknown {
+  if (value === undefined || value === null) return null;
+  if (typeof value === "string") {
+    const clean = value.trim();
+    if (!clean) return null;
+    return trimDisplayString(clean, maxLen);
+  }
+  return value;
+}
+
+function trimStringArray(
+  value: unknown,
+  maxItems: number,
+  maxItemLen: number,
+  minItemLen = 1,
+): unknown {
+  if (!Array.isArray(value)) return value;
+  return value
+    .map((item) =>
+      typeof item === "string" ? trimDisplayString(item, maxItemLen) : item,
+    )
+    .filter((item) => typeof item !== "string" || item.length >= minItemLen)
+    .slice(0, maxItems);
+}
+
+/**
+ * D-053 M4 Structural Hardening: normalizes harmless `json_object` formatting
+ * quirks (omitted nullable keys -> null, stray meta keys like `thinking`,
+ * unwrapped `inline_try` union object, or display copy slightly exceeding
+ * Zod max bounds) BEFORE strict `schema.parse`, while NEVER fabricating
+ * missing required semantic fields or weakening URL/quote validation.
+ */
+export function normalizeOpenRouterPayload(
+  stage: string,
+  raw: unknown,
+): unknown {
+  const obj = asRecord(raw);
+  if (!obj) return raw;
+
+  if (stage === "compare_thought") {
+    const rawCmp = Array.isArray(obj.comparisons) ? obj.comparisons : obj.comparisons;
+    const rawSyn = asRecord(obj.synthesis);
+    const comparisons = Array.isArray(rawCmp)
+      ? rawCmp.slice(0, 10).map((entry) => {
+          const item = asRecord(entry);
+          if (!item) return entry;
+          const isSpot = Boolean(item.spotlight);
+          return {
+            answerUrl: item.answerUrl,
+            relation: item.relation,
+            angleTag: trimDisplayString(item.angleTag, 18),
+            answerDigest: trimDisplayString(item.answerDigest, 110),
+            line: trimDisplayString(item.line, 80),
+            spotlight: isSpot,
+            tensionQuestion: isSpot
+              ? trimNullableString(item.tensionQuestion, 76)
+              : null,
+            trailCue: trimDisplayString(item.trailCue, 52),
+          };
+        })
+      : rawCmp;
+    const synthesis = rawSyn
+      ? {
+          coveredAngles: trimStringArray(rawSyn.coveredAngles, 3, 20, 2),
+          missingAngles: trimStringArray(rawSyn.missingAngles, 3, 20, 2),
+          synthesisLine: trimDisplayString(rawSyn.synthesisLine, 120),
+        }
+      : obj.synthesis;
+    return { comparisons, synthesis };
+  }
+
+  if (stage === "inline_try") {
+    const inner = asRecord(obj.item) ?? (typeof obj.mode === "string" ? obj : null);
+    if (!inner) return raw;
+    if (inner.mode === "predict_verify") {
+      const options = Array.isArray(inner.options)
+        ? inner.options.slice(0, 3).map((opt) => {
+            const o = asRecord(opt);
+            if (!o) return opt;
+            return {
+              id: trimDisplayString(o.id, 24),
+              label: trimDisplayString(o.label, 64),
+              stance: o.stance,
+              outcome: trimDisplayString(o.outcome, 120),
+              explanation: trimDisplayString(o.explanation, 220),
+              reflectionPrompt: trimDisplayString(o.reflectionPrompt, 88),
+            };
+          })
+        : inner.options;
+      return {
+        item: {
+          mode: "predict_verify",
+          userPremise: trimDisplayString(inner.userPremise, 52),
+          shiftCondition: trimDisplayString(inner.shiftCondition, 68),
+          prompt: trimDisplayString(inner.prompt, 180),
+          options,
+          boundaryNote: trimNullableString(inner.boundaryNote, 120),
+        },
+      };
+    }
+    if (inner.mode === "quick_rewrite") {
+      return {
+        item: {
+          mode: "quick_rewrite",
+          focusGap: trimDisplayString(inner.focusGap, 52),
+          prompt: trimDisplayString(inner.prompt, 180),
+          originalSnippet: trimDisplayString(inner.originalSnippet, 260),
+          placeholder: trimDisplayString(inner.placeholder, 100),
+          boundaryNote: trimNullableString(inner.boundaryNote, 120),
+        },
+      };
+    }
+    return { item: inner };
+  }
+
+  if (stage === "chushan_insight") {
+    return {
+      evidenceSufficient: obj.evidenceSufficient,
+      insufficientReason: trimNullableString(obj.insufficientReason, 140),
+      demonstratedInsight:
+        obj.demonstratedInsight === undefined || obj.demonstratedInsight === null
+          ? ""
+          : trimDisplayString(obj.demonstratedInsight, 140),
+      answerableQueries: Array.isArray(obj.answerableQueries)
+        ? trimStringArray(obj.answerableQueries, 3, 50, 2)
+        : [],
+    };
+  }
+
+  if (stage === "lever_match_answerable") {
+    const picks = Array.isArray(obj.picks)
+      ? obj.picks.slice(0, 2).map((entry) => {
+          const p = asRecord(entry);
+          if (!p) return entry;
+          return {
+            candidateUrl: p.candidateUrl,
+            reason: trimDisplayString(p.reason, 180),
+          };
+        })
+      : obj.picks;
+    return { picks };
+  }
+
+  if (stage === "lever_review_attempt") {
+    return {
+      verdict: obj.verdict,
+      quotedUserText: Array.isArray(obj.quotedUserText)
+        ? trimStringArray(obj.quotedUserText, 2, 140, 2)
+        : [],
+      feedbackHeadline: trimDisplayString(obj.feedbackHeadline, 120),
+      whatWorked: trimDisplayString(obj.whatWorked, 300),
+      nextRefinement: trimDisplayString(obj.nextRefinement, 260),
+    };
+  }
+
+  if (stage === "discrepancy_followup") {
+    const rq = trimNullableString(obj.reflectionQuestion, 96);
+    return {
+      reply: trimDisplayString(obj.reply, 320),
+      reflectionQuestion:
+        typeof rq === "string" && rq.length < 6 ? null : rq,
+      groundedExcerpt: trimNullableString(obj.groundedExcerpt, 140),
+    };
+  }
+
+  if (stage === "review_rewrite") {
+    return {
+      outcome: trimDisplayString(obj.outcome, 120),
+      explanation: trimDisplayString(obj.explanation, 240),
+      quotedUserText: Array.isArray(obj.quotedUserText)
+        ? trimStringArray(obj.quotedUserText, 2, 120, 2)
+        : [],
+    };
+  }
+
+  if (stage === "summarize_detail") {
+    return {
+      summary: trimDisplayString(obj.summary, 360),
+    };
+  }
+
+  return raw;
 }
 
 export const DEFAULT_OPENROUTER_MODEL = "minimax/minimax-m4";
@@ -467,7 +722,8 @@ async function runOpenRouterStructured<T extends z.ZodType>(
     throw new ProviderOutputError();
   }
   const parsed = extractJsonPayload(text);
-  return schema.parse(parsed);
+  const normalized = normalizeOpenRouterPayload(stage, parsed);
+  return schema.parse(normalized);
 }
 
 async function runLeverStructured<T extends z.ZodType>(
@@ -621,10 +877,38 @@ Strict rules:
         signal,
         fetcher,
       );
-      return res.item;
+      const item = res.item;
+      if (item.mode === "predict_verify") {
+        return {
+          ...item,
+          userPremise: sanitizeAiProse(item.userPremise),
+          shiftCondition: sanitizeAiProse(item.shiftCondition),
+          prompt: sanitizeAiProse(item.prompt),
+          boundaryNote: item.boundaryNote
+            ? sanitizeAiProse(item.boundaryNote)
+            : null,
+          options: item.options.map((o) => ({
+            ...o,
+            label: sanitizeAiProse(o.label),
+            outcome: sanitizeAiProse(o.outcome),
+            explanation: sanitizeAiProse(o.explanation),
+            reflectionPrompt: sanitizeAiProse(o.reflectionPrompt),
+          })),
+        };
+      }
+      return {
+        ...item,
+        focusGap: sanitizeAiProse(item.focusGap),
+        prompt: sanitizeAiProse(item.prompt),
+        originalSnippet: sanitizeAiProse(item.originalSnippet),
+        placeholder: sanitizeAiProse(item.placeholder),
+        boundaryNote: item.boundaryNote
+          ? sanitizeAiProse(item.boundaryNote)
+          : null,
+      };
     },
-    reviewQuickRewrite(input, signal) {
-      return runLeverStructured(
+    async reviewQuickRewrite(input, signal) {
+      const res = await runLeverStructured(
         "review_rewrite",
         quickRewriteReviewSchema,
         REWRITE_REVIEW_INSTRUCTION,
@@ -633,9 +917,14 @@ Strict rules:
         signal,
         fetcher,
       );
+      return {
+        ...res,
+        outcome: sanitizeAiProse(res.outcome),
+        explanation: sanitizeAiProse(res.explanation),
+      };
     },
-    distillChushanInsight(input, signal) {
-      return runLeverStructured(
+    async distillChushanInsight(input, signal) {
+      const res = await runLeverStructured(
         "chushan_insight",
         chushanInsightSchema,
         CHUSHAN_INSIGHT_INSTRUCTION,
@@ -644,6 +933,13 @@ Strict rules:
         signal,
         fetcher,
       );
+      return {
+        ...res,
+        insufficientReason: res.insufficientReason
+          ? sanitizeAiProse(res.insufficientReason)
+          : null,
+        demonstratedInsight: sanitizeAiProse(res.demonstratedInsight),
+      };
     },
     prepare(input, signal) {
       return runLeverStructured(
@@ -677,10 +973,13 @@ Strict rules:
         signal,
         fetcher,
       );
-      return res.picks;
+      return res.picks.map((p) => ({
+        candidateUrl: p.candidateUrl,
+        reason: sanitizeAiProse(p.reason),
+      }));
     },
-    reviewAttempt(input, signal) {
-      return runLeverStructured(
+    async reviewAttempt(input, signal) {
+      const res = await runLeverStructured(
         "lever_review_attempt",
         attemptReviewSchema,
         REVIEW_ATTEMPT_INSTRUCTION,
@@ -689,6 +988,12 @@ Strict rules:
         signal,
         fetcher,
       );
+      return {
+        ...res,
+        feedbackHeadline: sanitizeAiProse(res.feedbackHeadline),
+        whatWorked: sanitizeAiProse(res.whatWorked),
+        nextRefinement: sanitizeAiProse(res.nextRefinement),
+      };
     },
   };
 }

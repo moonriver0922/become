@@ -919,15 +919,16 @@ describe("Jinshan v4 100x Quality Elevation (D-051)", () => {
       { gateway, zhihuRunner: runner },
     );
 
+    // D-053 zero-trade-off upgrade: compare ALL 7 initial answers with head+tail smart excerpts & full 2 comments
     assert.ok(capturedCompare);
-    assert.equal(capturedCompare.answerCount, 6);
-    assert.ok(capturedCompare.maxSummaryLen <= 521);
-    assert.equal(capturedCompare.maxCommentCount, 1);
-    assert.ok((capturedCompare.questionDetail || "").length <= 401);
+    assert.equal(capturedCompare.answerCount, 7);
+    assert.ok(capturedCompare.maxSummaryLen <= 1100);
+    assert.equal(capturedCompare.maxCommentCount, 2);
+    assert.ok((capturedCompare.questionDetail || "").length <= 700);
 
     assert.ok(capturedTry);
-    assert.ok(capturedTry.answerSummaryLen <= 751);
-    assert.ok((capturedTry.questionDetail || "").length <= 321);
+    assert.ok(capturedTry.answerSummaryLen <= 1800);
+    assert.ok((capturedTry.questionDetail || "").length <= 600);
 
     // SQLite & UI payload must preserve all 7 full-length Zhihu answers & comments untouched
     const persisted = store.get(id, "local")!;

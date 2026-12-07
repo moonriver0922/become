@@ -18,18 +18,28 @@ export default function ThinkingSteps({
   steps,
   avatarSrc,
   avatarAlt = "刘看山正在整理",
-  intervalMs = 2400,
+  intervalMs = 3600,
   compact = false,
 }: Props) {
   const [stepIndex, setStepIndex] = useState(0);
+  const [elapsedSec, setElapsedSec] = useState(0);
 
   useEffect(() => {
     setStepIndex(0);
-    if (steps.length <= 1) return;
-    const timer = setInterval(() => {
-      setStepIndex((cur) => (cur < steps.length - 1 ? cur + 1 : cur));
-    }, intervalMs);
-    return () => clearInterval(timer);
+    setElapsedSec(0);
+    const clock = setInterval(() => {
+      setElapsedSec((s) => s + 1);
+    }, 1000);
+    const stepTimer =
+      steps.length > 1
+        ? setInterval(() => {
+            setStepIndex((cur) => (cur < steps.length - 1 ? cur + 1 : cur));
+          }, intervalMs)
+        : null;
+    return () => {
+      clearInterval(clock);
+      if (stepTimer) clearInterval(stepTimer);
+    };
   }, [steps, intervalMs]);
 
   return (
@@ -49,6 +59,11 @@ export default function ThinkingSteps({
         <div className="js-thinking-active">
           <span className="js-thinking-pulse" aria-hidden="true" />
           <strong>{steps[stepIndex] || steps[0]}</strong>
+          {elapsedSec >= 2 && (
+            <span className="js-thinking-elapsed js-num">
+              已思考 {elapsedSec}s
+            </span>
+          )}
         </div>
         {steps.length > 1 && (
           <div className="js-thinking-track" aria-hidden="true">

@@ -1,8 +1,9 @@
 import "../../../../src/server/network-tuning";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
+import { friendlyProviderFailure } from "../../../../src/server/ai-errors";
 import { getLeverStore, getUsageStore } from "../../../../src/server/runtime";
-import { leverAction } from "../../../../src/server/lever-app";
+import { ActionInputError, leverAction } from "../../../../src/server/lever-app";
 import {
   authorizeRequest,
   PreviewAuthError,
@@ -47,13 +48,23 @@ export async function POST(request: Request) {
       headers: baseHeaders,
     });
   } catch (error) {
+    if (error instanceof ActionInputError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 400, headers: baseHeaders },
+      );
+    }
+    if (error instanceof ZodError) {
+      return NextResponse.json(
+        { error: friendlyProviderFailure(error) },
+        { status: 502, headers: baseHeaders },
+      );
+    }
     const message =
-      error instanceof ZodError
-        ? "输入尚未完整，请检查后重试。"
-        : error instanceof Error &&
-            !/SQLITE|constraint|fault|database|ENOENT/i.test(error.message)
-          ? error.message
-          : "操作暂未完成，请重试。";
+      error instanceof Error &&
+      !/SQLITE|constraint|fault|database|ENOENT/i.test(error.message)
+        ? error.message
+        : "操作暂未完成，请重试。";
     return NextResponse.json(
       { error: message },
       { status: 400, headers: baseHeaders },

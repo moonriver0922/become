@@ -417,7 +417,9 @@ export default function JinshanWorkspace() {
     setSearchBusy(true);
     setError("");
     if (view.name !== "home") {
-      setView({ name: "home" });
+      const next: ViewState = { name: "home" };
+      setView(next);
+      syncHashForView(next);
     }
     try {
       const res = await postAction<{
@@ -715,26 +717,45 @@ export default function JinshanWorkspace() {
         {view.name === "home" && (
           <div className="js-two-col">
             <div className="js-feed-col">
-              {/* Mobile-only Search Bar */}
+              {/* Mobile-only Search Bar (full parity with desktop URL pill & clear action) */}
               <form
-                className="js-mobile-search"
+                className={`js-mobile-search ${detectedPastedUrl ? "has-url" : ""}`}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void handleSearch();
                 }}
               >
+                <span className="js-nav-search-icon" aria-hidden="true">
+                  {detectedPastedUrl ? <IconLink size={15} /> : <IconSearch size={15} />}
+                </span>
                 <input
                   type="text"
                   value={queryInput}
                   onChange={(e) => setQueryInput(e.target.value)}
-                  placeholder="搜知乎问题，或问你想弄懂的事"
+                  placeholder="搜知乎问题、粘贴链接，或自由提问"
                 />
+                {detectedPastedUrl && (
+                  <span className="js-url-detected-pill">链接</span>
+                )}
+                {queryInput && (
+                  <button
+                    type="button"
+                    className="js-nav-clear-btn"
+                    aria-label="清空搜索"
+                    onClick={() => {
+                      setQueryInput("");
+                      setSearchRes(null);
+                    }}
+                  >
+                    <IconClose size={13} />
+                  </button>
+                )}
                 <button
                   type="submit"
                   className="js-nav-search-btn"
                   disabled={searchBusy || !queryInput.trim()}
                 >
-                  {searchBusy ? "搜索中" : "搜索"}
+                  {searchBusy ? "搜索中" : detectedPastedUrl ? "进山" : "搜索"}
                 </button>
               </form>
 
@@ -1273,18 +1294,19 @@ export default function JinshanWorkspace() {
                 setAskingFollowupUrl((cur) => (cur === answerUrl ? null : cur));
               }
             }}
-            onLoadChushan={async () => {
+            onLoadChushan={async (refresh = false) => {
               const targetId = activeExploration.id;
               setLoadingChushan(true);
               setError("");
               try {
-                if (chushanPromiseRef.current?.id === targetId) {
+                if (!refresh && chushanPromiseRef.current?.id === targetId) {
                   await chushanPromiseRef.current.promise;
                   return;
                 }
                 await postAction({
                   type: "load_answerable",
                   id: targetId,
+                  refresh: Boolean(refresh),
                 });
               } catch (err) {
                 setError(
@@ -1385,6 +1407,7 @@ export default function JinshanWorkspace() {
                 setError(
                   err instanceof Error ? err.message : "提交未完成，请重试。",
                 );
+                throw err;
               } finally {
                 setSubmittingChallenge(false);
               }
