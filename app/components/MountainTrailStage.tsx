@@ -67,6 +67,7 @@ type Props = {
   onAskFollowup: (answerUrl: string, userQuestion: string) => Promise<void>;
   onOpenThoughtEditor: (reflectionCue?: string | null) => void;
   onTriggerChushan: () => Promise<void>;
+  onPrefetchChushan?: () => void;
   onOpenChallenge: (candidate: AnswerableCandidate) => void;
 };
 
@@ -138,6 +139,7 @@ export default function MountainTrailStage({
   onAskFollowup,
   onOpenThoughtEditor,
   onTriggerChushan,
+  onPrefetchChushan,
   onOpenChallenge,
 }: Props) {
   const comparisons = exploration.answerComparisons || [];
@@ -228,6 +230,7 @@ export default function MountainTrailStage({
 
   const walkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prefetchedRef = useRef<Set<string>>(new Set());
+  const prefetchedChushanRef = useRef<Set<string>>(new Set());
   const gestureRef = useRef<{
     active: boolean;
     pointerId: number;
@@ -272,6 +275,33 @@ export default function MountainTrailStage({
     preparingTryUrl,
     savingThought,
     stops,
+    thoughtVersion,
+  ]);
+
+  // Silent background pre-warm when arriving at a bright summit -> near-0ms Chushan open
+  useEffect(() => {
+    if (!onPrefetchChushan || savingThought || loadingChushan) return;
+    if (stops.length < 3 || activeStopId !== "summit") return;
+    if (exploration.answerableStatus !== "idle") return;
+    const serverThought = latestThoughtText(exploration);
+    if (displayedThought && displayedThought !== serverThought) return;
+    const completedTryCount = inlineTries.filter((t) => Boolean(t.completedAt)).length;
+    const hasGenuineShift = completedTryCount > 0 || revisions.length >= 2;
+    if (!hasGenuineShift) return;
+    const cacheKey = `${exploration.id}:${thoughtVersion}:${completedTryCount}`;
+    if (prefetchedChushanRef.current.has(cacheKey)) return;
+    prefetchedChushanRef.current.add(cacheKey);
+    onPrefetchChushan();
+  }, [
+    activeStopId,
+    displayedThought,
+    exploration,
+    inlineTries,
+    loadingChushan,
+    onPrefetchChushan,
+    revisions.length,
+    savingThought,
+    stops.length,
     thoughtVersion,
   ]);
 

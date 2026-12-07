@@ -109,6 +109,7 @@ export default function JinshanWorkspace() {
   const homeScrollRef = useRef<number>(0);
   const answersAbortRef = useRef<AbortController | null>(null);
   const searchSeqRef = useRef<number>(0);
+  const chushanPromiseRef = useRef<{ id: string; promise: Promise<void> } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialHashAppliedRef = useRef(false);
 
@@ -1249,12 +1250,17 @@ export default function JinshanWorkspace() {
               }
             }}
             onLoadChushan={async () => {
+              const targetId = activeExploration.id;
               setLoadingChushan(true);
               setError("");
               try {
+                if (chushanPromiseRef.current?.id === targetId) {
+                  await chushanPromiseRef.current.promise;
+                  return;
+                }
                 await postAction({
                   type: "load_answerable",
-                  id: activeExploration.id,
+                  id: targetId,
                 });
               } catch (err) {
                 setError(
@@ -1263,6 +1269,24 @@ export default function JinshanWorkspace() {
               } finally {
                 setLoadingChushan(false);
               }
+            }}
+            onPrefetchChushan={() => {
+              const targetId = activeExploration.id;
+              if (loadingChushan || chushanPromiseRef.current?.id === targetId) {
+                return;
+              }
+              const promise = postAction({
+                type: "load_answerable",
+                id: targetId,
+              }).then(() => undefined);
+              chushanPromiseRef.current = { id: targetId, promise };
+              void promise
+                .catch(() => {})
+                .finally(() => {
+                  if (chushanPromiseRef.current?.promise === promise) {
+                    chushanPromiseRef.current = null;
+                  }
+                });
             }}
             onOpenChallenge={(candidate) => {
               const next: ViewState = {

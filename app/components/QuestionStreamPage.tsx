@@ -50,6 +50,7 @@ type Props = {
   onSubmitTryRewrite: (answerUrl: string, rewriteText: string) => Promise<void>;
   onAskFollowup: (answerUrl: string, userQuestion: string) => Promise<void>;
   onLoadChushan: () => Promise<void>;
+  onPrefetchChushan?: () => void;
   onOpenChallenge: (candidate: AnswerableCandidate) => void;
   onNotify?: (message: string) => void;
 };
@@ -96,6 +97,7 @@ export default function QuestionStreamPage({
   onSubmitTryRewrite,
   onAskFollowup,
   onLoadChushan,
+  onPrefetchChushan,
   onOpenChallenge,
   onNotify,
 }: Props) {
@@ -624,6 +626,7 @@ export default function QuestionStreamPage({
             onAskFollowup={onAskFollowup}
             onOpenThoughtEditor={focusThoughtEditor}
             onTriggerChushan={handleSummitTriggerChushan}
+            onPrefetchChushan={onPrefetchChushan}
             onOpenChallenge={onOpenChallenge}
           />
         </div>

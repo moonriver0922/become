@@ -314,6 +314,62 @@ export function extractJsonPayload(raw: string): unknown {
   throw new ProviderOutputError();
 }
 
+export const DEFAULT_OPENROUTER_MODEL = "minimax/minimax-m3.1-flash";
+
+const openRouterClientCache = new Map<string, OpenAI>();
+
+function getOpenRouterClient(
+  apiKey: string,
+  baseURL: string,
+  timeoutMs: number,
+  siteUrl: string,
+  fetcher?: typeof fetch,
+): OpenAI {
+  if (!fetcher) {
+    const key = `${apiKey}|${baseURL}|${timeoutMs}|${siteUrl}`;
+    const cached = openRouterClientCache.get(key);
+    if (cached) return cached;
+    const client = new OpenAI({
+      apiKey,
+      baseURL,
+      maxRetries: 0,
+      timeout: timeoutMs,
+      defaultHeaders: {
+        "HTTP-Referer": siteUrl,
+        "X-Title": "Jinshan Become",
+      },
+    });
+    openRouterClientCache.set(key, client);
+    return client;
+  }
+  return new OpenAI({
+    apiKey,
+    baseURL,
+    maxRetries: 0,
+    timeout: timeoutMs,
+    defaultHeaders: {
+      "HTTP-Referer": siteUrl,
+      "X-Title": "Jinshan Become",
+    },
+    fetch: fetcher,
+  });
+}
+
+function compactJsonSchemaNode(node: unknown): unknown {
+  if (Array.isArray(node)) {
+    return node.map(compactJsonSchemaNode);
+  }
+  if (node && typeof node === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+      if (k === "$schema" || k === "additionalProperties") continue;
+      out[k] = compactJsonSchemaNode(v);
+    }
+    return out;
+  }
+  return node;
+}
+
 async function runOpenRouterStructured<T extends z.ZodType>(
   stage: string,
   schema: T,
@@ -329,35 +385,39 @@ async function runOpenRouterStructured<T extends z.ZodType>(
   const baseURL = (
     env.OPENROUTER_BASE_URL?.trim() || "https://openrouter.ai/api/v1"
   ).replace(/\/+$/, "");
-  const model = env.OPENROUTER_MODEL?.trim() || "minimax/minimax-m4";
-  const client = new OpenAI({
-    apiKey: env.OPENROUTER_API_KEY!.trim(),
+  const model = env.OPENROUTER_MODEL?.trim() || DEFAULT_OPENROUTER_MODEL;
+  const siteUrl = env.OPENROUTER_SITE_URL?.trim() || "https://become.jinshan.app";
+  const client = getOpenRouterClient(
+    env.OPENROUTER_API_KEY!.trim(),
     baseURL,
-    maxRetries: 0,
-    timeout: c.timeoutMs,
-    defaultHeaders: {
-      "HTTP-Referer": env.OPENROUTER_SITE_URL?.trim() || "https://become.jinshan.app",
-      "X-Title": "Jinshan Become",
-    },
-    ...(fetcher ? { fetch: fetcher } : {}),
-  });
+    c.timeoutMs,
+    siteUrl,
+    fetcher,
+  );
 
   const rf = zodResponseFormat(schema, `jinshan_${stage}`);
+  const compactSchemaJson = JSON.stringify(
+    compactJsonSchemaNode(rf.json_schema.schema),
+  );
   const systemContent = `${LEVER_SYSTEM_POLICY}\n\nSTAGE: ${stage}\n${instruction}\n\nReturn ONLY a single valid JSON object strictly matching the required schema (no markdown fences, no commentary).`;
   const userContent = JSON.stringify(envelope);
-  const reasoningEffort = env.OPENROUTER_REASONING_EFFORT?.trim() || "low";
-  // minimax/minimax-m4 supports response_format (json_object) & reasoning_effort, NOT structured_outputs (json_schema)
-  const preferJsonObjectDirectly = /^minimax\/minimax-m4\b/i.test(model);
 
-  const callCompletion = async (useStrictSchema: boolean) => {
+  // minimax/minimax-m4 supports response_format (json_object) & reasoning_effort="low", NOT structured_outputs (json_schema).
+  // minimax/minimax-m3.1-flash supports native structured_outputs (json_schema) & effort="minimal" at 200+ TPS.
+  const isMiniMaxM4 = /^minimax\/minimax-m4\b/i.test(model);
+  const preferredEffort =
+    env.OPENROUTER_REASONING_EFFORT?.trim() || (isMiniMaxM4 ? "low" : "minimal");
+
+  const callCompletion = async (useStrictSchema: boolean, effort: string) => {
     const schemaHint = useStrictSchema
       ? ""
-      : `\n\nJSON Schema (strictly required fields & types):\n${JSON.stringify(rf.json_schema.schema)}`;
+      : `\n\nJSON Schema (strict):\n${compactSchemaJson}`;
     const body = {
       model,
       max_tokens: Math.max(c.maxOutputTokens, 4096),
       temperature: 0.4,
-      reasoning: { effort: reasoningEffort },
+      reasoning: { effort },
+      provider: { sort: "latency", allow_fallbacks: true },
       messages: [
         { role: "system" as const, content: systemContent + schemaHint },
         { role: "user" as const, content: userContent },
@@ -378,15 +438,24 @@ async function runOpenRouterStructured<T extends z.ZodType>(
   };
 
   let completion;
-  if (preferJsonObjectDirectly) {
-    completion = await callCompletion(false);
+  if (isMiniMaxM4) {
+    try {
+      completion = await callCompletion(false, preferredEffort);
+    } catch (err) {
+      const status = (err as { status?: number })?.status;
+      if ((status === 400 || status === 422) && preferredEffort !== "low") {
+        completion = await callCompletion(false, "low");
+      } else {
+        throw err;
+      }
+    }
   } else {
     try {
-      completion = await callCompletion(true);
+      completion = await callCompletion(true, preferredEffort);
     } catch (err) {
       const status = (err as { status?: number })?.status;
       if (status === 400 || status === 422) {
-        completion = await callCompletion(false);
+        completion = await callCompletion(false, "low");
       } else {
         throw err;
       }

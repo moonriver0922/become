@@ -11,8 +11,13 @@ import {
   formatExplorationMarkdown,
   highlightVerbatimSpans,
 } from "../src/domain/thought-diff";
-import { leverAction, leverState } from "../src/server/lever-app";
-import { extractJsonPayload, type LeverModelGateway } from "../src/server/lever-model";
+import { distillQuestionDetailFast, leverAction, leverState } from "../src/server/lever-app";
+import {
+  createOpenAILeverGateway,
+  DEFAULT_OPENROUTER_MODEL,
+  extractJsonPayload,
+  type LeverModelGateway,
+} from "../src/server/lever-model";
 import { LeverStore } from "../src/server/lever-store";
 import { discoverAnswerablePool, fetchZhihuHotList } from "../src/server/lever-zhihu";
 import { Store } from "../src/server/store";
@@ -630,6 +635,319 @@ describe("Jinshan v4 100x Quality Elevation (D-051)", () => {
       1,
       "Completed v1 inline try must be preserved when preparing a fresh v2 try",
     );
+
+    store.close();
+    usage.close();
+  });
+
+  it("D-052: defaults OpenRouter to minimax/minimax-m3.1-flash with latency routing, minimal reasoning, strict json_schema & clean HTTP 400 fallback", async () => {
+    assert.equal(DEFAULT_OPENROUTER_MODEL, "minimax/minimax-m3.1-flash");
+
+    const requests: Array<{
+      model?: string;
+      provider?: unknown;
+      reasoning?: unknown;
+      response_format?: { type?: string };
+      systemContent: string;
+    }> = [];
+
+    const mockFetch: typeof fetch = async (_input, init) => {
+      const body = JSON.parse(String(init?.body || "{}")) as {
+        model?: string;
+        provider?: unknown;
+        reasoning?: unknown;
+        response_format?: { type?: string };
+        messages?: Array<{ role?: string; content?: string }>;
+      };
+      const sys =
+        body.messages?.find((m) => m.role === "system")?.content || "";
+      requests.push({
+        model: body.model,
+        provider: body.provider,
+        reasoning: body.reasoning,
+        response_format: body.response_format,
+        systemContent: sys,
+      });
+
+      if (requests.length === 1) {
+        return new Response(
+          JSON.stringify({
+            error: { message: "json_schema unsupported by backend" },
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      return new Response(
+        JSON.stringify({
+          id: "chatcmpl-d052",
+          object: "chat.completion",
+          created: 1700000001,
+          model: DEFAULT_OPENROUTER_MODEL,
+          choices: [
+            {
+              index: 0,
+              finish_reason: "stop",
+              message: {
+                role: "assistant",
+                content:
+                  '{"evidenceSufficient":true,"insufficientReason":null,"demonstratedInsight":"先比较流动性底线，再看固定收益或提前还贷利差。","answerableQueries":["大额存单 提前支取","房贷 提前还贷 现金流","消费维权 举证"]}',
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const gw = createOpenAILeverGateway(
+      { OPENROUTER_API_KEY: "sk-or-v1-test-openrouter-key" },
+      mockFetch,
+    );
+    const res = await gw.distillChushanInsight({
+      questionTitle: "提前还贷与流动性选择",
+      userWrittenEvidence: {
+        thoughtRevisions: ["先留半年生活费，再决定是否提前还房贷。"],
+        userRewrites: [],
+      },
+      readTryMaterials: [],
+    });
+
+    assert.equal(res.evidenceSufficient, true);
+    assert.equal(requests.length, 2);
+
+    // Attempt 1: fast minimax/minimax-m3.1-flash defaults (latency routing, minimal effort, strict json_schema, no schema text bloat)
+    assert.equal(requests[0].model, "minimax/minimax-m3.1-flash");
+    assert.deepEqual(requests[0].provider, {
+      sort: "latency",
+      allow_fallbacks: true,
+    });
+    assert.deepEqual(requests[0].reasoning, { effort: "minimal" });
+    assert.equal(requests[0].response_format?.type, "json_schema");
+    assert.equal(requests[0].systemContent.includes("JSON Schema (strict):"), false);
+
+    // Attempt 2 (HTTP 400 fallback): json_object + low effort + compacted schema without $schema/additionalProperties bloat
+    assert.equal(requests[1].response_format?.type, "json_object");
+    assert.deepEqual(requests[1].reasoning, { effort: "low" });
+    assert.equal(requests[1].systemContent.includes("JSON Schema (strict):"), true);
+    assert.equal(requests[1].systemContent.includes('"$schema"'), false);
+    assert.equal(requests[1].systemContent.includes('"additionalProperties"'), false);
+  });
+
+  it("D-052: distillQuestionDetailFast trims >260-char questionDetail in 0ms and fetch_answers makes 0 LLM calls", async () => {
+    assert.equal(distillQuestionDetailFast("只有短短几十字的问题补充。"), null);
+
+    const longDetail =
+      "背景是这样：家里目前有一套刚需房按揭利率 3.6%，手里有大约三十万现金存款，未来两年孩子可能面临跨区入学的择校缓冲支出。" +
+      "另外夫妻双方都在互联网行业，今年绩效存在波动预期，老人偶尔也会有体检医疗方面的临时开销，同时还有一笔定期存款将在年底到期。" +
+      "而且明年家里大概率需要更换一辆通勤代步车，大约还需要再预留十二万左右的弹性买车预算，这部分开支时间比较刚性。" +
+      "有人建议全部拿去提前还贷减轻月供压力，也有人提醒先把高流动性资金留出来避免遇到急事被迫借高息信用贷，或者保留一部分随时可赎回的货币基金作为过渡安全垫，想听听大家在家庭资产负债表权衡时的核心判断标准。";
+    assert.ok(longDetail.length > 260);
+    const distilled = distillQuestionDetailFast(longDetail);
+    assert.ok(distilled);
+    assert.ok(distilled.length <= 241);
+    assert.ok(distilled.endsWith("。") || distilled.endsWith("…"));
+
+    const store = new LeverStore(":memory:");
+    const usage = new Store(":memory:");
+    const env = {
+      OPENROUTER_API_KEY: "sk-or-test-key",
+      ZHIHU_ACCESS_SECRET: "test-secret",
+    };
+
+    let summarizeCalls = 0;
+    const gateway = createMockGateway({
+      async summarizeQuestionDetail() {
+        summarizeCalls++;
+        throw new Error("fetch_answers should not block on LLM summarizeQuestionDetail");
+      },
+    });
+    const runner: ZhihuRunner = async (args) => {
+      const cmd = `${args[0]} ${args[1] || ""}`.trim();
+      if (cmd === "question answers") {
+        return JSON.stringify({
+          Code: 0,
+          Data: {
+            Items: [
+              {
+                Url: "https://www.zhihu.com/question/888001/answer/1",
+                ContentType: "answer",
+                Summary: "先算家庭半年刚性开支，再决定余钱如何处理。",
+              },
+            ],
+            Paging: { IsEnd: true, NextOffset: 0 },
+          },
+        });
+      }
+      return JSON.stringify({ Code: 0, Data: { Items: [] } });
+    };
+
+    const started = await leverAction(
+      {
+        type: "start_question",
+        questionUrl: "https://www.zhihu.com/question/888001",
+        questionTitle: "手握现金是提前还贷还是留作缓冲？",
+        questionDetail: longDetail,
+      },
+      store,
+      usage,
+      env,
+      { gateway, zhihuRunner: runner },
+    );
+    const fetched = await leverAction(
+      { type: "fetch_answers", id: started.exploration!.id },
+      store,
+      usage,
+      env,
+      { gateway, zhihuRunner: runner },
+    );
+
+    assert.equal(summarizeCalls, 0);
+    assert.equal(fetched.exploration!.questionDetailSummary, distilled);
+    assert.equal(fetched.exploration!.zhihuAnswers.length, 1);
+
+    store.close();
+    usage.close();
+  });
+
+  it("D-052: compacts compareThought & designInlineTry prompt payloads while keeping full 4,000-char Zhihu answers intact in SQLite", async () => {
+    const store = new LeverStore(":memory:");
+    const usage = new Store(":memory:");
+    const env = {
+      OPENROUTER_API_KEY: "sk-or-test-key",
+      ZHIHU_ACCESS_SECRET: "test-secret",
+    };
+
+    const longDetail = "详细补充条件。".repeat(70); // ~490 chars
+    const longAnswerSummary = "核心财务边界分析：先测算现金流中断六个月时的兜底能力，再考虑利差。".repeat(45); // ~1485 chars
+    const runner: ZhihuRunner = async (args) => {
+      const cmd = `${args[0]} ${args[1] || ""}`.trim();
+      if (cmd === "question answers") {
+        const items = Array.from({ length: 8 }, (_, idx) => ({
+          Url: `https://www.zhihu.com/question/888002/answer/${idx + 1}`,
+          ContentType: "answer",
+          Summary: `第${idx + 1}条回答：${longAnswerSummary}`,
+        }));
+        return JSON.stringify({
+          Code: 0,
+          Data: { Items: items, Paging: { IsEnd: true, NextOffset: 0 } },
+        });
+      }
+      if (cmd === "search zhihu") {
+        const items = Array.from({ length: 8 }, (_, idx) => ({
+          Title: "长内容测试问题",
+          Url: `https://www.zhihu.com/question/888002/answer/${idx + 1}`,
+          ContentType: "answer",
+          ContentText: `第${idx + 1}条回答：${longAnswerSummary}`,
+          CommentInfoList: [
+            { Content: "热评1：同意先把现金流留稳" },
+            { Content: "热评2：补充了失业险覆盖窗口" },
+            { Content: "热评3：别忽略违约金条款" },
+          ],
+        }));
+        return JSON.stringify({
+          Code: 0,
+          Data: { Items: items },
+        });
+      }
+      return JSON.stringify({ Code: 0, Data: { Items: [] } });
+    };
+
+    let capturedCompare:
+      | {
+          questionDetail?: string | null;
+          answerCount: number;
+          maxSummaryLen: number;
+          maxCommentCount: number;
+        }
+      | undefined;
+    let capturedTry:
+      | {
+          questionDetail?: string | null;
+          answerSummaryLen: number;
+        }
+      | undefined;
+
+    const baseGw = createMockGateway();
+    const gateway = createMockGateway({
+      async compareThought(input) {
+        capturedCompare = {
+          questionDetail: input.questionDetail,
+          answerCount: input.answers.length,
+          maxSummaryLen: Math.max(...input.answers.map((a) => a.summary.length)),
+          maxCommentCount: Math.max(
+            ...input.answers.map((a) => (a.commentSnippets || []).length),
+          ),
+        };
+        return baseGw.compareThought(input);
+      },
+      async designInlineTry(input) {
+        capturedTry = {
+          questionDetail: input.questionDetail,
+          answerSummaryLen: input.answerSummary.length,
+        };
+        return baseGw.designInlineTry(input);
+      },
+    });
+
+    const started = await leverAction(
+      {
+        type: "start_question",
+        questionUrl: "https://www.zhihu.com/question/888002",
+        questionTitle: "长内容测试问题",
+        questionDetail: longDetail,
+      },
+      store,
+      usage,
+      env,
+      { gateway, zhihuRunner: runner },
+    );
+    const id = started.exploration!.id;
+    await leverAction(
+      { type: "fetch_answers", id },
+      store,
+      usage,
+      env,
+      { gateway, zhihuRunner: runner },
+    );
+    await leverAction(
+      {
+        type: "save_thought",
+        id,
+        thoughtText: "我觉得只要利率高于理财收益就可以考虑提前还贷。",
+      },
+      store,
+      usage,
+      env,
+      { gateway, zhihuRunner: runner },
+    );
+    await leverAction(
+      {
+        type: "prepare_inline_try",
+        id,
+        answerUrl: "https://www.zhihu.com/question/888002/answer/1",
+      },
+      store,
+      usage,
+      env,
+      { gateway, zhihuRunner: runner },
+    );
+
+    assert.ok(capturedCompare);
+    assert.equal(capturedCompare.answerCount, 6);
+    assert.ok(capturedCompare.maxSummaryLen <= 521);
+    assert.equal(capturedCompare.maxCommentCount, 1);
+    assert.ok((capturedCompare.questionDetail || "").length <= 401);
+
+    assert.ok(capturedTry);
+    assert.ok(capturedTry.answerSummaryLen <= 751);
+    assert.ok((capturedTry.questionDetail || "").length <= 321);
+
+    // SQLite & UI payload must preserve all 7 full-length Zhihu answers & comments untouched
+    const persisted = store.get(id, "local")!;
+    assert.equal(persisted.zhihuAnswers.length, 7);
+    assert.ok(persisted.zhihuAnswers[0].summary.length > 1400);
+    assert.equal((persisted.zhihuAnswers[0].commentSnippets || []).length, 2);
 
     store.close();
     usage.close();
