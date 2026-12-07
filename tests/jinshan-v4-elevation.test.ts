@@ -640,8 +640,8 @@ describe("Jinshan v4 100x Quality Elevation (D-051)", () => {
     usage.close();
   });
 
-  it("D-052: defaults OpenRouter to minimax/minimax-m3.1-flash with latency routing, minimal reasoning, strict json_schema & clean HTTP 400 fallback", async () => {
-    assert.equal(DEFAULT_OPENROUTER_MODEL, "minimax/minimax-m3.1-flash");
+  it("D-052: preserves minimax/minimax-m4 default with latency routing, low reasoning, json_object & compacted schema hint", async () => {
+    assert.equal(DEFAULT_OPENROUTER_MODEL, "minimax/minimax-m4");
 
     const requests: Array<{
       model?: string;
@@ -668,15 +668,6 @@ describe("Jinshan v4 100x Quality Elevation (D-051)", () => {
         response_format: body.response_format,
         systemContent: sys,
       });
-
-      if (requests.length === 1) {
-        return new Response(
-          JSON.stringify({
-            error: { message: "json_schema unsupported by backend" },
-          }),
-          { status: 400, headers: { "Content-Type": "application/json" } },
-        );
-      }
 
       return new Response(
         JSON.stringify({
@@ -714,24 +705,19 @@ describe("Jinshan v4 100x Quality Elevation (D-051)", () => {
     });
 
     assert.equal(res.evidenceSufficient, true);
-    assert.equal(requests.length, 2);
+    assert.equal(requests.length, 1);
 
-    // Attempt 1: fast minimax/minimax-m3.1-flash defaults (latency routing, minimal effort, strict json_schema, no schema text bloat)
-    assert.equal(requests[0].model, "minimax/minimax-m3.1-flash");
+    // Default minimax/minimax-m4: latency-sorted OpenRouter routing, low effort, json_object, compacted schema without $schema/additionalProperties bloat
+    assert.equal(requests[0].model, "minimax/minimax-m4");
     assert.deepEqual(requests[0].provider, {
       sort: "latency",
       allow_fallbacks: true,
     });
-    assert.deepEqual(requests[0].reasoning, { effort: "minimal" });
-    assert.equal(requests[0].response_format?.type, "json_schema");
-    assert.equal(requests[0].systemContent.includes("JSON Schema (strict):"), false);
-
-    // Attempt 2 (HTTP 400 fallback): json_object + low effort + compacted schema without $schema/additionalProperties bloat
-    assert.equal(requests[1].response_format?.type, "json_object");
-    assert.deepEqual(requests[1].reasoning, { effort: "low" });
-    assert.equal(requests[1].systemContent.includes("JSON Schema (strict):"), true);
-    assert.equal(requests[1].systemContent.includes('"$schema"'), false);
-    assert.equal(requests[1].systemContent.includes('"additionalProperties"'), false);
+    assert.deepEqual(requests[0].reasoning, { effort: "low" });
+    assert.equal(requests[0].response_format?.type, "json_object");
+    assert.equal(requests[0].systemContent.includes("JSON Schema (strict):"), true);
+    assert.equal(requests[0].systemContent.includes('"$schema"'), false);
+    assert.equal(requests[0].systemContent.includes('"additionalProperties"'), false);
   });
 
   it("D-052: distillQuestionDetailFast trims >260-char questionDetail in 0ms and fetch_answers makes 0 LLM calls", async () => {

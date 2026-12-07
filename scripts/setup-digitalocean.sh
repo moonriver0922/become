@@ -9,7 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 echo "============================================================"
-echo "  进山 · Become — DigitalOcean 一键上线脚本 (MiniMax M3.1 Flash)"
+echo "  进山 · Become — DigitalOcean 一键上线脚本 (MiniMax M4)"
 echo "============================================================"
 
 # 1. Install Docker & Compose plugin if missing
@@ -66,8 +66,8 @@ else
     exit 1
   fi
 
-  read -rp "请输入 OpenRouter 模型 ID（直接回车默认 minimax/minimax-m3.1-flash）: " INPUT_MODEL
-  OPENROUTER_MODEL="${INPUT_MODEL:-minimax/minimax-m3.1-flash}"
+  read -rp "请输入 OpenRouter 模型 ID（直接回车默认 minimax/minimax-m4）: " INPUT_MODEL
+  OPENROUTER_MODEL="${INPUT_MODEL:-minimax/minimax-m4}"
 
   read -rsp "请粘贴 ZHIHU_ACCESS_SECRET (输入时不回显，回车确认): " ZHIHU_ACCESS_SECRET
   echo ""

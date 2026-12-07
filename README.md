@@ -20,7 +20,7 @@ Reading high-upvote answers feels productive, yet bookmarking is not understandi
 ## Architecture & Highlights
 
 - **100% Unified Live Zhihu Flow**: Powered by the official Zhihu Open Platform API (pure HTTPS transport `https://developer.zhihu.com/api/v1/*` for cloud servers, with optional local `zhihu-cli` support), combining `hot_list`, `question_recommendations`, `zhihu_search`, and paginated `question_answers` with quota-resilient fallback.
-- **Pluggable Model Layer**: Supports **OpenRouter** (`minimax/minimax-m3.1-flash` default via Chat Completions + strict Zod schema validation, latency-sorted routing) as well as official **OpenAI** Responses API.
+- **Pluggable Model Layer**: Supports **OpenRouter** (`minimax/minimax-m4` default via Chat Completions + strict Zod schema validation, latency-sorted routing) as well as official **OpenAI** Responses API.
 - **Strict Honesty & Anti-Ghostwriting**:
   - AI never ghostwrites Zhihu answers or injects text into your thought editor.
   - Predict-before-reveal outcomes stay server-side until you commit your judgment.
@@ -43,9 +43,9 @@ npm ci
 Create `.env.local` (ignored by Git):
 
 ```env
-# Primary model via OpenRouter (MiniMax M3.1 Flash)
+# Primary model via OpenRouter (MiniMax M4)
 OPENROUTER_API_KEY=sk-or-v1-your-key
-OPENROUTER_MODEL=minimax/minimax-m3.1-flash
+OPENROUTER_MODEL=minimax/minimax-m4
 
 # Official Zhihu Open Platform read-only Access Secret
 ZHIHU_TRANSPORT=http

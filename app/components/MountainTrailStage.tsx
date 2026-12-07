@@ -251,12 +251,19 @@ export default function MountainTrailStage({
     walkTimerRef.current = setTimeout(() => setIsWalking(false), 520);
   }, [focusStopRequest, stops]);
 
-  // Silent background pre-warm for spotlight stop when user steps onto it -> 0ms try open!
+  // Silent background pre-warm for primary spotlight (immediately on trail mount) or active spotlight stop -> 0ms try open!
   useEffect(() => {
     if (!onPrefetchTry || savingThought) return;
     const current = stops.find((s) => s.id === activeStopId);
-    if (!current || current.kind !== "answer" || !current.comparison.spotlight) return;
-    const url = current.answer.url;
+    const target =
+      current && current.kind === "answer" && current.comparison.spotlight
+        ? current
+        : stops.find(
+            (s): s is Extract<TrailStop, { kind: "answer" }> =>
+              s.kind === "answer" && s.comparison.spotlight,
+          );
+    if (!target) return;
+    const url = target.answer.url;
     const cacheKey = `${exploration.id}:${url}:${thoughtVersion}`;
     if (prefetchedRef.current.has(cacheKey)) return;
     const alreadyPreparedOrTried = inlineTries.some(

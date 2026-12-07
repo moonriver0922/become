@@ -314,7 +314,7 @@ export function extractJsonPayload(raw: string): unknown {
   throw new ProviderOutputError();
 }
 
-export const DEFAULT_OPENROUTER_MODEL = "minimax/minimax-m3.1-flash";
+export const DEFAULT_OPENROUTER_MODEL = "minimax/minimax-m4";
 
 const openRouterClientCache = new Map<string, OpenAI>();
 

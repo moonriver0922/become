@@ -110,6 +110,7 @@ export default function JinshanWorkspace() {
   const answersAbortRef = useRef<AbortController | null>(null);
   const searchSeqRef = useRef<number>(0);
   const chushanPromiseRef = useRef<{ id: string; promise: Promise<void> } | null>(null);
+  const tryPromiseMapRef = useRef<Map<string, Promise<void>>>(new Map());
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialHashAppliedRef = useRef(false);
 
@@ -1191,11 +1192,18 @@ export default function JinshanWorkspace() {
               }
             }}
             onPrepareTry={async (answerUrl) => {
+              const targetId = activeExploration.id;
+              const key = `${targetId}:${answerUrl}`;
               setPreparingTryUrl(answerUrl);
               try {
+                const inflight = tryPromiseMapRef.current.get(key);
+                if (inflight) {
+                  await inflight;
+                  return;
+                }
                 await postAction({
                   type: "prepare_inline_try",
-                  id: activeExploration.id,
+                  id: targetId,
                   answerUrl,
                 });
               } finally {
@@ -1203,12 +1211,28 @@ export default function JinshanWorkspace() {
               }
             }}
             onPrefetchTry={(answerUrl) => {
-              // Silent background pre-warm when stepping onto a spotlight stop
-              void postAction({
+              const targetId = activeExploration.id;
+              const key = `${targetId}:${answerUrl}`;
+              if (
+                preparingTryUrl === answerUrl ||
+                tryPromiseMapRef.current.has(key)
+              ) {
+                return;
+              }
+              // Silent background pre-warm for spotlight stop (deduped against explicit click)
+              const promise = postAction({
                 type: "prepare_inline_try",
-                id: activeExploration.id,
+                id: targetId,
                 answerUrl,
-              }).catch(() => {});
+              }).then(() => undefined);
+              tryPromiseMapRef.current.set(key, promise);
+              void promise
+                .catch(() => {})
+                .finally(() => {
+                  if (tryPromiseMapRef.current.get(key) === promise) {
+                    tryPromiseMapRef.current.delete(key);
+                  }
+                });
             }}
             onSubmitTryPredict={async (answerUrl, selectedId) => {
               setSubmittingTryUrl(answerUrl);
