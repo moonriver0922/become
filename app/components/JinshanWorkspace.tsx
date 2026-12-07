@@ -794,11 +794,17 @@ export default function JinshanWorkspace() {
     return <span className={`js-stage-chip is-${st}`}>{label}</span>;
   }
 
+  const isSplitQuestion =
+    view.name === "question" &&
+    Boolean(activeExploration) &&
+    Boolean(latestThoughtText(activeExploration!)) &&
+    (activeExploration!.answerComparisons || []).length > 0;
+
   return (
     <div className="js-root">
       {/* Sticky Zhihu Blue-White Top Bar */}
       <nav className="js-nav" aria-label="主导航">
-        <div className="js-nav-inner">
+        <div className={`js-nav-inner ${isSplitQuestion ? "is-split-mode" : ""}`}>
           <button type="button" className="js-brand" onClick={navigateHome}>
             <img
               src="/logo.svg"
@@ -888,7 +894,7 @@ export default function JinshanWorkspace() {
         </div>
       </nav>
 
-      <main className="js-main">
+      <main className={`js-main ${isSplitQuestion ? "is-split-mode" : ""}`}>
         {/* HOME VIEW: Authentic Zhihu 2-Column Feed */}
         {view.name === "home" && (
           <div className="js-two-col">

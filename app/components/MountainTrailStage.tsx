@@ -52,17 +52,34 @@ type TrailStop =
       y: number;
     };
 
+export type ActiveTrailStopInfo = {
+  stopId: string;
+  kind: "start" | "answer" | "summit";
+  stepIdx: number;
+  totalStops: number;
+  label: string;
+  answerUrl: string | null;
+  spotlight: boolean;
+  relation: AnswerComparison["relation"] | null;
+  source: "trail" | "external" | "init";
+};
+
 type Props = {
   exploration: LeverExploration;
   displayedThought: string;
   savingThought?: boolean;
-  focusStopRequest?: { answerUrl: string; seq: number } | null;
+  focusStopRequest?: {
+    answerUrl: string;
+    seq: number;
+    source?: "click" | "scroll";
+  } | null;
   preparingTryUrl: string | null;
   submittingTryUrl: string | null;
   askingFollowupUrl: string | null;
   loadingChushan: boolean;
   tryError: string;
   onSelectAnswerInStream: (answerUrl: string, autoExpand?: boolean) => void;
+  onActiveStopChange?: (info: ActiveTrailStopInfo) => void;
   onPrepareTry: (answerUrl: string) => Promise<void>;
   onPrefetchTry?: (answerUrl: string) => void;
   onSubmitTryPredict: (answerUrl: string, selectedId: string) => Promise<void>;
@@ -137,6 +154,7 @@ export default function MountainTrailStage({
   loadingChushan,
   tryError,
   onSelectAnswerInStream,
+  onActiveStopChange,
   onPrepareTry,
   onPrefetchTry,
   onSubmitTryPredict,
@@ -219,6 +237,31 @@ export default function MountainTrailStage({
   const walkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prefetchedRef = useRef<Set<string>>(new Set());
   const prefetchedChushanRef = useRef<Set<string>>(new Set());
+  const activeStopIdRef = useRef<string>(activeStopId);
+  const stageTryOpenUrlRef = useRef<string | null>(stageTryOpenUrl);
+  const onActiveStopChangeRef = useRef(onActiveStopChange);
+  activeStopIdRef.current = activeStopId;
+  stageTryOpenUrlRef.current = stageTryOpenUrl;
+  onActiveStopChangeRef.current = onActiveStopChange;
+
+  function emitActiveStop(
+    stop: TrailStop,
+    idx: number,
+    source: ActiveTrailStopInfo["source"],
+  ) {
+    onActiveStopChangeRef.current?.({
+      stopId: stop.id,
+      kind: stop.kind,
+      stepIdx: idx,
+      totalStops: stops.length,
+      label: stop.label,
+      answerUrl: stop.kind === "answer" ? stop.answer.url : null,
+      spotlight: stop.kind === "answer" ? stop.comparison.spotlight : false,
+      relation: stop.kind === "answer" ? stop.comparison.relation : null,
+      source,
+    });
+  }
+
   const gestureRef = useRef<{
     active: boolean;
     pointerId: number;
@@ -227,21 +270,35 @@ export default function MountainTrailStage({
     lockedAxis: "none" | "horizontal" | "vertical";
   } | null>(null);
 
-  // Sync Liu Kanshan position when user clicks "在步道上查看" from an answer card below
+  // Sync Liu Kanshan position from explicit card click ("步道定位" / Mobile Sticky Ridge) OR passive scroll-spy
   useEffect(() => {
     if (!focusStopRequest) return;
+    const isScrollSync = focusStopRequest.source === "scroll";
+    // Protect active user work: never hijack trail via scroll-spy while user has InlineTryBox open or is viewing Summit!
+    if (
+      isScrollSync &&
+      (stageTryOpenUrlRef.current !== null ||
+        activeStopIdRef.current === "summit")
+    ) {
+      return;
+    }
     const targetIdx = stops.findIndex((s) => s.id === focusStopRequest.answerUrl);
     if (targetIdx < 0) return;
     const target = stops[targetIdx];
-    const currentIdx = stops.findIndex((s) => s.id === activeStopId);
+    const currentIdx = stops.findIndex((s) => s.id === activeStopIdRef.current);
+    if (target.id === activeStopIdRef.current) return;
     if (currentIdx >= 0 && targetIdx !== currentIdx) {
       setWalkDirection(targetIdx < currentIdx ? "backward" : "forward");
     }
     setActiveStopId(target.id);
+    if (!isScrollSync && (target.kind !== "answer" || stageTryOpenUrlRef.current !== target.answer.url)) {
+      setStageTryOpenUrl(null);
+    }
     setVisitedIds((prev) => (prev.includes(target.id) ? prev : [...prev, target.id]));
     setIsWalking(true);
     if (walkTimerRef.current) clearTimeout(walkTimerRef.current);
-    walkTimerRef.current = setTimeout(() => setIsWalking(false), 520);
+    walkTimerRef.current = setTimeout(() => setIsWalking(false), isScrollSync ? 380 : 520);
+    emitActiveStop(target, targetIdx, "external");
   }, [focusStopRequest, stops]);
 
   // Silent background pre-warm for primary spotlight (immediately on trail mount) or active spotlight stop -> 0ms try open!
@@ -317,11 +374,12 @@ export default function MountainTrailStage({
           activeStopId?: string;
           visitedIds?: string[];
         };
-        setActiveStopId(
+        const restored =
           typeof parsed.activeStopId === "string" && parsed.activeStopId
             ? parsed.activeStopId
-            : "start",
-        );
+            : "start";
+        activeStopIdRef.current = restored;
+        setActiveStopId(restored);
         if (Array.isArray(parsed.visitedIds) && parsed.visitedIds.length > 0) {
           setVisitedIds(parsed.visitedIds);
         } else {
@@ -330,6 +388,7 @@ export default function MountainTrailStage({
         return;
       }
     } catch {}
+    activeStopIdRef.current = "start";
     setActiveStopId("start");
     setVisitedIds(["start"]);
   }, [exploration.id, persistKey]);
@@ -342,6 +401,14 @@ export default function MountainTrailStage({
       );
     } catch {}
   }, [persistKey, activeStopId, visitedIds]);
+
+  // Report initial/restored stop to parent cleanly for synced card highlight & mobile sticky bar
+  useEffect(() => {
+    if (stops.length < 3) return;
+    const idx = stops.findIndex((s) => s.id === activeStopIdRef.current);
+    const safeIdx = idx >= 0 ? idx : 0;
+    emitActiveStop(stops[safeIdx], safeIdx, "init");
+  }, [exploration.id, stops]);
 
   useEffect(() => {
     return () => {
@@ -421,6 +488,7 @@ export default function MountainTrailStage({
     walkTimerRef.current = setTimeout(() => {
       setIsWalking(false);
     }, 560);
+    emitActiveStop(target, clamped, "trail");
   }
 
   // Pointer-captured horizontal swipe with touch tolerance, vertical scroll disambiguation & rubber-band resistance

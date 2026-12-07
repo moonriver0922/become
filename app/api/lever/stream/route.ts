@@ -51,6 +51,12 @@ export async function POST(request: Request) {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let closed = false;
+      // Flush SSE headers immediately (<5ms) so browsers & reverse proxies never stall waiting for first token
+      try {
+        controller.enqueue(encoder.encode(": connected\n\n"));
+      } catch {
+        closed = true;
+      }
       const send = (ev: LeverCompareStreamEvent) => {
         if (closed) return;
         try {

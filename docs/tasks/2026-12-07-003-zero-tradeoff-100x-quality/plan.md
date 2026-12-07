@@ -1,7 +1,7 @@
 # Plan: 「进山 · Become」Zero-Trade-Off 100x Quality Elevation (`D-053`)
 
 - **Task ID**: `2026-12-07-003-zero-tradeoff-100x-quality`
-- **Spec Baseline**: `v2` (R001 foundation + R002 Five 100x Generational Leaps)
+- **Spec Baseline**: `v3` (R001 foundation + R002 Five 100x Generational Leaps + R003 Split-Screen Synchronized Reading & Mobile Sticky Ridge Bar)
 - **Branch**: `v5/jinshan-zero-tradeoff-100x`
 
 ## Execution Steps
@@ -52,3 +52,18 @@
 11. **[Completed] Module 11 — R002 Tests, Build Gate, Live Headless Chrome QA & Record Closure**:
     - Expanded `tests/jinshan-v5-zero-tradeoff.test.ts` (`193/193` passing), verified `npm run typecheck`, `npm run build` (`check-build.mjs`), `bash -n`.
     - Ran extended live production-build Headless Chrome QA across Desktop (`1440×900`) & Mobile (`390×844`) verifying all 5 leaps, 309KB `image/png` Thinking Card generation, `0` console/page errors, `0` overflow, and visually inspected all captured PNGs under `evidence/`.
+
+## R003 Execution Steps (`v3` — Leap 6: Desktop Split-Screen Sync & Mobile Sticky Ridge Bar)
+
+12. **[Completed] Module 12 — Pure Scroll-Spy Focal Engine & SSE First-Byte Polish (`src/client/trail-sync.ts`, `app/api/lever/stream/route.ts`, `src/server/lever-app.ts`)**:
+    - Created `src/client/trail-sync.ts` exporting pure deterministic `resolveReadingFocalAnswerUrl` and `computeStickyScrollTop`.
+    - Flushed `: connected\n\n` immediately in `app/api/lever/stream/route.ts` (`<5ms` SSE TTFB).
+    - Added sanitized `console.warn` `describeProviderFailure` diagnostics and replaced stale `"回答已保存"` with `"想法已保存"` on `save_thought` provider errors in `src/server/lever-app.ts`.
+13. **[Completed] Module 13 — Bidirectional Sync Wiring in `MountainTrailStage.tsx`, `QuestionStreamPage.tsx`, `JinshanWorkspace.tsx` & `app/jinshan.css`**:
+    - Added `ActiveTrailStopInfo`, `onActiveStopChange`, and `source: "click" | "scroll"` handling on `MountainTrailStage.tsx` (automatically pausing scroll-spy whenever `stageTryOpenUrl !== null` or `activeStopId === "summit"`).
+    - Upgraded `QuestionStreamPage.tsx` with adaptive `.js-split-stage` (Desktop `>= 1120px` sticky left 「我的想法」 + 「刘看山进山步道」, right answer stream with `.is-trail-synced` + `"当前对照"` pill), `rAF`-throttled passive scroll-spy with `900ms` programmatic-scroll lock (zero scroll-fighting!), and Mobile/Narrow-Screen Sticky Mini Ridge Bar (`.js-sticky-ridge-bar`).
+    - Added `is-split-mode` widening (`1280px`) on `.js-main` / `.js-nav-inner` in `JinshanWorkspace.tsx` ONLY when Question view has an active trail.
+    - Styled all split-screen & sticky ridge rules cleanly in `app/jinshan.css` with active-label elevation and zero desktop/mobile overflow.
+14. **[Completed] Module 14 — R003 Automated Tests, Production Build, Live Split/Mobile Chrome QA, Server Restart & Commit**:
+    - Added Leap 6 tests to `tests/jinshan-v5-zero-tradeoff.test.ts` (`194/194` passing), verified `npm run typecheck`, `npm run build` (`check-build.mjs`), `bash -n`.
+    - Verified Desktop Split-Screen side-by-side geometry (`1440×900`), Trail→Answer sync, Answer→Trail scroll-spy, pause-while-try-open protection, and Mobile (`390×844`) Sticky Mini Ridge Bar live in Headless Chrome (`0` console/page errors, `0` overflow) and visually inspected updated PNGs (`desktop-split-workbench.png`, `desktop-counterfactual.png`, `mobile-sticky-ridge.png`).

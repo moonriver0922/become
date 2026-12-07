@@ -17,7 +17,10 @@ import {
   type LeverExploration,
   type LeverQuestionSource,
 } from "../domain/lever";
-import { friendlyProviderFailure } from "./ai-errors";
+import {
+  describeProviderFailure,
+  friendlyProviderFailure,
+} from "./ai-errors";
 import {
   createOpenAILeverGateway,
   DEFAULT_OPENROUTER_MODEL,
@@ -998,16 +1001,23 @@ export async function leverAction(
       };
     } catch (err) {
       // D-045 / D-053 consistency fix: NEVER keep stale comparisons on failure; surface actionable reason
-      const reason = friendlyProviderFailure(err);
+      console.warn(
+        "[jinshan:save_thought] provider failure:",
+        describeProviderFailure(err),
+      );
+      const rawReason = friendlyProviderFailure(err).replace(
+        /回答已保存/g,
+        "想法已保存",
+      );
       const saved = store.update(act.id, owner, (latest) => {
         if (latestThoughtText(latest) !== text) return latest;
         return {
           ...latest,
           answerComparisons: [],
           thoughtSynthesis: null,
-          comparisonsError: reason.includes("已保存")
-            ? reason
-            : `想法已保存，${reason}`,
+          comparisonsError: rawReason.includes("已保存")
+            ? rawReason
+            : `想法已保存，${rawReason}`,
           updatedAt: now(),
         };
       });
@@ -2266,7 +2276,14 @@ export async function leverCompareThoughtStream(
       });
       return;
     }
-    const reason = friendlyProviderFailure(err);
+    console.warn(
+      `[jinshan:stream:${act.type}] provider failure:`,
+      describeProviderFailure(err),
+    );
+    const reason = friendlyProviderFailure(err).replace(
+      /回答已保存/g,
+      "想法已保存",
+    );
     const saved = store.update(act.id, owner, (latest) => {
       if (latestThoughtText(latest) !== thoughtText) return latest;
       return {

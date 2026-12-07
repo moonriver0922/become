@@ -81,3 +81,37 @@
 - **Limitations**: Local `.env.local` holds `OPENAI_API_KEY` rather than `OPENROUTER_API_KEY`, so OpenRouter SSE token streaming (`stream: true` on `minimax/minimax-m4`) was verified via unit/integration tests (`extractStreamedArrayObjects`, `leverCompareThoughtStream`, abort handling) and production Next.js route build (`ƒ /api/lever/stream`); real live DigitalOcean OpenRouter M4 streaming latency awaits owner merge & `./scripts/deploy-do.sh`.
 - **Isolation**: Committed strictly on `v5/jinshan-zero-tradeoff-100x`. Protected/existing branches (`main`, `v3/zhihu-lever`, `v4/jinshan-100x`, `v2/finance-alpha`, `v2/self-complete-ux`) remain untouched; zero remote push or deploy performed.
 - **Status**: `awaiting_acceptance` (`2026-12-07-003-zero-tradeoff-100x-quality`). Next step: owner inspects `v5/jinshan-zero-tradeoff-100x` and decides whether to merge & deploy.
+
+---
+
+## R003 — Leap 6: Desktop Split-Screen Synchronized Reading + Mobile Sticky Mini Ridge Bar on `v5/jinshan-zero-tradeoff-100x`
+
+### Start and Context
+- Time started: `2026-12-07 21:46 HKT`
+- Trigger: During live local trial on `v5/jinshan-zero-tradeoff-100x`, owner surfaced spatial split between the top Mountain Trail and the Zhihu answer stream below, discussed layout trade-offs, and explicitly chose Option 1 (`"好，第一种，质量提升 100 倍，不能有 bug 或者影响手感"`). Also bundled two clean polish items spotted during live local reproduction (`: connected` immediate SSE header flush and `想法已保存` wording + sanitized failure diagnostic logging).
+- Spec baseline: `v3`.
+
+### Changes Implemented
+1. **Pure Bidirectional Sync Engine & SSE First-Byte Polish (`src/client/trail-sync.ts`, `app/api/lever/stream/route.ts`, `src/server/lever-app.ts`)**:
+   - Exported pure `resolveReadingFocalAnswerUrl(cards, focalY, scrollY)` and `computeStickyScrollTop(...)` immune to tall-card `IntersectionObserver` jitter and top-of-page flicker.
+   - Immediately enqueued `: connected\n\n` in `app/api/lever/stream/route.ts` so HTTP `200 text/event-stream` flushes in `<5ms`.
+   - Added sanitized `console.warn` `describeProviderFailure(err)` logging and replaced stale `"回答已保存"` with `"想法已保存"` on `save_thought` provider failures in `src/server/lever-app.ts`.
+2. **Adaptive Desktop Split-Screen Workbench & Mobile Sticky Mini Ridge Bar (`app/components/MountainTrailStage.tsx`, `app/components/QuestionStreamPage.tsx`, `app/components/JinshanWorkspace.tsx`, `app/jinshan.css`)**:
+   - Kept centered `740px` single-column layout before a thought has comparisons; once comparisons exist on desktop (`>= 1120px`), expanded `.js-main.is-split-mode` / `.js-nav-inner.is-split-mode` to `1280px` with a sticky left workbench (`minmax(456px, 520px)`, `position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow-y: auto; overscroll-behavior: contain;`) housing 「我的想法」 + 「刘看山进山步道」, paired side-by-side with the right Zhihu answer stream (`minmax(0, 1fr)`).
+   - Wired zero-fight bidirectional sync: Trail → Answer uses a `900ms` programmatic-scroll lock + exact `computeStickyScrollTop` offset (`76px` desktop / `124px` mobile) + `.is-trail-synced` halo & `"当前对照"` pill; Answer → Trail uses passive `rAF`-throttled scroll-spy moving Liu Kanshan live (with directional `.is-facing-left` on upward scroll) while **automatically pausing whenever `InlineTryBox` is open or user is reviewing `"summit"`** so cross-checking right-hand answers never closes an active verification!
+   - Added Mobile/Narrow-Screen (`< 1120px`, hidden via CSS `>= 1120px`) glassmorphic **Sticky Mini Ridge Bar** (`.js-sticky-ridge-bar`) driven by `IntersectionObserver` + deterministic `rAF` rect check: shows clickable ridge dots, mini Liu Kanshan + active stop label (tap to return to trail), and `‹` / `›` step buttons.
+   - Added Leap 6 unit tests in `tests/jinshan-v5-zero-tradeoff.test.ts`.
+
+### Verification Evidence (`2026-12-07 21:58 HKT`)
+- `PATH="/opt/homebrew/bin:$PATH" npm run typecheck` — exited `0` (`tsc --noEmit`).
+- `PATH="/opt/homebrew/bin:$PATH" npm test` — exited `0`, **`194 / 194` passing** (`5` suites, `0` failed).
+- `PATH="/opt/homebrew/bin:$PATH" npm run build` (`next build && node scripts/check-build.mjs`) — exited `0`.
+- `bash -n scripts/deploy-do.sh scripts/setup-digitalocean.sh` — exited `0`.
+- **Live Production-Build Headless Chrome Visual & Functional QA (`task-1099`, exited `0`)**:
+  - Visual audit of pass 1 caught adjacent label closeness in `516px` split trail and deterministic mobile instant-scroll threshold -> elevated `.js-split-left .js-trail-node.is-active` label (`z-index: 7`, opaque white pill + soft blue shadow, `max-width: 96px`) and added `rAF` `trailWrapRef.bottom < 76` check; rebuilt & visually re-verified!
+  - Final pass: `0` console errors, `0` page errors, `0` horizontal overflow (`desktop: 1425 <= 1440`, `mobile-home: 390 === 390`, `mobile-question: 390 === 390`, `mobile-sticky-ridge: 390 === 390`), `splitSideBySide: true`, `stickyBarVisibleOnDesktop: false`, `splitSyncedCheck: { hasSyncedCard: true, syncedBadge: "当前对照" }`, `scrollSpySyncedLabel: "心理确定性"`, `flipAndCounterfactual: true`, `tryOpenPauseProtected: true`, `mobileStickyCheck: { visible: true, dots: 8, label: "机会成本测算" }`, and `309,983`-byte PNG Thinking Card verified.
+  - Visually inspected screenshots saved in `docs/tasks/2026-12-07-003-zero-tradeoff-100x-quality/evidence/`: `desktop-split-workbench.png`, `desktop-counterfactual.png`, `mobile-sticky-ridge.png` (plus refreshed full R002 set).
+
+### Handoff
+- Strictly committed ONLY on `v5/jinshan-zero-tradeoff-100x` (`main`, `v3/zhihu-lever`, `v4/jinshan-100x` untouched at `c7ba8a1`; zero remote push or deploy). Local production server restarted on `http://127.0.0.1:3000` for immediate owner hands-on verification.
+- **Status**: `awaiting_acceptance` (`2026-12-07-003-zero-tradeoff-100x-quality`).

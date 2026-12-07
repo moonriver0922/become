@@ -1,7 +1,7 @@
 # Spec: 「进山 · Become」Zero-Trade-Off 100x Quality Elevation (`D-053`)
 
 - **Task ID**: `2026-12-07-003-zero-tradeoff-100x-quality`
-- **Spec Version**: `v2` (updated `2026-12-07 20:52 HKT` per owner's challenge `"确定有 100 倍吗，我要的是 100 倍"` — expands from R001 hygiene/reliability hardening into five generational zero-trade-off product leaps: live SSE progressive streaming with cancel, zero-cost post-commit counterfactual explorer, active-reading editorial auto-paragraphing + universal follow-up + text-selection inquiry, living Mountain Trail craft + 2× Retina PNG Thinking Card studio, and `⌘K` Command Palette + cross-mountain lineage arcs + 1-click URL entry & resume)
+- **Spec Version**: `v3` (updated `2026-12-07 21:47 HKT` per owner's product direction choice `"好，第一种，质量提升 100 倍，不能有 bug 或者影响手感"` — adds Leap 6: Desktop Split-Screen Synchronized Reading with Sticky Left Thought+Trail & Bidirectional Scroll-Spy + Mobile Sticky Mini Ridge Bar, plus immediate SSE header flush & sanitized stream diagnostics)
 - **Branch**: `v5/jinshan-zero-tradeoff-100x` (strictly isolated from `main`, `v3/zhihu-lever`, `v4/jinshan-100x`, `v2/finance-alpha`, `v2/self-complete-ux` at baseline `c7ba8a1`)
 - **Created**: `2026-12-07 20:27 HKT`
 - **Authorization**: Explicit owner instructions on `2026-12-07 20:23 HKT` and `2026-12-07 20:50 HKT` (`"确定有 100 倍吗，我要的是 100 倍"`), preserving `minimax/minimax-m4` strictly.
@@ -115,3 +115,31 @@ After R001 (`49dc506`), the owner challenged: `"确定有 100 倍吗，我要的
 - **AC-5 (Streaming & Cancel)**: `extractStreamedArrayObjects` and `leverCompareThoughtStream` (including live `thought_saved` -> `phase` -> `comparison` -> `done` progression and `AbortSignal` cancellation preserving the saved thought) are verified by automated tests; `/api/lever/stream` passes typecheck, build, and auth enforcement.
 - **AC-6 (P0-1 Counterfactual Safety & Editorial Integrity)**: Automated tests verify `publicExploration` strictly strips both `privateReveals` and `postCommitReveals` before submit, exposes `postCommitReveals` ONLY after `completedAt != null`, `formatReadableZhihuParagraphs` preserves 100% of characters identically, and `wrapCjkTextLines` wraps Chinese/ASCII text accurately.
 - **AC-7 (Live Production Browser Verification)**: Headless Chrome QA against production `next start` on Desktop (`1440×900`) and Mobile (`390×844`) verifies Home resume banner, `⌘K` Command Palette, directional Liu Kanshan & trail hover tooltip, interactive spectrum filter chip, editorial auto-paragraphed answers & universal follow-up, text-selection inquiry pill, post-commit Counterfactual Drawer, Footprint lineage arcs, non-empty `image/png` Blob generation via `renderThinkingCardPng`, `0` console/page errors, `0` horizontal overflow, and visually inspected screenshots saved under `evidence/`.
+
+---
+
+## 6. R003 Expansion (`v3` — Leap 6: Desktop Split-Screen Synchronized Reading + Mobile Sticky Mini Ridge Bar)
+
+During local trial on `v5/jinshan-zero-tradeoff-100x`, the owner identified spatial separation between the top Mountain Trail and the Zhihu answer stream below and approved **Option 1** (`"好，第一种，质量提升 100 倍，不能有 bug 或者影响手感"`):
+
+### Leap 6 — Bidirectional Split-Screen Trail ↔ Answer Stream Sync (Desktop) + Sticky Mini Ridge Bar (Mobile)
+1. **Adaptive Desktop Split-Screen (`>= 1120px`, ONLY when trail is active)**:
+   - Before a thought is compared (`committedComparisons.length === 0`), preserve the calm centered single-column layout (`740px`).
+   - Once `displayedThought && committedComparisons.length > 0`, transition seamlessly into a `1280px` split-reading workbench:
+     - Full-width Question Header card across the top.
+     - **Left Sticky Column** (`minmax(460px, 520px)`, `position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow-y: auto; overscroll-behavior: contain;`) housing 「我的想法」 + the full interactive 「刘看山进山步道」 (`MountainTrailStage`, including `进山试一下` & post-commit counterfactuals) so buttons never shift and Liu Kanshan stays permanently beside the answers.
+     - **Right Answer Stream Column** (`minmax(0, 1fr)`, ~`690px` optimal editorial measure) housing the perspective filter bar, real Zhihu answer cards (with refined `.is-trail-synced` active halo + `"当前对照"` badge on the synced answer), `加载更多知乎回答`, and bottom `出山试试`.
+2. **Zero-Fight Bidirectional Sync (`resolveReadingFocalAnswerUrl` + Programmatic Scroll Lock)**:
+   - Export pure deterministic `resolveReadingFocalAnswerUrl(cards, focalY, scrollY)` in `src/client/trail-sync.ts` so scroll-spy focal selection is unit-tested and immune to tall-card `IntersectionObserver` jitter.
+   - **Trail → Answer**: Clicking a trail node, `上一步`/`下一步`, `←`/`→`, or swiping engages a `900ms` programmatic-scroll lock (eliminating scroll-fighting loops!), resets any hiding `answerFilter`, and smoothly aligns the matching right-hand answer card to the exact reading top offset (`76px` desktop / `126px` mobile) with `.is-trail-synced` highlight.
+   - **Answer → Trail**: Manually scrolling down/up through the Zhihu answer stream moves Liu Kanshan along the mountain ridge in real time (with directional `.is-facing-left` when scrolling back up!) and records genuine visited progress — automatically paused whenever an inline verification (`stageTryOpenUrl`) is open or the user is reviewing `"summit"` so reading reference answers never closes an active `进山试一下`!
+   - Clicking `步道定位` on an answer card in Desktop Split Mode updates Liu Kanshan cleanly in place without jerking the page scroll upward.
+3. **Mobile / Narrow-Screen Sticky Mini Ridge Bar (`< 1120px`)**:
+   - When viewport `< 1120px` and the full Mountain Trail card scrolls above the viewport (`IntersectionObserver`), a slim glassmorphic **Sticky Mini Ridge Bar** (`position: fixed; top: 60px;`) glides in under the top nav with clickable mini ridge nodes, active stop tag, tap-to-return-to-trail, and compact `‹` / `›` step buttons (`0` horizontal overflow on `390px` mobile; hidden on `>= 1120px` desktop).
+4. **SSE First-Byte & Honest Error Polish**:
+   - Flush `: connected\n\n` immediately inside `app/api/lever/stream/route.ts` (`<5ms` SSE header TTFB).
+   - Log sanitized `describeProviderFailure(err)` (`kind`, `causeCode`, `status` — zero secrets/PII) on stream failure and replace stale `"回答已保存"` with `"想法已保存"` on `save_thought` errors.
+
+### Additional R003 Acceptance Criteria
+- **AC-8 (Pure Sync Logic & SSE Polish)**: Unit tests verify `resolveReadingFocalAnswerUrl` across normal scroll, gap-between-cards, tall answers, and top-of-page preservation, plus immediate `: connected` SSE flush & `想法已保存` wording.
+- **AC-9 (Live Production Desktop Split + Mobile Sticky Ridge QA)**: Headless Chrome QA on Desktop (`1440×900`, `1280×800`) and Mobile (`390×844`) verifies side-by-side split geometry (left sticky column & right answer column side by side with `0` overlap & `0` overflow), Trail→Answer smooth scroll + `.is-trail-synced` halo, Answer→Trail scroll-spy moving Liu Kanshan cleanly (AND staying paused when `InlineTryBox` is open!), and Mobile Sticky Mini Ridge Bar appearing on scroll & stepping cleanly (`0` console/page errors, `0` horizontal overflow, visually inspected screenshots saved under `evidence/`).

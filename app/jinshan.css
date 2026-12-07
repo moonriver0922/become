@@ -4163,3 +4163,278 @@ body {
     padding: 8vh 12px 16px;
   }
 }
+
+/* =====================================================================
+   D-053 R003 (Leap 6) — Desktop Split-Screen Synchronized Reading
+   + Mobile/Narrow Sticky Mini Ridge Bar
+   ===================================================================== */
+
+.js-stack-stage,
+.js-stack-block,
+.js-split-left,
+.js-split-right {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.js-split-page {
+  width: 100%;
+  max-width: 740px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.js-split-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+@media (min-width: 1120px) {
+  .js-main.is-split-mode,
+  .js-nav-inner.is-split-mode {
+    max-width: 1280px;
+  }
+
+  .js-split-page {
+    max-width: none;
+  }
+
+  .js-split-stage {
+    display: grid;
+    grid-template-columns: minmax(456px, 520px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .js-split-left {
+    position: sticky;
+    top: 72px;
+    max-height: calc(100vh - 88px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(15, 23, 42, 0.16) transparent;
+    padding-right: 3px;
+    padding-bottom: 12px;
+  }
+
+  .js-split-left .js-thought-card {
+    padding: 14px 16px;
+  }
+
+  .js-split-left .js-trail-canvas {
+    height: 196px;
+  }
+
+  .js-split-left .js-trail-node-label {
+    font-size: 10.5px;
+    max-width: 64px;
+    padding: 1px 5px;
+    opacity: 0.9;
+  }
+
+  .js-split-left .js-trail-node.is-active {
+    z-index: 7;
+  }
+
+  .js-split-left .js-trail-node.is-active .js-trail-node-label {
+    font-size: 11px;
+    max-width: 96px;
+    opacity: 1;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(0, 102, 255, 0.16);
+  }
+
+  .js-split-left .js-trail-dock {
+    padding: 14px 16px;
+  }
+
+  .js-split-left .js-summit-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .js-split-right .js-stream-header {
+    margin-top: 0;
+  }
+
+  .js-sticky-ridge-bar {
+    display: none !important;
+  }
+}
+
+/* Active synced answer card halo (gentle, unmistakable spatial anchor) */
+.js-answer-card {
+  transition:
+    border-color 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+.js-answer-card.is-trail-synced {
+  border-color: rgba(0, 102, 255, 0.36);
+  box-shadow:
+    0 0 0 2px rgba(0, 102, 255, 0.09),
+    0 6px 20px rgba(0, 102, 255, 0.08);
+}
+
+.js-synced-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--js-blue-soft);
+  color: var(--js-blue);
+  border: 1px solid var(--js-blue-border);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* Mobile / Narrow-Screen Sticky Mini Ridge Bar (< 1120px) */
+@keyframes jsStickyBarIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.js-sticky-ridge-bar {
+  position: fixed;
+  top: 60px;
+  left: 0;
+  right: 0;
+  z-index: 25;
+  height: 54px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  border-bottom: 1px solid var(--js-border);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+  animation: jsStickyBarIn 0.2s var(--js-spring);
+}
+
+.js-sticky-ridge-step {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--js-border);
+  background: #ffffff;
+  color: var(--js-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.js-sticky-ridge-step:hover:not(:disabled) {
+  border-color: var(--js-blue);
+  color: var(--js-blue);
+  background: var(--js-blue-soft);
+}
+
+.js-sticky-ridge-step:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.js-sticky-ridge-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.js-sticky-ridge-dots {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+}
+
+.js-sticky-dot-btn {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border-radius: 999px;
+  border: none;
+  background: #cbd8eb;
+  cursor: pointer;
+  transition: transform 0.16s var(--js-spring), background 0.16s ease, width 0.16s ease;
+}
+
+.js-sticky-dot-btn.is-spotlight {
+  background: #f59e0b;
+}
+
+.js-sticky-dot-btn.is-summit {
+  background: #fbbf24;
+}
+
+.js-sticky-dot-btn.is-active {
+  width: 20px;
+  background: var(--js-blue);
+}
+
+.js-sticky-dot-btn.is-active.is-spotlight {
+  background: #d97706;
+}
+
+.js-sticky-ridge-label {
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  padding: 0 4px;
+  cursor: pointer;
+  color: var(--js-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.js-sticky-kanshan {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.js-sticky-ridge-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.js-sticky-ridge-return {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--js-blue);
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js-sticky-ridge-bar {
+    animation: none;
+  }
+}

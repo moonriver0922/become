@@ -2,6 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  computeStickyScrollTop,
+  resolveReadingFocalAnswerUrl,
+  type MeasuredAnswerCard,
+} from "../../src/client/trail-sync";
+import {
   findCurrentInlineTry,
   latestThoughtText,
   relationLabel,
@@ -14,6 +19,7 @@ import { formatReadableZhihuParagraphs } from "../../src/domain/thought-diff";
 import DiscrepancyFollowupBox from "./DiscrepancyFollowupBox";
 import {
   IconArrowLeft,
+  IconArrowRight,
   IconClose,
   IconComment,
   IconCopy,
@@ -23,7 +29,9 @@ import {
   IconUpvote,
 } from "./Icons";
 import InlineTryBox from "./InlineTryBox";
-import MountainTrailStage from "./MountainTrailStage";
+import MountainTrailStage, {
+  type ActiveTrailStopInfo,
+} from "./MountainTrailStage";
 import ThinkingSteps from "./ThinkingSteps";
 import ThoughtDiffView from "./ThoughtDiffView";
 import VoiceThoughtButton from "./VoiceThoughtButton";
@@ -132,7 +140,11 @@ export default function QuestionStreamPage({
   const [focusStopRequest, setFocusStopRequest] = useState<{
     answerUrl: string;
     seq: number;
+    source?: "click" | "scroll";
   } | null>(null);
+  const [activeTrailStop, setActiveTrailStop] =
+    useState<ActiveTrailStopInfo | null>(null);
+  const [trailOutOfView, setTrailOutOfView] = useState(false);
   const [selectionQuote, setSelectionQuote] = useState<{
     answerUrl: string;
     quote: string;
@@ -150,6 +162,8 @@ export default function QuestionStreamPage({
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const focusSeqRef = useRef(0);
   const prefillSeqRef = useRef(0);
+  const programmaticScrollUntilRef = useRef<number>(0);
+  const lastScrollSpyUrlRef = useRef<string | null>(null);
 
   // Sync when switching exploration IDs & restore unsaved local draft
   useEffect(() => {
@@ -166,6 +180,10 @@ export default function QuestionStreamPage({
     setFollowupError("");
     setSelectionQuote(null);
     setFollowupPrefillByUrl({});
+    setActiveTrailStop(null);
+    setTrailOutOfView(false);
+    lastScrollSpyUrlRef.current = null;
+    programmaticScrollUntilRef.current = 0;
     try {
       const localDraft = window.localStorage.getItem(draftKey);
       if (localDraft && localDraft !== serverThought) {
@@ -220,6 +238,28 @@ export default function QuestionStreamPage({
     return new Set(selected.map((s) => s.answer.url));
   }, [exploration.zhihuAnswers, comparisons]);
 
+  const hasSplitTrail = Boolean(displayedThought) && committedComparisons.length > 0;
+
+  // Ordered stop metadata shared by Mobile Sticky Mini Ridge Bar
+  const trailStopsMeta = useMemo(() => {
+    if (!hasSplitTrail) return [];
+    const selected = selectTrailAnswers(
+      exploration.zhihuAnswers,
+      committedComparisons,
+    );
+    return [
+      { id: "start", kind: "start" as const, label: "起点", spotlight: false },
+      ...selected.map((item) => ({
+        id: item.answer.url,
+        kind: "answer" as const,
+        label:
+          item.comparison.angleTag || relationLabel(item.comparison.relation),
+        spotlight: item.comparison.spotlight,
+      })),
+      { id: "summit", kind: "summit" as const, label: "出山", spotlight: false },
+    ];
+  }, [hasSplitTrail, exploration.zhihuAnswers, committedComparisons]);
+
   const filteredAnswers = useMemo(() => {
     if (answerFilter === "all" || comparisons.length === 0) {
       return exploration.zhihuAnswers;
@@ -243,13 +283,119 @@ export default function QuestionStreamPage({
     }
   }, [answerFilter, exploration.zhihuAnswers.length, filteredAnswers.length]);
 
+  // Observe whether the full Mountain Trail card has scrolled above viewport (drives Mobile Sticky Ridge Bar)
+  useEffect(() => {
+    if (!hasSplitTrail || typeof IntersectionObserver === "undefined") {
+      setTrailOutOfView(false);
+      return;
+    }
+    const el = trailWrapRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setTrailOutOfView(!entry.isIntersecting && entry.boundingClientRect.bottom < 72);
+      },
+      { rootMargin: "-64px 0px 0px 0px", threshold: 0 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasSplitTrail, exploration.id]);
+
+  // D-053 Leap 6: Passive rAF-throttled Answer Stream -> Mountain Trail scroll-spy (zero scroll-fighting!)
+  useEffect(() => {
+    if (!hasSplitTrail || typeof window === "undefined") return;
+    let rafId = 0;
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        if (trailWrapRef.current) {
+          const tRect = trailWrapRef.current.getBoundingClientRect();
+          setTrailOutOfView(tRect.bottom < 76);
+        }
+        if (Date.now() < programmaticScrollUntilRef.current) return;
+        const measured: MeasuredAnswerCard[] = [];
+        for (const ans of filteredAnswers) {
+          if (!trailUrlSet.has(ans.url)) continue;
+          const el = answerRefs.current.get(ans.url);
+          if (!el) continue;
+          const rect = el.getBoundingClientRect();
+          measured.push({ url: ans.url, top: rect.top, bottom: rect.bottom });
+        }
+        const focalY = window.innerWidth >= 1120 ? 180 : 196;
+        const nextUrl = resolveReadingFocalAnswerUrl(
+          measured,
+          focalY,
+          window.scrollY,
+        );
+        if (nextUrl && nextUrl !== lastScrollSpyUrlRef.current) {
+          lastScrollSpyUrlRef.current = nextUrl;
+          setFocusStopRequest({
+            answerUrl: nextUrl,
+            seq: ++focusSeqRef.current,
+            source: "scroll",
+          });
+        }
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [hasSplitTrail, filteredAnswers, trailUrlSet]);
+
   function focusTrailAnswer(answerUrl: string) {
-    setFocusStopRequest({ answerUrl, seq: ++focusSeqRef.current });
-    trailWrapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    lastScrollSpyUrlRef.current = answerUrl;
+    setFocusStopRequest({
+      answerUrl,
+      seq: ++focusSeqRef.current,
+      source: "click",
+    });
+    // On desktop split-screen, the trail is already right beside you -> zero upward page jerk!
+    if (typeof window === "undefined" || window.innerWidth < 1120) {
+      programmaticScrollUntilRef.current = Date.now() + 900;
+      trailWrapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
+  function handleActiveTrailStopChange(info: ActiveTrailStopInfo) {
+    setActiveTrailStop(info);
+    if (info.source !== "trail") return;
+    lastScrollSpyUrlRef.current = info.answerUrl;
+    // In desktop split-screen, walking Liu Kanshan smoothly aligns the matching right-hand Zhihu answer!
+    if (typeof window !== "undefined" && window.innerWidth >= 1120) {
+      if (info.kind === "answer" && info.answerUrl) {
+        scrollToAnswer(info.answerUrl, false, false);
+      } else if (info.kind === "start" && window.scrollY > 180) {
+        programmaticScrollUntilRef.current = Date.now() + 750;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    }
+  }
+
+  function jumpFromMobileStickyRidge(stopId: string) {
+    const target = trailStopsMeta.find((s) => s.id === stopId);
+    if (!target) return;
+    setFocusStopRequest({
+      answerUrl: stopId,
+      seq: ++focusSeqRef.current,
+      source: "click",
+    });
+    if (target.kind === "answer") {
+      lastScrollSpyUrlRef.current = target.id;
+      scrollToAnswer(target.id, false, true);
+    } else {
+      programmaticScrollUntilRef.current = Date.now() + 900;
+      trailWrapRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }
 
   function handleFilterByRelationFromTrail(rel: AnswerComparison["relation"]) {
     setAnswerFilter(rel);
+    programmaticScrollUntilRef.current = Date.now() + 750;
     streamHeaderRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -306,17 +452,21 @@ export default function QuestionStreamPage({
     setDraft(displayedThought || "");
     setReflectionCue(cue?.trim() || null);
     setEditing(true);
-    thoughtCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    thoughtCardRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     setTimeout(() => {
       const el = thoughtInputRef.current;
       if (!el) return;
       el.focus();
       const len = el.value.length;
       el.setSelectionRange(len, len);
-    }, 260);
+    }, 220);
   }
 
-  function scrollToAnswer(answerUrl: string, autoExpand = false) {
+  function scrollToAnswer(
+    answerUrl: string,
+    autoExpand = false,
+    forceScroll = true,
+  ) {
     if (autoExpand) {
       setExpandedAnswerUrls((prev) => ({ ...prev, [answerUrl]: true }));
     }
@@ -324,11 +474,27 @@ export default function QuestionStreamPage({
       const el = answerRefs.current.get(answerUrl);
       if (!el) return;
       setHighlightedAnswerUrl(answerUrl);
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      const rect = el.getBoundingClientRect();
+      const isDesktopSplit =
+        typeof window !== "undefined" && window.innerWidth >= 1120;
+      const topOffset = isDesktopSplit ? 76 : 124;
+      const targetY = forceScroll
+        ? Math.max(0, Math.round(rect.top + window.scrollY - topOffset))
+        : computeStickyScrollTop({
+            cardTop: rect.top,
+            cardBottom: rect.bottom,
+            scrollY: window.scrollY,
+            viewportHeight: window.innerHeight,
+            topOffset,
+          });
+      if (targetY !== null) {
+        programmaticScrollUntilRef.current = Date.now() + 900;
+        window.scrollTo({ top: targetY, behavior: "smooth" });
+      }
       if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
       highlightTimerRef.current = setTimeout(() => {
         setHighlightedAnswerUrl((cur) => (cur === answerUrl ? null : cur));
-      }, 2400);
+      }, 2200);
     };
     // If an active perspective filter is hiding this answer, reset filter first so scroll always lands!
     const isVisible = filteredAnswers.some((a) => a.url === answerUrl);
@@ -378,8 +544,103 @@ export default function QuestionStreamPage({
     await onLoadChushan(refresh);
   }
 
+  const activeMobileIdx = activeTrailStop
+    ? Math.max(
+        0,
+        trailStopsMeta.findIndex((s) => s.id === activeTrailStop.stopId),
+      )
+    : 0;
+  const activeMobileStop = trailStopsMeta[activeMobileIdx] || null;
+  const prevMobileStop =
+    activeMobileIdx > 0 ? trailStopsMeta[activeMobileIdx - 1] : null;
+  const nextMobileStop =
+    activeMobileIdx < trailStopsMeta.length - 1
+      ? trailStopsMeta[activeMobileIdx + 1]
+      : null;
+
   return (
-    <div className="js-single-col">
+    <div className={hasSplitTrail ? "js-split-page" : "js-single-col"}>
+      {/* D-053 Leap 6: Mobile / Narrow-Screen Sticky Mini Ridge Bar (hidden >= 1120px via CSS) */}
+      {hasSplitTrail && trailOutOfView && trailStopsMeta.length >= 3 && (
+        <div
+          className="js-sticky-ridge-bar"
+          role="region"
+          aria-label="随行进山步道"
+        >
+          <button
+            type="button"
+            className="js-sticky-ridge-step"
+            aria-label="上一站"
+            disabled={!prevMobileStop}
+            onClick={() =>
+              prevMobileStop && jumpFromMobileStickyRidge(prevMobileStop.id)
+            }
+          >
+            <IconArrowLeft size={14} />
+          </button>
+
+          <div className="js-sticky-ridge-center">
+            <div className="js-sticky-ridge-dots" aria-label="山路节点">
+              {trailStopsMeta.map((st, idx) => {
+                const isAct = idx === activeMobileIdx;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    className={[
+                      "js-sticky-dot-btn",
+                      isAct ? "is-active" : "",
+                      st.spotlight ? "is-spotlight" : "",
+                      st.kind === "summit" ? "is-summit" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    aria-label={`跳到${st.label}`}
+                    title={st.label}
+                    onClick={() => jumpFromMobileStickyRidge(st.id)}
+                  />
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className="js-sticky-ridge-label"
+              onClick={() => {
+                programmaticScrollUntilRef.current = Date.now() + 900;
+                trailWrapRef.current?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start",
+                });
+              }}
+            >
+              <img
+                src="/kanshan/idle.gif"
+                alt=""
+                aria-hidden="true"
+                className="js-sticky-kanshan"
+              />
+              <span className="js-sticky-ridge-text">
+                {activeMobileStop?.spotlight ? "核心分歧 · " : ""}
+                {activeMobileStop?.label || "进山步道"}
+              </span>
+              <span className="js-sticky-ridge-return">看山路 ↑</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="js-sticky-ridge-step"
+            aria-label="下一站"
+            disabled={!nextMobileStop}
+            onClick={() =>
+              nextMobileStop && jumpFromMobileStickyRidge(nextMobileStop.id)
+            }
+          >
+            <IconArrowRight size={14} />
+          </button>
+        </div>
+      )}
+
       {/* Top Question Header (Authentic Zhihu clean white card) */}
       <article className="js-card js-question-card">
         <div className="js-q-topbar">
@@ -483,7 +744,10 @@ export default function QuestionStreamPage({
         )}
       </article>
 
-      {/* ONE Continuously Evolving Personal Thought (我的想法) */}
+      {/* D-053 Leap 6: Adaptive Split Workbench (Desktop >=1120px side-by-side; single-column before trail or on mobile) */}
+      <div className={hasSplitTrail ? "js-split-stage" : "js-stack-stage"}>
+        <div className={hasSplitTrail ? "js-split-left" : "js-stack-block"}>
+          {/* ONE Continuously Evolving Personal Thought (我的想法) */}
       <section
         ref={thoughtCardRef}
         className="js-card js-thought-card"
@@ -710,6 +974,7 @@ export default function QuestionStreamPage({
             loadingChushan={loadingChushan}
             tryError={tryError}
             onSelectAnswerInStream={scrollToAnswer}
+            onActiveStopChange={handleActiveTrailStopChange}
             onPrepareTry={onPrepareTry}
             onPrefetchTry={onPrefetchTry}
             onSubmitTryPredict={onSubmitTryPredict}
@@ -724,8 +989,10 @@ export default function QuestionStreamPage({
           />
         </div>
       )}
+        </div>
 
-      {/* Authentic Zhihu Answer Stream (Always Freely Readable, Zero Coercion) */}
+        <div className={hasSplitTrail ? "js-split-right" : "js-stack-block"}>
+          {/* Authentic Zhihu Answer Stream (Always Freely Readable, Zero Coercion) */}
       <div ref={streamHeaderRef} className="js-stream-header">
         <h2 className="js-num">
           {exploration.questionUrl ? "知乎回答" : "相关知乎回答"}
@@ -818,6 +1085,7 @@ export default function QuestionStreamPage({
                   "js-card",
                   "js-answer-card",
                   isSpotlight ? "is-spotlight-answer" : "",
+                  activeTrailStop?.answerUrl === ans.url ? "is-trail-synced" : "",
                   highlightedAnswerUrl === ans.url ? "is-highlighted" : "",
                 ]
                   .filter(Boolean)
@@ -843,6 +1111,9 @@ export default function QuestionStreamPage({
                         <span>{ans.commentCount}</span>
                       </span>
                     ) : null}
+                    {activeTrailStop?.answerUrl === ans.url && (
+                      <span className="js-synced-pill">当前对照</span>
+                    )}
                     {isSpotlight && (
                       <span className="js-spotlight-pill">核心分歧点</span>
                     )}
@@ -1235,6 +1506,8 @@ export default function QuestionStreamPage({
           )}
         </section>
       )}
+        </div>
+      </div>
     </div>
   );
 }

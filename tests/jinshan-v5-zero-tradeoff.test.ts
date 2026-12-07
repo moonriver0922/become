@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { wrapCjkTextLines } from "../src/client/share-card";
 import {
+  computeStickyScrollTop,
+  resolveReadingFocalAnswerUrl,
+} from "../src/client/trail-sync";
+import {
   publicExploration,
   selectTrailAnswers,
   verifyVerbatimQuotes,
@@ -965,5 +969,83 @@ describe("D-053 Zero-Trade-Off 100x Quality Elevation (v5)", () => {
     const clamped = wrapCjkTextLines(unbrokenWall, 18, 2);
     assert.equal(clamped.length, 2);
     assert.ok(clamped[1].endsWith("…"));
+  });
+
+  it("Leap 6: resolveReadingFocalAnswerUrl & computeStickyScrollTop handle top-of-page, tall cards, inter-card gaps, and jitter-free alignment deterministically", () => {
+    // 1) Near top of page with first answer well below focal line -> preserve "我的起点" (null)
+    assert.equal(
+      resolveReadingFocalAnswerUrl(
+        [
+          { url: "u1", top: 380, bottom: 720 },
+          { url: "u2", top: 734, bottom: 1120 },
+        ],
+        180,
+        20,
+      ),
+      null,
+    );
+
+    // 2) Tall answer (>1000px) spanning focal line -> stays locked on that answer cleanly
+    assert.equal(
+      resolveReadingFocalAnswerUrl(
+        [
+          { url: "u1", top: -480, bottom: 620 },
+          { url: "u2", top: 634, bottom: 980 },
+        ],
+        180,
+        800,
+      ),
+      "u1",
+    );
+
+    // 3) Focal line lands inside narrow gap between u1 and u2 -> resolves to u1 without oscillating
+    assert.equal(
+      resolveReadingFocalAnswerUrl(
+        [
+          { url: "u1", top: -120, bottom: 174 },
+          { url: "u2", top: 188, bottom: 520 },
+        ],
+        180,
+        620,
+      ),
+      "u1",
+    );
+
+    // 4) Once u2 crosses above focal line -> switches cleanly to u2
+    assert.equal(
+      resolveReadingFocalAnswerUrl(
+        [
+          { url: "u1", top: -260, bottom: 140 },
+          { url: "u2", top: 154, bottom: 520 },
+        ],
+        180,
+        760,
+      ),
+      "u2",
+    );
+
+    // 5) computeStickyScrollTop avoids jitter when card is already comfortably positioned
+    assert.equal(
+      computeStickyScrollTop({
+        cardTop: 92,
+        cardBottom: 420,
+        scrollY: 500,
+        viewportHeight: 900,
+        topOffset: 76,
+      }),
+      null,
+    );
+
+    // 6) computeStickyScrollTop calculates exact pixel offset when card is below reading band
+    assert.equal(
+      computeStickyScrollTop({
+        cardTop: 520,
+        cardBottom: 880,
+        scrollY: 500,
+        viewportHeight: 900,
+        topOffset: 76,
+      }),
+      944,
+    );
   });
 });
