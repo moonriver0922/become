@@ -1,7 +1,7 @@
 # Plan: 「进山 · Become」Zero-Trade-Off 100x Quality Elevation (`D-053`)
 
 - **Task ID**: `2026-12-07-003-zero-tradeoff-100x-quality`
-- **Spec Baseline**: `v3` (R001 foundation + R002 Five 100x Generational Leaps + R003 Split-Screen Synchronized Reading & Mobile Sticky Ridge Bar)
+- **Spec Baseline**: `v4` (R001–R003 + R004 Judge-Grade Consistency & Zero-Glitch Polish)
 - **Branch**: `v5/jinshan-zero-tradeoff-100x`
 
 ## Execution Steps
@@ -67,3 +67,18 @@
 14. **[Completed] Module 14 — R003 Automated Tests, Production Build, Live Split/Mobile Chrome QA, Server Restart & Commit**:
     - Added Leap 6 tests to `tests/jinshan-v5-zero-tradeoff.test.ts` (`194/194` passing), verified `npm run typecheck`, `npm run build` (`check-build.mjs`), `bash -n`.
     - Verified Desktop Split-Screen side-by-side geometry (`1440×900`), Trail→Answer sync, Answer→Trail scroll-spy, pause-while-try-open protection, and Mobile (`390×844`) Sticky Mini Ridge Bar live in Headless Chrome (`0` console/page errors, `0` overflow) and visually inspected updated PNGs (`desktop-split-workbench.png`, `desktop-counterfactual.png`, `mobile-sticky-ridge.png`).
+
+## R004 Execution Steps (`v4` — Judge-Grade Consistency & Zero-Glitch Polish)
+
+15. **[Completed] Module 15 — Zero-Truncation Text Cleaners (`src/domain/thought-diff.ts`, `src/server/lever-zhihu.ts`, `src/server/lever-app.ts`)**:
+    - Exported `stripZhihuMediaPlaceholders`, `cleanQuestionDetailDisplay(raw)`, and `foldAtSentenceBoundary(raw, maxChars)` stripping `[图片]`/`[视频]`/`[音频]`/`[语音]` placeholders and trimming mid-word Zhihu API cutoffs cleanly to the last complete Chinese sentence (with closing quote retention & single-long-sentence clause fallback).
+    - Upgraded `cleanSummaryText` (`src/server/lever-zhihu.ts`) to strip media placeholders and slice long Zhihu summaries at complete sentence boundaries instead of mid-word `.slice(0, maxLen)`.
+    - Upgraded `distillQuestionDetailFast` (`src/server/lever-app.ts`) to strip `[图片]` and return clean complete-sentence briefs without mid-text `"…… "` splices.
+16. **[Completed] Module 16 — Lockstep Zero-Bounce Split Layout, In-Place Summit Thought Editor, Seamless Chushan Continuation & Full Logic-Chain Hardening (`src/server/lever-app.ts`, `app/components/MountainTrailStage.tsx`, `app/components/QuestionStreamPage.tsx`, `app/components/JinshanWorkspace.tsx`, `app/components/InlineTryBox.tsx`, `app/components/DiscrepancyFollowupBox.tsx`, `app/components/ChushanChallenge.tsx`, `app/jinshan.css`)**:
+    - Locked `isSplitQuestion` (`JinshanWorkspace.tsx`) and `hasSplitLayout` (`QuestionStreamPage.tsx`) to the exact same condition `(Boolean(displayedThought) || isStreamingComparisons) && zhihuAnswers.length > 0` so editing a thought and re-comparing NEVER collapses Split-Screen back to single-column!
+    - Added in-place Summit thought editor (`.js-summit-inline-editor`) directly inside `MountainTrailStage.tsx` (both Bright & Misty Summit, with toggle behavior, optional `VoiceThoughtButton`, `Cmd/Ctrl+Enter`, and Misty Summit `"已试答"` parity) without jumping back to the top card.
+    - Added `initialThought` (`max(4000)`, aligned across `start_question`, `save_thought`, and `/api/lever/stream`), server fallback to `parent.independentAttempts`, reuse of `parent.chushanRevealedAnswers` (`zhihuAnswersMode: "live_api"`), per-lineage `(questionUrl, parentId)` deduplication, and `skipAutoCompare` on `fetch_answers` in `src/server/lever-app.ts`, wired through `ChushanChallenge.tsx` and `JinshanWorkspace.tsx` so `"顺着这题继续进山"` preserves the user's written Chushan answer and immediately streams the Mountain Trail via SSE!
+    - Closed every audited logic-chain edge case: eliminated post-cancel (`"停止等待"`) dead-end with a calm blue `"铺开进山步道"` card (`.js-retry-banner.is-calm`), aborted stale `fetch_answers` & cleared `loadingAnswersId` in `runCompareStream`/`navigateHome`/`leaveHomeTo`, guarded duplicate `InlineTryBox` `1`/`2`/`3` keyboard listeners via `enableTryShortcuts={!openTryUrl}`, removed `-webkit-line-clamp` CSS mid-word chopping on `.js-feed-excerpt` & `.js-q-detail`, formatted Home Hot List & Search excerpts with `foldAtSentenceBoundary`, and removed leftover single-column `↑`/`↓` directional arrows.
+17. **[Completed] Module 17 — R004 Tests, Build Gate, Live Chrome Visual QA, Commit & Local Server Restart**:
+    - Added R004 unit & integration tests to `tests/jinshan-v5-zero-tradeoff.test.ts` (`196/196` passing).
+    - Verified `npm run typecheck`, `npm test`, `npm run build` (`check-build.mjs`), `bash -n`, and extended Headless Chrome QA (`desktop-question-trail.png`, `desktop-summit-inline-edit.png`, `desktop-chushan-continue.png`, `mobile-question.png`, `0` console/page errors, `0` overflow), committed cleanly on `v5/jinshan-zero-tradeoff-100x`, and restarted `http://127.0.0.1:3000`.

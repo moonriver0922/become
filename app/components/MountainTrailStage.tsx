@@ -25,6 +25,7 @@ import {
 import InlineTryBox from "./InlineTryBox";
 import ThinkingSteps from "./ThinkingSteps";
 import ThoughtDiffView from "./ThoughtDiffView";
+import VoiceThoughtButton from "./VoiceThoughtButton";
 
 type TrailStop =
   | {
@@ -68,6 +69,8 @@ type Props = {
   exploration: LeverExploration;
   displayedThought: string;
   savingThought?: boolean;
+  voiceAvailable?: boolean;
+  enableTryShortcuts?: boolean;
   focusStopRequest?: {
     answerUrl: string;
     seq: number;
@@ -85,6 +88,7 @@ type Props = {
   onSubmitTryPredict: (answerUrl: string, selectedId: string) => Promise<void>;
   onSubmitTryRewrite: (answerUrl: string, rewriteText: string) => Promise<void>;
   onAskFollowup: (answerUrl: string, userQuestion: string) => Promise<void>;
+  onSaveThought?: (text: string) => Promise<void>;
   onOpenThoughtEditor: (reflectionCue?: string | null) => void;
   onTriggerChushan: (refresh?: boolean) => Promise<void>;
   onPrefetchChushan?: () => void;
@@ -147,6 +151,8 @@ export default function MountainTrailStage({
   exploration,
   displayedThought,
   savingThought = false,
+  voiceAvailable = false,
+  enableTryShortcuts = true,
   focusStopRequest = null,
   preparingTryUrl,
   submittingTryUrl,
@@ -160,6 +166,7 @@ export default function MountainTrailStage({
   onSubmitTryPredict,
   onSubmitTryRewrite,
   onAskFollowup,
+  onSaveThought,
   onOpenThoughtEditor,
   onTriggerChushan,
   onPrefetchChushan,
@@ -229,6 +236,9 @@ export default function MountainTrailStage({
   );
   const [hoveredStopId, setHoveredStopId] = useState<string | null>(null);
   const [savingCard, setSavingCard] = useState(false);
+  const [summitEditing, setSummitEditing] = useState(false);
+  const [summitDraft, setSummitDraft] = useState("");
+  const [summitEditError, setSummitEditError] = useState("");
   const [stageTryOpenUrl, setStageTryOpenUrl] = useState<string | null>(null);
   const [localTryError, setLocalTryError] = useState("");
   const [followupError, setFollowupError] = useState("");
@@ -364,6 +374,8 @@ export default function MountainTrailStage({
   // State restoration per exploration (zero task-resumption latency, semantic stop ID)
   useEffect(() => {
     setStageTryOpenUrl(null);
+    setSummitEditing(false);
+    setSummitEditError("");
     setLocalTryError("");
     setIsWalking(false);
     setDragNudgePx(0);
@@ -471,6 +483,10 @@ export default function MountainTrailStage({
     setWalkDirection(clamped < stepIdx ? "backward" : "forward");
     setActiveStopId(target.id);
     setHoveredStopId(null);
+    if (target.kind !== "summit") {
+      setSummitEditing(false);
+      setSummitEditError("");
+    }
     setLocalTryError("");
     setVisitedIds((prev) =>
       prev.includes(target.id) ? prev : [...prev, target.id],
@@ -628,6 +644,40 @@ export default function MountainTrailStage({
       onNotify?.("生成思考长图暂未完成，请重试");
     } finally {
       setSavingCard(false);
+    }
+  }
+
+  function openSummitInlineEditor() {
+    if (!onSaveThought) {
+      onOpenThoughtEditor(null);
+      return;
+    }
+    if (summitEditing) {
+      setSummitEditing(false);
+      return;
+    }
+    setSummitDraft(effectiveThought);
+    setSummitEditError("");
+    setSummitEditing(true);
+  }
+
+  async function submitSummitInlineThought() {
+    if (!onSaveThought || savingThought) return;
+    const clean = summitDraft.trim();
+    if (clean.length < 2) {
+      setSummitEditError("请至少写下几个字的想法。");
+      return;
+    }
+    setSummitEditError("");
+    setSummitEditing(false);
+    try {
+      await onSaveThought(clean);
+    } catch (err) {
+      setSummitDraft(clean);
+      setSummitEditing(true);
+      setSummitEditError(
+        err instanceof Error ? err.message : "保存修订失败，请重试。",
+      );
     }
   }
 
@@ -1102,7 +1152,7 @@ export default function MountainTrailStage({
                       onSelectAnswerInStream(activeStop.answer.url, true)
                     }
                   >
-                    展开原回答片段 ↓
+                    展开完整原回答
                   </button>
                 </div>
 
@@ -1117,6 +1167,7 @@ export default function MountainTrailStage({
                       followupTurns={followupsMap[activeStop.answer.url] || []}
                       followupBusy={askingFollowupUrl === activeStop.answer.url}
                       followupError={followupError}
+                      enableShortcuts={enableTryShortcuts}
                       onClose={() => setStageTryOpenUrl(null)}
                       onSubmitPredict={async (selectedId) => {
                         setLocalTryError("");
@@ -1228,7 +1279,7 @@ export default function MountainTrailStage({
                       onSelectAnswerInStream(activeStop.answer.url, true)
                     }
                   >
-                    展开原回答片段 ↓
+                    展开完整原回答
                   </button>
                 </div>
               </>
@@ -1413,9 +1464,9 @@ export default function MountainTrailStage({
                   <button
                     type="button"
                     className="js-btn js-btn-soft"
-                    onClick={() => onOpenThoughtEditor(null)}
+                    onClick={openSummitInlineEditor}
                   >
-                    修改我的想法 ↑
+                    {summitEditing ? "正在修改想法" : "修改我的想法"}
                   </button>
                   <button
                     type="button"
@@ -1434,6 +1485,66 @@ export default function MountainTrailStage({
                     回到起点
                   </button>
                 </div>
+
+                {/* D-053 R004: In-Place Summit Thought Editor (no jumping back to top card!) */}
+                {summitEditing && (
+                  <form
+                    className="js-summit-inline-editor"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void submitSummitInlineThought();
+                    }}
+                  >
+                    <span className="js-label" style={{ marginBottom: 4 }}>
+                      直接在这里修订你的想法（不会替你代写）
+                    </span>
+                    <textarea
+                      className="js-textarea"
+                      rows={3}
+                      value={summitDraft}
+                      onChange={(e) => setSummitDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                          e.preventDefault();
+                          void submitSummitInlineThought();
+                        } else if (e.key === "Escape") {
+                          setSummitEditing(false);
+                        }
+                      }}
+                      placeholder="走完这一程后，你会怎么重新表达自己的判断？"
+                      autoFocus
+                    />
+                    {summitEditError && <p className="js-error">{summitEditError}</p>}
+                    <div className="js-row" style={{ justifyContent: "space-between", gap: 8 }}>
+                      <div className="js-row" style={{ gap: 8 }}>
+                        <button
+                          type="submit"
+                          className="js-btn js-btn-primary"
+                          disabled={summitDraft.trim().length < 2 || savingThought}
+                        >
+                          {savingThought ? "正在更新对照……" : "保存修订，重新对照"}
+                        </button>
+                        <button
+                          type="button"
+                          className="js-btn js-btn-ghost"
+                          onClick={() => setSummitEditing(false)}
+                        >
+                          取消
+                        </button>
+                      </div>
+                      {voiceAvailable && (
+                        <VoiceThoughtButton
+                          disabled={savingThought}
+                          onTranscript={(text) =>
+                            setSummitDraft((prev) =>
+                              prev.trim() ? `${prev.trim()} ${text}` : text,
+                            )
+                          }
+                        />
+                      )}
+                    </div>
+                  </form>
+                )}
               </>
             ) : (
               <>
@@ -1441,7 +1552,7 @@ export default function MountainTrailStage({
                   <strong>山顶还蒙着一层薄雾</strong>
                 </div>
                 <p className="js-trail-speech" style={{ color: "var(--js-ink-2)" }}>
-                  先在山路上试一处分歧，或修订一下顶部想法，晨光就会亮起来。
+                  先在山路上试一处分歧，或直接在这里补充你的想法，晨光就会亮起来。
                 </p>
                 {loadingChushan ? (
                   <div className="js-summit-chushan-inline">
@@ -1458,32 +1569,47 @@ export default function MountainTrailStage({
                   exploration.answerableCandidates.length > 0 ? (
                   <div className="js-summit-chushan-inline">
                     <div className="js-cand-list">
-                      {exploration.answerableCandidates.map((cand) => (
-                        <div key={cand.url} className="js-cand-row">
-                          <div className="js-cand-info">
-                            <h3>{cand.title}</h3>
+                      {exploration.answerableCandidates.map((cand) => {
+                        const done = exploration.independentAttempts.some(
+                          (a) => a.questionUrl === cand.url,
+                        );
+                        return (
+                          <div key={cand.url} className="js-cand-row">
+                            <div className="js-cand-info">
+                              <h3>
+                                {cand.title}
+                                {done && (
+                                  <span
+                                    className="js-badge js-badge-green"
+                                    style={{ marginLeft: 8, verticalAlign: "1px" }}
+                                  >
+                                    已试答
+                                  </span>
+                                )}
+                              </h3>
+                            </div>
+                            <div className="js-row" style={{ gap: 10, flexShrink: 0 }}>
+                              <a
+                                className="js-link"
+                                style={{ fontSize: 13.5 }}
+                                href={cand.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <span>原问题</span>
+                                <IconExternal size={13} />
+                              </a>
+                              <button
+                                type="button"
+                                className="js-btn js-btn-primary"
+                                onClick={() => onOpenChallenge(cand)}
+                              >
+                                {done ? "查看我的试答 →" : "不看答案，自己试答 →"}
+                              </button>
+                            </div>
                           </div>
-                          <div className="js-row" style={{ gap: 10, flexShrink: 0 }}>
-                            <a
-                              className="js-link"
-                              style={{ fontSize: 13.5 }}
-                              href={cand.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              <span>原问题</span>
-                              <IconExternal size={13} />
-                            </a>
-                            <button
-                              type="button"
-                              className="js-btn js-btn-primary"
-                              onClick={() => onOpenChallenge(cand)}
-                            >
-                              不看答案，自己试答 →
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 ) : exploration.answerableNote &&
@@ -1507,9 +1633,9 @@ export default function MountainTrailStage({
                   <button
                     type="button"
                     className="js-btn js-btn-soft"
-                    onClick={() => onOpenThoughtEditor(null)}
+                    onClick={openSummitInlineEditor}
                   >
-                    用自己的话补充想法 ↑
+                    {summitEditing ? "正在补充想法" : "用自己的话补充想法"}
                   </button>
                   <button
                     type="button"
@@ -1520,6 +1646,64 @@ export default function MountainTrailStage({
                     直接去看看相关新问题
                   </button>
                 </div>
+                {summitEditing && (
+                  <form
+                    className="js-summit-inline-editor"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void submitSummitInlineThought();
+                    }}
+                  >
+                    <span className="js-label" style={{ marginBottom: 4 }}>
+                      直接在这里补充或修订你的想法（不会替你代写）
+                    </span>
+                    <textarea
+                      className="js-textarea"
+                      rows={3}
+                      value={summitDraft}
+                      onChange={(e) => setSummitDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                          e.preventDefault();
+                          void submitSummitInlineThought();
+                        } else if (e.key === "Escape") {
+                          setSummitEditing(false);
+                        }
+                      }}
+                      placeholder="看过这些视角后，你的判断多了哪层前提或边界？"
+                      autoFocus
+                    />
+                    {summitEditError && <p className="js-error">{summitEditError}</p>}
+                    <div className="js-row" style={{ justifyContent: "space-between", gap: 8 }}>
+                      <div className="js-row" style={{ gap: 8 }}>
+                        <button
+                          type="submit"
+                          className="js-btn js-btn-primary"
+                          disabled={summitDraft.trim().length < 2 || savingThought}
+                        >
+                          {savingThought ? "正在更新对照……" : "保存修订，重新对照"}
+                        </button>
+                        <button
+                          type="button"
+                          className="js-btn js-btn-ghost"
+                          onClick={() => setSummitEditing(false)}
+                        >
+                          取消
+                        </button>
+                      </div>
+                      {voiceAvailable && (
+                        <VoiceThoughtButton
+                          disabled={savingThought}
+                          onTranscript={(text) =>
+                            setSummitDraft((prev) =>
+                              prev.trim() ? `${prev.trim()} ${text}` : text,
+                            )
+                          }
+                        />
+                      )}
+                    </div>
+                  </form>
+                )}
               </>
             )}
           </div>

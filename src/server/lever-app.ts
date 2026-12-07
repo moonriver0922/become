@@ -85,6 +85,7 @@ const actionSchema = z.discriminatedUnion("type", [
         .optional(),
       domainHint: z.string().max(40).optional().nullable(),
       parentId: z.string().max(80).optional().nullable(),
+      initialThought: z.string().max(4000).optional().nullable(),
     })
     .strict(),
   z
@@ -92,13 +93,14 @@ const actionSchema = z.discriminatedUnion("type", [
       type: z.literal("fetch_answers"),
       id: z.string().min(1),
       loadMore: z.boolean().optional(),
+      skipAutoCompare: z.boolean().optional(),
     })
     .strict(),
   z
     .object({
       type: z.literal("save_thought"),
       id: z.string().min(1),
-      thoughtText: z.string().min(2).max(2000),
+      thoughtText: z.string().min(2).max(4000),
     })
     .strict(),
   z.object({ type: z.literal("retry_comparisons"), id: z.string().min(1) }).strict(),
@@ -347,7 +349,10 @@ export function smartHeadTailExcerpt(
  * core question/constraint instead of blindly chopping only the beginning.
  */
 export function distillQuestionDetailFast(raw: string | null | undefined): string | null {
-  const clean = String(raw || "").replace(/\s+/g, " ").trim();
+  const clean = String(raw || "")
+    .replace(/\s*\[(?:图片|视频|音频|语音)\]\s*/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (clean.length <= 260) return null;
 
   const sentences = clean
@@ -362,7 +367,7 @@ export function distillQuestionDetailFast(raw: string | null | undefined): strin
     /[？?]$/.test(lastSentence);
 
   if (hasClosingQuestion) {
-    const joiner = "…… ";
+    const joiner = "\n";
     const headMax = Math.max(100, 240 - joiner.length - lastSentence.length);
     const slice = clean.slice(0, headMax);
     const lastStop = Math.max(
@@ -395,7 +400,7 @@ export function distillQuestionDetailFast(raw: string | null | undefined): strin
   if (lastComma >= 120) {
     return `${slice.slice(0, lastComma)}。`;
   }
-  return `${slice.trimEnd()}…`;
+  return `${slice.trimEnd()}。`;
 }
 
 /**
@@ -561,21 +566,87 @@ export async function leverAction(
             : "user_question");
 
     const cleanDetail = act.questionDetail?.trim() || null;
+    const parentExp = act.parentId ? store.get(act.parentId, owner) : null;
+    const parentRevealed =
+      parentExp && pastedUrl
+        ? parentExp.chushanRevealedAnswers?.[pastedUrl] ?? null
+        : null;
+    const parentAttemptText =
+      parentExp && pastedUrl
+        ? parentExp.independentAttempts
+            .find((a) => a.questionUrl === pastedUrl)
+            ?.userAnswer?.trim() || ""
+        : "";
+    const explicitInitialThought = act.initialThought?.trim() || "";
+    const seededThought =
+      explicitInitialThought.length >= 2
+        ? explicitInitialThought
+        : parentAttemptText.length >= 2
+          ? parentAttemptText
+          : "";
+    const targetParentId = act.parentId || null;
 
-    // Reuse an existing exploration for the exact same Zhihu question URL so the user's
-    // single evolving thought stays attached to that question (object constancy!)
-    if (pastedUrl && !act.parentId) {
+    // Reuse an existing exploration for the exact same Zhihu question URL (per lineage) so
+    // the user's single evolving thought stays attached to that question (object constancy!)
+    // and repeated Chushan "继续进山" clicks never create duplicate child mountains.
+    if (pastedUrl) {
       const existing = store
         .list(owner)
-        .find((e) => e.questionUrl === pastedUrl && !e.parentId);
+        .find(
+          (e) =>
+            e.questionUrl === pastedUrl &&
+            (e.parentId || null) === targetParentId,
+        );
       if (existing) {
+        const needsDetail = Boolean(cleanDetail && !existing.questionDetail);
+        const needsSeedThought =
+          seededThought.length >= 2 &&
+          (existing.thoughtRevisions || []).length === 0 &&
+          !existing.beforeText?.trim();
+        const needsRevealedAnswers =
+          Boolean(parentRevealed && parentRevealed.answers.length > 0) &&
+          existing.zhihuAnswers.length === 0;
         const refreshed =
-          cleanDetail && !existing.questionDetail
-            ? store.update(existing.id, owner, (latest) => ({
-                ...latest,
-                questionDetail: cleanDetail,
-                updatedAt: now(),
-              }))
+          needsDetail || needsSeedThought || needsRevealedAnswers
+            ? store.update(existing.id, owner, (latest) => {
+                const tsNow = now();
+                const shouldSeed =
+                  seededThought.length >= 2 &&
+                  (latest.thoughtRevisions || []).length === 0 &&
+                  !latest.beforeText?.trim();
+                const shouldAttachAnswers =
+                  Boolean(parentRevealed && parentRevealed.answers.length > 0) &&
+                  latest.zhihuAnswers.length === 0;
+                return {
+                  ...latest,
+                  questionDetail:
+                    cleanDetail && !latest.questionDetail
+                      ? cleanDetail
+                      : latest.questionDetail,
+                  zhihuAnswers: shouldAttachAnswers
+                    ? parentRevealed!.answers
+                    : latest.zhihuAnswers,
+                  zhihuAnswersMode: shouldAttachAnswers
+                    ? "live_api"
+                    : latest.zhihuAnswersMode,
+                  zhihuAnswersNote: shouldAttachAnswers
+                    ? parentRevealed!.note || "已同步出山时展开的知乎公开回答摘要。"
+                    : latest.zhihuAnswersNote,
+                  answersNextOffset: shouldAttachAnswers
+                    ? parentRevealed!.answers.length
+                    : latest.answersNextOffset,
+                  answersIsEnd: shouldAttachAnswers ? false : latest.answersIsEnd,
+                  thoughtRevisions: shouldSeed
+                    ? [{ text: seededThought, at: tsNow }]
+                    : latest.thoughtRevisions,
+                  beforeText: shouldSeed ? seededThought : latest.beforeText,
+                  beforeSubmittedAt: shouldSeed
+                    ? tsNow
+                    : latest.beforeSubmittedAt,
+                  stage: shouldSeed ? "action" : latest.stage,
+                  updatedAt: tsNow,
+                };
+              })
             : existing;
         if (!zhihuRunner && refreshed.zhihuAnswersMode === "pending") {
           warmQuestionContext({
@@ -607,12 +678,16 @@ export async function leverAction(
     }
 
     const ts = now();
+    const hasSeededThought = seededThought.length >= 2;
+    const hasParentRevealedAnswers = Boolean(
+      parentRevealed && parentRevealed.answers.length > 0,
+    );
     const exploration: LeverExploration = {
       id: randomUUID(),
       owner,
       createdAt: ts,
       updatedAt: ts,
-      parentId: act.parentId || null,
+      parentId: targetParentId,
       questionTitle: cleanTitle,
       questionDetail: cleanDetail,
       questionUrl: pastedUrl,
@@ -620,20 +695,26 @@ export async function leverAction(
       relatedQuestionTitle: null,
       questionSource,
       domainHint: act.domainHint || starter?.domain || null,
-      zhihuAnswers: [],
-      zhihuAnswersNote: "正在拉取知乎公开回答摘要……",
-      zhihuAnswersMode: "pending",
-      answersNextOffset: null,
-      answersIsEnd: true,
-      thoughtRevisions: [],
+      zhihuAnswers: hasParentRevealedAnswers ? parentRevealed!.answers : [],
+      zhihuAnswersNote: hasParentRevealedAnswers
+        ? parentRevealed!.note || "已同步出山时展开的知乎公开回答摘要。"
+        : "正在拉取知乎公开回答摘要……",
+      zhihuAnswersMode: hasParentRevealedAnswers ? "live_api" : "pending",
+      answersNextOffset: hasParentRevealedAnswers
+        ? parentRevealed!.answers.length
+        : null,
+      answersIsEnd: hasParentRevealedAnswers ? false : true,
+      thoughtRevisions: hasSeededThought
+        ? [{ text: seededThought, at: ts }]
+        : [],
       answerComparisons: [],
       thoughtSynthesis: null,
       comparisonsError: null,
       inlineTries: [],
       activeInsight: null,
-      beforeText: "",
+      beforeText: hasSeededThought ? seededThought : "",
       beforeUnsure: false,
-      beforeSubmittedAt: null,
+      beforeSubmittedAt: hasSeededThought ? ts : null,
       prepared: null,
       actionSelectedId: null,
       actionExploredIds: [],
@@ -645,12 +726,12 @@ export async function leverAction(
       answerableNote: "",
       answerableCandidates: [],
       independentAttempts: [],
-      stage: "before",
+      stage: hasSeededThought ? "action" : "before",
     };
 
     store.save(exploration);
 
-    if (!zhihuRunner) {
+    if (!zhihuRunner && exploration.zhihuAnswersMode === "pending") {
       warmQuestionContext({
         questionTitle: exploration.questionTitle,
         questionUrl: exploration.questionUrl,
@@ -810,9 +891,10 @@ export async function leverAction(
       };
     });
 
-    // If user already saved a thought while answers were loading, run comparison now
+    // If user already saved a thought while answers were loading, run comparison now (unless client will stream via SSE)
     const thoughtAfterLoad = latestThoughtText(saved);
     if (
+      !act.skipAutoCompare &&
       thoughtAfterLoad &&
       saved.zhihuAnswers.length > 0 &&
       (saved.answerComparisons || []).length === 0 &&
@@ -2015,7 +2097,7 @@ const compareStreamActionSchema = z.discriminatedUnion("type", [
     .object({
       type: z.literal("save_thought"),
       id: z.string().min(1),
-      thoughtText: z.string().min(2).max(1600),
+      thoughtText: z.string().min(2).max(4000),
     })
     .strict(),
   z

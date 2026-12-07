@@ -115,3 +115,47 @@
 ### Handoff
 - Strictly committed ONLY on `v5/jinshan-zero-tradeoff-100x` (`main`, `v3/zhihu-lever`, `v4/jinshan-100x` untouched at `c7ba8a1`; zero remote push or deploy). Local production server restarted on `http://127.0.0.1:3000` for immediate owner hands-on verification.
 - **Status**: `awaiting_acceptance` (`2026-12-07-003-zero-tradeoff-100x-quality`).
+
+---
+
+## R004 — Judge-Grade Consistency, Zero Mid-Word Truncation, In-Place Summit Edit, Zero Split-Bounce & Seamless Chushan Continuation on `v5/jinshan-zero-tradeoff-100x`
+
+### Start and Context
+- Time started: `2026-12-07 22:05 HKT`
+- Trigger: During live local trial on `http://127.0.0.1:3000`, owner surfaced 4 concrete judge-facing consistency/logic issues and requested a full end-to-end logic-chain audit so zero bugs remain:
+  1. Mid-word question detail truncation (`"还是有截断啊，这个就是每个问题题目下面的正文。你要么就去摘要，要么你这个截断搞得有点那啥。"`) — root-caused in live SQLite & CSS to Zhihu Hot List API cutting `detail_text` mid-word with trailing `…` + raw `[图片]`, CSS `-webkit-line-clamp` on `.js-feed-excerpt` & `.js-q-detail`, and raw `slice(0, N) + "……"` folding.
+  2. Editing thought after reaching Summit jumped back to the top card instead of editing right inside Summit.
+  3. Clicking re-compare after editing a thought temporarily collapsed Split-Screen back to the old centered single-column layout until streaming completed, then bounced back to Split-Screen.
+  4. Continuing from Chushan (`"顺着这题继续进山"`) lost the user's written Chushan answer instead of carrying it straight into 「我的想法」 and immediately unfolding the Mountain Trail (`铺开进山步道`).
+- Spec baseline: `v4`.
+
+### Changes Implemented
+1. **Zero-Truncation Text Cleaners Across Home, Question, Answers & Chushan (`src/domain/thought-diff.ts`, `src/server/lever-zhihu.ts`, `src/server/lever-app.ts`, `app/components/QuestionStreamPage.tsx`, `app/components/JinshanWorkspace.tsx`, `app/components/ChushanChallenge.tsx`, `app/jinshan.css`)**:
+   - Exported `stripZhihuMediaPlaceholders`, `cleanQuestionDetailDisplay` (trims source-truncated Zhihu Hot List mid-word fragments cleanly back to the last complete sentence or clause with closing quote preservation and `truncatedBySource: true`), and `foldAtSentenceBoundary` (folds cleanly at Chinese sentence boundaries with lookahead before falling back to clauses).
+   - Removed `-webkit-line-clamp` mid-word CSS truncation on `.js-feed-excerpt` and `.js-q-detail p.is-clamped`; applied `cleanQuestionDetailDisplay` + `foldAtSentenceBoundary` across Home Hot List/Search cards, Question detail (showing honest `"知乎热榜仅提供开头提要 · 查看完整背景 ↗"` when source-truncated), Answer stream cards, and Chushan revealed community answers; hardened `cleanSummaryText` in `src/server/lever-zhihu.ts` and `distillQuestionDetailFast` in `src/server/lever-app.ts`.
+2. **Lockstep Zero-Bounce Split Workbench (`app/components/JinshanWorkspace.tsx`, `app/components/QuestionStreamPage.tsx`)**:
+   - Decoupled `hasSplitLayout` / `isSplitQuestion` (`(Boolean(displayedThought) || isStreamingComparisons) && zhihuAnswers.length > 0`) from `hasActiveTrail` (`Boolean(displayedThought) && committedComparisons.length > 0`). Editing a thought or streaming comparisons NEVER collapses Split-Screen back to single-column!
+3. **In-Place Summit Thought Editor (`app/components/MountainTrailStage.tsx`, `app/jinshan.css`)**:
+   - Added inline `.js-summit-inline-editor` directly inside BOTH Bright Summit and Misty Summit cards (toggleable, pre-filled with `effectiveThought`, supporting `VoiceThoughtButton` and `Cmd/Ctrl+Enter`, calling `commitThoughtDirect` directly with zero jump to top card) plus consistent `"已试答"` badges on Misty Summit Chushan candidates.
+4. **Seamless Chushan → New Mountain Continuation & Full Logic-Chain Audit (`src/server/lever-app.ts`, `app/components/ChushanChallenge.tsx`, `app/components/JinshanWorkspace.tsx`, `app/components/QuestionStreamPage.tsx`, `app/components/InlineTryBox.tsx`, `app/components/DiscrepancyFollowupBox.tsx`)**:
+   - Added `initialThought` (`max(4000)`, aligned across `start_question`, `save_thought`, and `/api/lever/stream`) + server fallback to `parent.independentAttempts`, reuse of `parent.chushanRevealedAnswers` (`zhihuAnswersMode: "live_api"`), per-lineage `(questionUrl, parentId)` deduplication (preventing duplicate child rows on repeated clicks), and `skipAutoCompare` on `fetch_answers` so `JinshanWorkspace` hands straight off into live SSE `triggerRetryCompare` immediately on entry (or right as pending answers arrive)!
+   - Closed 5 additional logic-chain edge cases discovered during full audit:
+     - **Post-cancel (`"停止等待"`) dead-end**: rendered a calm Zhihu-blue `.js-retry-banner.is-calm` card (`"铺开进山步道"`) whenever `!isStreamingComparisons && savedThought && zhihuAnswers.length > 0 && committedComparisons.length === 0`.
+     - **Stale `fetch_answers` vs `save_thought` race + stuck `loadingAnswersId`**: aborted `answersAbortRef` and cleared `loadingAnswersId` inside `runCompareStream`, `navigateHome`, and `leaveHomeTo`.
+     - **Duplicate `InlineTryBox` `1`/`2`/`3` keyboard shortcuts**: added `enableShortcuts` prop (`enableTryShortcuts={!openTryUrl}` on `MountainTrailStage`).
+     - **Stale single-column directional arrows & scroll offsets**: cleaned leftover `↑`/`↓` arrows on split-screen action buttons and aligned `handleFilterByRelationFromTrail` sticky offset (`76px` desktop / `124px` mobile).
+     - **Thought max-length mismatch**: unified `save_thought` (`/api/lever/action` and `/api/lever/stream`) and `start_question.initialThought` to `max(4000)` matching `submit_independent_answer`.
+
+### Verification Evidence (`2026-12-07 22:31 HKT`)
+- `PATH="/opt/homebrew/bin:$PATH" npm run typecheck` — exited `0` (`tsc --noEmit`).
+- `PATH="/opt/homebrew/bin:$PATH" npm test` — exited `0`, **`196 / 196` passing** (`5` suites, `0` failed, including 2 new R004 test suites covering `cleanQuestionDetailDisplay`, `foldAtSentenceBoundary`, Chushan thought preservation, revealed-answer reuse, child deduplication, and `skipAutoCompare`).
+- `PATH="/opt/homebrew/bin:$PATH" npm run build` (`next build && node scripts/check-build.mjs`) — exited `0`.
+- `bash -n scripts/deploy-do.sh scripts/setup-digitalocean.sh` — exited `0`.
+- **Live Production-Build Headless Chrome Visual & Functional QA (`task-1350`, exited `0`)**:
+  - Visual screenshot audit caught one polish detail on pass 1: the post-cancel / ready `"铺开进山步道"` banner inherited `.js-retry-banner`'s amber error border -> added `.js-retry-banner.is-calm` with calm Zhihu-blue border + primary CTA, rebuilt, re-ran full suite, and visually re-verified!
+  - Final pass: `0` console errors, `0` page errors, `0` horizontal overflow (`desktop: 1425 <= 1440`, `mobile-home: 390 === 390`, `mobile-question: 390 === 390`, `mobile-sticky-ridge: 390 === 390`), `r004DetailAndSummit: { hasRawImgTag: false, hasBrokenFragment: false, hasHonestSourceLink: true, clickedSummit: true }`, `r004SummitEditorState: { inlineEditorVisible: true, prefilledThought: true, stayedSplit: true }`, `r004ContinueState: { navigatedToChild: true, preservedThought: true, isSplit: true, hasProgressOrResumeOrTrail: true, answerCards: 1 }`, `fpCheck.lineageArcs: 2`.
+  - Visually inspected screenshots saved in `docs/tasks/2026-12-07-003-zero-tradeoff-100x-quality/evidence/`: `desktop-question-trail.png`, `desktop-summit-inline-edit.png`, `desktop-chushan-continue.png`, `mobile-question.png`.
+
+### Handoff
+- Strictly committed ONLY on `v5/jinshan-zero-tradeoff-100x` (`main`, `v3/zhihu-lever`, `v4/jinshan-100x` untouched at `c7ba8a1`; zero remote push or deploy). Local production server restarted on `http://127.0.0.1:3000` for immediate owner verification.
+- **Status**: `awaiting_acceptance` (`2026-12-07-003-zero-tradeoff-100x-quality`).

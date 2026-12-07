@@ -15,7 +15,11 @@ import {
   type AnswerComparison,
   type LeverExploration,
 } from "../../src/domain/lever";
-import { formatReadableZhihuParagraphs } from "../../src/domain/thought-diff";
+import {
+  cleanQuestionDetailDisplay,
+  foldAtSentenceBoundary,
+  formatReadableZhihuParagraphs,
+} from "../../src/domain/thought-diff";
 import DiscrepancyFollowupBox from "./DiscrepancyFollowupBox";
 import {
   IconArrowLeft,
@@ -238,11 +242,15 @@ export default function QuestionStreamPage({
     return new Set(selected.map((s) => s.answer.url));
   }, [exploration.zhihuAnswers, comparisons]);
 
-  const hasSplitTrail = Boolean(displayedThought) && committedComparisons.length > 0;
+  const hasSplitLayout =
+    (Boolean(displayedThought) || isStreamingComparisons) &&
+    exploration.zhihuAnswers.length > 0;
+  const hasActiveTrail =
+    Boolean(displayedThought) && committedComparisons.length > 0;
 
   // Ordered stop metadata shared by Mobile Sticky Mini Ridge Bar
   const trailStopsMeta = useMemo(() => {
-    if (!hasSplitTrail) return [];
+    if (!hasActiveTrail) return [];
     const selected = selectTrailAnswers(
       exploration.zhihuAnswers,
       committedComparisons,
@@ -258,7 +266,23 @@ export default function QuestionStreamPage({
       })),
       { id: "summit", kind: "summit" as const, label: "出山", spotlight: false },
     ];
-  }, [hasSplitTrail, exploration.zhihuAnswers, committedComparisons]);
+  }, [hasActiveTrail, exploration.zhihuAnswers, committedComparisons]);
+
+  const cleanedQuestionDetail = useMemo(
+    () => cleanQuestionDetailDisplay(exploration.questionDetail),
+    [exploration.questionDetail],
+  );
+  const foldedQuestionDetail = useMemo(
+    () => foldAtSentenceBoundary(cleanedQuestionDetail.text, 260),
+    [cleanedQuestionDetail.text],
+  );
+  const cleanedDetailSummary = useMemo(() => {
+    if (!exploration.questionDetailSummary) return "";
+    // Also clean any legacy saved summaries containing awkward mid-text "…… " splices
+    return cleanQuestionDetailDisplay(
+      exploration.questionDetailSummary.replace(/\s*……\s+/g, "\n"),
+    ).text;
+  }, [exploration.questionDetailSummary]);
 
   const filteredAnswers = useMemo(() => {
     if (answerFilter === "all" || comparisons.length === 0) {
@@ -285,7 +309,7 @@ export default function QuestionStreamPage({
 
   // Observe whether the full Mountain Trail card has scrolled above viewport (drives Mobile Sticky Ridge Bar)
   useEffect(() => {
-    if (!hasSplitTrail || typeof IntersectionObserver === "undefined") {
+    if (!hasActiveTrail || typeof IntersectionObserver === "undefined") {
       setTrailOutOfView(false);
       return;
     }
@@ -301,11 +325,11 @@ export default function QuestionStreamPage({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasSplitTrail, exploration.id]);
+  }, [hasActiveTrail, exploration.id]);
 
   // D-053 Leap 6: Passive rAF-throttled Answer Stream -> Mountain Trail scroll-spy (zero scroll-fighting!)
   useEffect(() => {
-    if (!hasSplitTrail || typeof window === "undefined") return;
+    if (!hasActiveTrail || typeof window === "undefined") return;
     let rafId = 0;
     const onScroll = () => {
       if (rafId) return;
@@ -345,7 +369,7 @@ export default function QuestionStreamPage({
       window.removeEventListener("scroll", onScroll);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [hasSplitTrail, filteredAnswers, trailUrlSet]);
+  }, [hasActiveTrail, filteredAnswers, trailUrlSet]);
 
   function focusTrailAnswer(answerUrl: string) {
     lastScrollSpyUrlRef.current = answerUrl;
@@ -395,8 +419,15 @@ export default function QuestionStreamPage({
 
   function handleFilterByRelationFromTrail(rel: AnswerComparison["relation"]) {
     setAnswerFilter(rel);
+    const el = streamHeaderRef.current;
+    if (!el || typeof window === "undefined") return;
+    const topOffset = window.innerWidth >= 1120 ? 76 : 124;
+    const targetY = Math.max(
+      0,
+      Math.round(el.getBoundingClientRect().top + window.scrollY - topOffset),
+    );
     programmaticScrollUntilRef.current = Date.now() + 750;
-    streamHeaderRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.scrollTo({ top: targetY, behavior: "smooth" });
   }
 
   function captureAnswerSelection(answerUrl: string, container: HTMLElement | null) {
@@ -429,20 +460,31 @@ export default function QuestionStreamPage({
     } catch {}
   }
 
-  async function commitThought() {
-    const clean = draft.trim();
+  async function commitThoughtDirect(rawText: string) {
+    const clean = rawText.trim();
     if (clean.length < 2 || savingThought) return;
-    // Optimistic UI: immediately pin user's thought with 0ms perceived latency
     setOptimisticThought(clean);
+    setDraft(clean);
+    setReflectionCue(null);
     setEditing(false);
     try {
       await onSaveThought(clean);
       try {
         window.localStorage.removeItem(draftKey);
       } catch {}
+    } catch (err) {
+      setOptimisticThought(null);
+      throw err;
+    }
+  }
+
+  async function commitThought() {
+    const clean = draft.trim();
+    if (clean.length < 2 || savingThought) return;
+    try {
+      await commitThoughtDirect(clean);
     } catch {
       // Graceful rollback preserving user's exact text
-      setOptimisticThought(null);
       setEditing(true);
     }
   }
@@ -559,9 +601,9 @@ export default function QuestionStreamPage({
       : null;
 
   return (
-    <div className={hasSplitTrail ? "js-split-page" : "js-single-col"}>
+    <div className={hasSplitLayout ? "js-split-page" : "js-single-col"}>
       {/* D-053 Leap 6: Mobile / Narrow-Screen Sticky Mini Ridge Bar (hidden >= 1120px via CSS) */}
-      {hasSplitTrail && trailOutOfView && trailStopsMeta.length >= 3 && (
+      {hasActiveTrail && trailOutOfView && trailStopsMeta.length >= 3 && (
         <div
           className="js-sticky-ridge-bar"
           role="region"
@@ -668,59 +710,106 @@ export default function QuestionStreamPage({
 
         <h1 className="js-q-title">{exploration.questionTitle}</h1>
 
-        {/* D-049: Optional official Zhihu question background (with 300-char AI brief for long details) */}
-        {exploration.questionDetail && (
+        {/* D-049 / D-053 R004: Clean complete-sentence Zhihu question background (zero mid-word cutoff or raw [图片]) */}
+        {cleanedQuestionDetail.text && (
           <div className="js-q-detail">
-            {exploration.questionDetailSummary && !detailExpanded ? (
+            {cleanedDetailSummary &&
+            !detailExpanded &&
+            cleanedQuestionDetail.text.length > 260 ? (
               <>
-                <p>
-                  <span
-                    className="js-pill"
-                    style={{
-                      marginRight: 6,
-                      fontSize: 11,
-                      padding: "1px 6px",
-                      verticalAlign: "1px",
-                    }}
-                  >
-                    背景提要
-                  </span>
-                  {exploration.questionDetailSummary}
-                </p>
-                <button
-                  type="button"
-                  className="js-text-btn"
-                  style={{ fontSize: 13, marginTop: 4 }}
-                  onClick={() => setDetailExpanded(true)}
-                >
-                  查看原背景 ▾
-                </button>
-              </>
-            ) : (
-              <>
-                <p
-                  className={
-                    detailExpanded || exploration.questionDetail.length <= 260
-                      ? ""
-                      : "is-clamped"
-                  }
-                >
-                  {exploration.questionDetail}
-                </p>
-                {(exploration.questionDetailSummary ||
-                  exploration.questionDetail.length > 260) && (
+                <div className="js-q-detail-body">
+                  {formatReadableZhihuParagraphs(cleanedDetailSummary).map(
+                    (para, idx) => (
+                      <p key={idx}>
+                        {idx === 0 && (
+                          <span
+                            className="js-pill"
+                            style={{
+                              marginRight: 6,
+                              fontSize: 11,
+                              padding: "1px 6px",
+                              verticalAlign: "1px",
+                            }}
+                          >
+                            背景提要
+                          </span>
+                        )}
+                        {para}
+                      </p>
+                    ),
+                  )}
+                </div>
+                <div className="js-q-detail-foot">
                   <button
                     type="button"
                     className="js-text-btn"
-                    style={{ fontSize: 13, marginTop: 4 }}
-                    onClick={() => setDetailExpanded((v) => !v)}
+                    style={{ fontSize: 13 }}
+                    onClick={() => setDetailExpanded(true)}
                   >
-                    {detailExpanded
-                      ? exploration.questionDetailSummary
-                        ? "返回背景提要 ▴"
-                        : "收起背景 ▴"
-                      : "展开全部背景 ▾"}
+                    展开完整背景 ▾
                   </button>
+                  {cleanedQuestionDetail.truncatedBySource &&
+                    exploration.questionUrl && (
+                      <a
+                        className="js-link"
+                        style={{ fontSize: 12.5 }}
+                        href={exploration.questionUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <span>去知乎看完整问题描述</span>
+                        <IconExternal size={12} />
+                      </a>
+                    )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="js-q-detail-body">
+                  {formatReadableZhihuParagraphs(
+                    foldedQuestionDetail.folded && !detailExpanded
+                      ? foldedQuestionDetail.preview
+                      : foldedQuestionDetail.full,
+                  ).map((para, idx) => (
+                    <p key={idx}>{para}</p>
+                  ))}
+                </div>
+                {(foldedQuestionDetail.folded ||
+                  (cleanedDetailSummary &&
+                    cleanedQuestionDetail.text.length > 260) ||
+                  (cleanedQuestionDetail.truncatedBySource &&
+                    exploration.questionUrl)) && (
+                  <div className="js-q-detail-foot">
+                    {(foldedQuestionDetail.folded ||
+                      (cleanedDetailSummary &&
+                        cleanedQuestionDetail.text.length > 260)) && (
+                      <button
+                        type="button"
+                        className="js-text-btn"
+                        style={{ fontSize: 13 }}
+                        onClick={() => setDetailExpanded((v) => !v)}
+                      >
+                        {detailExpanded
+                          ? cleanedDetailSummary
+                            ? "返回背景提要 ▴"
+                            : "收起背景 ▴"
+                          : "展开完整背景 ▾"}
+                      </button>
+                    )}
+                    {cleanedQuestionDetail.truncatedBySource &&
+                      exploration.questionUrl && (
+                        <a
+                          className="js-link"
+                          style={{ fontSize: 12.5 }}
+                          href={exploration.questionUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <span>知乎热榜仅提供开头提要 · 查看完整背景</span>
+                          <IconExternal size={12} />
+                        </a>
+                      )}
+                  </div>
                 )}
               </>
             )}
@@ -744,9 +833,9 @@ export default function QuestionStreamPage({
         )}
       </article>
 
-      {/* D-053 Leap 6: Adaptive Split Workbench (Desktop >=1120px side-by-side; single-column before trail or on mobile) */}
-      <div className={hasSplitTrail ? "js-split-stage" : "js-stack-stage"}>
-        <div className={hasSplitTrail ? "js-split-left" : "js-stack-block"}>
+      {/* D-053 Leap 6 / R004: Lockstep Zero-Bounce Split Workbench (stays split during edits & streaming!) */}
+      <div className={hasSplitLayout ? "js-split-stage" : "js-stack-stage"}>
+        <div className={hasSplitLayout ? "js-split-left" : "js-stack-block"}>
           {/* ONE Continuously Evolving Personal Thought (我的想法) */}
       <section
         ref={thoughtCardRef}
@@ -926,21 +1015,35 @@ export default function QuestionStreamPage({
         )}
       </section>
 
-      {/* Stale-Comparison Honest Retry Banner (D-045 consistency fix) */}
-      {!savingThought && exploration.comparisonsError && savedThought && (
-        <div className="js-card js-retry-banner" role="status">
-          <span className="js-muted">{exploration.comparisonsError}</span>
-          <button
-            type="button"
-            className="js-btn js-btn-soft"
-            style={{ minHeight: 34, padding: "0 12px", fontSize: 13.5 }}
-            disabled={retryingComparisons}
-            onClick={() => void onRetryComparisons()}
+      {/* D-045 / D-053 R004: Honest Retry / Resume Trail Banner (covers BOTH provider failures & post-cancel dead-end) */}
+      {!isStreamingComparisons &&
+        savedThought &&
+        (Boolean(exploration.comparisonsError) ||
+          (exploration.zhihuAnswers.length > 0 &&
+            committedComparisons.length === 0)) && (
+          <div
+            className={`js-card js-retry-banner ${exploration.comparisonsError ? "" : "is-calm"}`}
+            role="status"
           >
-            {retryingComparisons ? "正在重新对照……" : "重新生成观点对照"}
-          </button>
-        </div>
-      )}
+            <span className="js-muted">
+              {exploration.comparisonsError ||
+                "你的想法已保存，随时可以铺开进山步道，与知乎回答逐条对照。"}
+            </span>
+            <button
+              type="button"
+              className={`js-btn ${exploration.comparisonsError ? "js-btn-soft" : "js-btn-primary"}`}
+              style={{ minHeight: 34, padding: "0 14px", fontSize: 13.5 }}
+              disabled={retryingComparisons}
+              onClick={() => void onRetryComparisons()}
+            >
+              {retryingComparisons
+                ? "正在铺开进山步道……"
+                : exploration.comparisonsError
+                  ? "重新生成观点对照"
+                  : "铺开进山步道"}
+            </button>
+          </div>
+        )}
 
       {/* Live Stepped + Streaming Progress while Mountain Trail is preparing right after thought save */}
       {isStreamingComparisons && committedComparisons.length === 0 && (
@@ -961,12 +1064,14 @@ export default function QuestionStreamPage({
       )}
 
       {/* D-045 / D-048 / D-051 Dual-Track Interactive Animated 「刘看山进山步道」 */}
-      {displayedThought && committedComparisons.length > 0 && (
+      {hasActiveTrail && (
         <div ref={trailWrapRef}>
           <MountainTrailStage
             exploration={exploration}
             displayedThought={displayedThought}
             savingThought={savingThought || retryingComparisons}
+            voiceAvailable={voiceAvailable}
+            enableTryShortcuts={!openTryUrl}
             focusStopRequest={focusStopRequest}
             preparingTryUrl={preparingTryUrl}
             submittingTryUrl={submittingTryUrl}
@@ -980,6 +1085,7 @@ export default function QuestionStreamPage({
             onSubmitTryPredict={onSubmitTryPredict}
             onSubmitTryRewrite={onSubmitTryRewrite}
             onAskFollowup={onAskFollowup}
+            onSaveThought={commitThoughtDirect}
             onOpenThoughtEditor={focusThoughtEditor}
             onTriggerChushan={handleSummitTriggerChushan}
             onPrefetchChushan={onPrefetchChushan}
@@ -991,7 +1097,7 @@ export default function QuestionStreamPage({
       )}
         </div>
 
-        <div className={hasSplitTrail ? "js-split-right" : "js-stack-block"}>
+        <div className={hasSplitLayout ? "js-split-right" : "js-stack-block"}>
           {/* Authentic Zhihu Answer Stream (Always Freely Readable, Zero Coercion) */}
       <div ref={streamHeaderRef} className="js-stream-header">
         <h2 className="js-num">
@@ -1067,12 +1173,11 @@ export default function QuestionStreamPage({
             const isOpen = openTryUrl === ans.url;
             const isTried = Boolean(tryRecord?.completedAt);
             const isSpotlight = Boolean(cmp?.spotlight);
-            const isLong = ans.summary.length > EXCERPT_FOLD_LEN;
+            const foldedAnswer = foldAtSentenceBoundary(ans.summary, EXCERPT_FOLD_LEN);
+            const isLong = foldedAnswer.folded;
             const isExpanded = Boolean(expandedAnswerUrls[ans.url]);
             const visibleBody =
-              isLong && !isExpanded
-                ? `${ans.summary.slice(0, EXCERPT_FOLD_LEN)}……`
-                : ans.summary;
+              isLong && !isExpanded ? foldedAnswer.preview : foldedAnswer.full;
 
             return (
               <article
@@ -1476,7 +1581,7 @@ export default function QuestionStreamPage({
                       if (firstSpot) scrollToAnswer(firstSpot.answerUrl);
                     }}
                   >
-                    先去试一下核心分歧点 ↑
+                    先去试一下核心分歧点
                   </button>
                 )}
                 <button
@@ -1484,7 +1589,7 @@ export default function QuestionStreamPage({
                   className="js-btn js-btn-secondary"
                   onClick={() => focusThoughtEditor(null)}
                 >
-                  补充我的想法 ↑
+                  补充我的想法
                 </button>
               </div>
             </div>

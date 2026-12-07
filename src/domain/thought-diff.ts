@@ -479,3 +479,151 @@ export function formatReadableZhihuParagraphs(raw: string): string[] {
   }
   return paragraphs;
 }
+
+/**
+ * Strips raw Zhihu media placeholder tokens (`[图片]`, `[视频]`, `[音频]`, `[语音]`)
+ * while preserving real user/author prose and explicit paragraph breaks.
+ */
+export function stripZhihuMediaPlaceholders(raw: string): string {
+  return String(raw || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\s*\[(?:图片|视频|音频|语音)\]\s*/g, " ")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\n[ \t]+/g, "\n")
+    .trim();
+}
+
+function findLastCompleteSentenceEnd(text: string): number {
+  const re = /[。！？?!](?:[”"’'）】》])?/g;
+  let lastEnd = -1;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    lastEnd = match.index + match[0].length;
+  }
+  return lastEnd;
+}
+
+function findFirstCompleteSentenceEnd(text: string): number {
+  const re = /[。！？?!](?:[”"’'）】》])?/;
+  const match = re.exec(text);
+  return match ? match.index + match[0].length : -1;
+}
+
+/**
+ * D-053 R004: Cleans Zhihu Hot List / question descriptions so raw `[图片]`
+ * markers and mid-word API cutoffs (e.g. `……于12月4…`, `手术记录显…`) NEVER
+ * render as broken fragments. Trims source-truncated excerpts cleanly back to
+ * the last complete sentence (or complete clause if a single long sentence was
+ * cut mid-word) and sets `truncatedBySource: true` so UI can link honestly to
+ * the full Zhihu question.
+ */
+export function cleanQuestionDetailDisplay(
+  raw: string | null | undefined,
+): { text: string; truncatedBySource: boolean } {
+  const cleaned = stripZhihuMediaPlaceholders(raw || "");
+  if (!cleaned) return { text: "", truncatedBySource: false };
+
+  const endsWithEllipsis = /(?:……|…|\.{3,})\s*$/.test(cleaned);
+  const endsWithoutTerminal =
+    cleaned.length > 90 && !/[。！？?!？”"’'）】》]$/.test(cleaned);
+
+  if (!endsWithEllipsis && !endsWithoutTerminal) {
+    return { text: cleaned, truncatedBySource: false };
+  }
+
+  const withoutDots = cleaned.replace(/(?:……|…|\.{3,})\s*$/, "").trimEnd();
+  const lastEnd = findLastCompleteSentenceEnd(withoutDots);
+  if (lastEnd >= 18) {
+    return {
+      text: withoutDots.slice(0, lastEnd).trim(),
+      truncatedBySource: true,
+    };
+  }
+
+  // Single long sentence cut mid-word by Zhihu API -> trim back to last complete clause
+  const lastClause = Math.max(
+    withoutDots.lastIndexOf("\n"),
+    withoutDots.lastIndexOf("；"),
+    withoutDots.lastIndexOf("，"),
+  );
+  if (lastClause >= 24) {
+    const base = withoutDots
+      .slice(0, lastClause)
+      .replace(/[，、；：,:]+$/, "")
+      .trim();
+    if (base.length >= 18) {
+      return {
+        text: /[。！？?!]$/.test(base) ? base : `${base}。`,
+        truncatedBySource: true,
+      };
+    }
+  }
+
+  return {
+    text: withoutDots,
+    truncatedBySource: true,
+  };
+}
+
+/**
+ * D-053 R004: Folds long Zhihu excerpts/answers cleanly at a complete Chinese
+ * sentence boundary (never mid-word with an abrupt `……`) while keeping the full
+ * cleaned text available on expand.
+ */
+export function foldAtSentenceBoundary(
+  raw: string,
+  maxChars: number,
+): { preview: string; full: string; folded: boolean } {
+  const full = stripZhihuMediaPlaceholders(raw);
+  if (full.length <= maxChars) {
+    return { preview: full, full, folded: false };
+  }
+
+  const head = full.slice(0, maxChars);
+  const lastEnd = findLastCompleteSentenceEnd(head);
+  if (lastEnd >= Math.floor(maxChars * 0.35)) {
+    return {
+      preview: head.slice(0, lastEnd).trim(),
+      full,
+      folded: true,
+    };
+  }
+
+  // If the current sentence finishes slightly past maxChars, keep it whole instead of chopping mid-word
+  const lookAheadWindow = full.slice(maxChars, maxChars + 48);
+  const nextEnd = findFirstCompleteSentenceEnd(lookAheadWindow);
+  if (nextEnd > 0) {
+    const extendedEnd = maxChars + nextEnd;
+    if (extendedEnd < full.length) {
+      return {
+        preview: full.slice(0, extendedEnd).trim(),
+        full,
+        folded: true,
+      };
+    }
+    return { preview: full, full, folded: false };
+  }
+
+  const lastClause = Math.max(
+    head.lastIndexOf("\n"),
+    head.lastIndexOf("；"),
+    head.lastIndexOf("，"),
+  );
+  if (lastClause >= Math.floor(maxChars * 0.45)) {
+    const base = head
+      .slice(0, lastClause)
+      .replace(/[，、；：,:]+$/, "")
+      .trim();
+    return {
+      preview: /[。！？?!]$/.test(base) ? base : `${base}。`,
+      full,
+      folded: true,
+    };
+  }
+
+  return {
+    preview: `${head.trimEnd()}…`,
+    full,
+    folded: true,
+  };
+}

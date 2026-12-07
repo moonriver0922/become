@@ -8,6 +8,7 @@ import {
   type IndependentAttempt,
 } from "../../src/domain/lever";
 import {
+  foldAtSentenceBoundary,
   formatReadableZhihuParagraphs,
   highlightVerbatimSpans,
 } from "../../src/domain/thought-diff";
@@ -38,7 +39,7 @@ type Props = {
   onHintOpened?: () => void;
   onSubmit: (userAnswer: string, assistedByHint: boolean) => Promise<void>;
   onRevealCommunity: () => Promise<void>;
-  onContinueAsNewMountain: () => Promise<void>;
+  onContinueAsNewMountain: (seedThought?: string) => Promise<void>;
   onNotify?: (message: string) => void;
 };
 
@@ -152,7 +153,11 @@ export default function ChushanChallenge({
     if (continuing) return;
     setContinuing(true);
     try {
-      await onContinueAsNewMountain();
+      const seedThought =
+        (polishOpen && polishText.trim().length >= 6
+          ? polishText.trim()
+          : existingAttempt?.userAnswer?.trim()) || undefined;
+      await onContinueAsNewMountain(seedThought);
     } finally {
       setContinuing(false);
     }
@@ -458,7 +463,13 @@ export default function ChushanChallenge({
           {revealedCommunity && (
             <div className="js-reveal-list">
               {revealedCommunity.answers.length > 0 ? (
-                revealedCommunity.answers.map((ans) => (
+                revealedCommunity.answers.map((ans) => {
+                  const foldedReveal = foldAtSentenceBoundary(ans.summary, 360);
+                  const visibleRevealText =
+                    foldedReveal.folded && !expandedRevealUrls[ans.url]
+                      ? foldedReveal.preview
+                      : foldedReveal.full;
+                  return (
                   <article key={ans.url} className="js-reveal-item">
                     <div className="js-answer-top js-num">
                       <div className="js-answer-author-row">
@@ -494,17 +505,13 @@ export default function ChushanChallenge({
                       </a>
                     </div>
                     <div className="js-reveal-body">
-                      {formatReadableZhihuParagraphs(
-                        ans.summary.length > 360 && !expandedRevealUrls[ans.url]
-                          ? `${ans.summary.slice(0, 360)}……`
-                          : ans.summary,
-                      ).map((para, pIdx) => (
+                      {formatReadableZhihuParagraphs(visibleRevealText).map((para, pIdx) => (
                         <p key={pIdx} className="js-answer-para">
                           {para}
                         </p>
                       ))}
                     </div>
-                    {ans.summary.length > 360 && (
+                    {foldedReveal.folded && (
                       <button
                         type="button"
                         className="js-text-btn js-expand-btn"
@@ -527,7 +534,8 @@ export default function ChushanChallenge({
                       </div>
                     )}
                   </article>
-                ))
+                  );
+                })
               ) : (
                 <p className="js-muted" style={{ margin: 0 }}>
                   {revealedCommunity.note || "当前暂未拉取到这道题的公开回答摘要，可直接点击右上角查看知乎原问题。"}

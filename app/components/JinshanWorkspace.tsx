@@ -9,7 +9,11 @@ import {
   type AnswerComparison,
   type LeverExploration,
 } from "../../src/domain/lever";
-import { formatAllExplorationsMarkdown } from "../../src/domain/thought-diff";
+import {
+  cleanQuestionDetailDisplay,
+  foldAtSentenceBoundary,
+  formatAllExplorationsMarkdown,
+} from "../../src/domain/thought-diff";
 import type {
   LeverCompareStreamEvent,
   LeverStatePayload,
@@ -119,6 +123,7 @@ export default function JinshanWorkspace() {
   const homeScrollRef = useRef<number>(0);
   const answersAbortRef = useRef<AbortController | null>(null);
   const compareAbortRef = useRef<AbortController | null>(null);
+  const pendingAutoCompareIdRef = useRef<string | null>(null);
   const searchSeqRef = useRef<number>(0);
   const chushanPromiseRef = useRef<{ id: string; promise: Promise<void> } | null>(null);
   const tryPromiseMapRef = useRef<Map<string, Promise<void>>>(new Map());
@@ -189,13 +194,16 @@ export default function JinshanWorkspace() {
     [],
   );
 
-  // D-053 Leap 1: Real-time SSE progressive streaming consumer with AbortController cancel
+  // D-053 Leap 1 / R004: Real-time SSE progressive streaming consumer with AbortController cancel
+  // and race guard aborting any stale background fetch_answers on the same exploration.
   const runCompareStream = useCallback(
     async (
       payload:
         | { type: "save_thought"; id: string; thoughtText: string }
         | { type: "retry_comparisons"; id: string },
     ): Promise<void> => {
+      answersAbortRef.current?.abort();
+      setLoadingAnswersId((cur) => (cur === payload.id ? null : cur));
       compareAbortRef.current?.abort();
       const ctrl = new AbortController();
       compareAbortRef.current = ctrl;
@@ -292,10 +300,33 @@ export default function JinshanWorkspace() {
   );
 
   const cancelCompareStream = useCallback(() => {
+    pendingAutoCompareIdRef.current = null;
     compareAbortRef.current?.abort();
   }, []);
 
-  // Progressively load real Zhihu answers whenever a question opens in pending state
+  const triggerRetryCompare = useCallback(
+    async (id: string) => {
+      setRetryingComparisons(true);
+      setError("");
+      try {
+        await runCompareStream({
+          type: "retry_comparisons",
+          id,
+        });
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "生成观点对照暂未完成，请重试。",
+        );
+      } finally {
+        setRetryingComparisons(false);
+      }
+    },
+    [runCompareStream],
+  );
+
+  // Progressively load real Zhihu answers whenever a question opens in pending state;
+  // if the exploration already carries a seeded thought (e.g. Chushan -> 继续进山),
+  // immediately stream the Mountain Trail via SSE once answers arrive!
   useEffect(() => {
     if (
       view.name !== "question" ||
@@ -311,9 +342,27 @@ export default function JinshanWorkspace() {
     setLoadingAnswersId(targetId);
 
     void postAction<{ exploration: LeverExploration; state: LeverStatePayload }>(
-      { type: "fetch_answers", id: targetId },
+      { type: "fetch_answers", id: targetId, skipAutoCompare: true },
       ctrl.signal,
     )
+      .then((res) => {
+        if (ctrl.signal.aborted) return;
+        const shouldAutoStream =
+          pendingAutoCompareIdRef.current === targetId ||
+          Boolean(latestThoughtText(res.exploration));
+        if (pendingAutoCompareIdRef.current === targetId) {
+          pendingAutoCompareIdRef.current = null;
+        }
+        if (
+          shouldAutoStream &&
+          latestThoughtText(res.exploration) &&
+          res.exploration.zhihuAnswers.length > 0 &&
+          (res.exploration.answerComparisons || []).length === 0 &&
+          !res.exploration.comparisonsError
+        ) {
+          void triggerRetryCompare(targetId);
+        }
+      })
       .catch(() => {})
       .finally(() => {
         if (!ctrl.signal.aborted) {
@@ -322,7 +371,13 @@ export default function JinshanWorkspace() {
       });
 
     return () => ctrl.abort();
-  }, [view.name, activeExploration?.id, activeExploration?.zhihuAnswersMode, postAction]);
+  }, [
+    view.name,
+    activeExploration?.id,
+    activeExploration?.zhihuAnswersMode,
+    postAction,
+    triggerRetryCompare,
+  ]);
 
   const loadHot = useCallback(
     async (refresh = false) => {
@@ -495,6 +550,9 @@ export default function JinshanWorkspace() {
   }, [searchRes]);
 
   function navigateHome() {
+    pendingAutoCompareIdRef.current = null;
+    answersAbortRef.current?.abort();
+    setLoadingAnswersId(null);
     compareAbortRef.current?.abort();
     setError("");
     const next: ViewState = { name: "home" };
@@ -507,6 +565,9 @@ export default function JinshanWorkspace() {
 
   function leaveHomeTo(next: ViewState) {
     if (view.name === "question" && (next.name !== "question" || next.id !== view.id)) {
+      pendingAutoCompareIdRef.current = null;
+      answersAbortRef.current?.abort();
+      setLoadingAnswersId(null);
       compareAbortRef.current?.abort();
     }
     if (view.name === "home") {
@@ -622,6 +683,8 @@ export default function JinshanWorkspace() {
       | "followup";
     domainHint?: string | null;
     parentId?: string | null;
+    initialThought?: string | null;
+    autoCompare?: boolean;
   }) {
     if (startingQuestion) return;
     setStartingQuestion(true);
@@ -638,8 +701,22 @@ export default function JinshanWorkspace() {
         questionSource: params.questionSource,
         domainHint: params.domainHint || null,
         parentId: params.parentId || null,
+        initialThought: params.initialThought || null,
       });
-      leaveHomeTo({ name: "question", id: res.exploration.id });
+      const exp = res.exploration;
+      const shouldAutoCompare =
+        Boolean(params.autoCompare) &&
+        Boolean(latestThoughtText(exp)) &&
+        (exp.answerComparisons || []).length === 0 &&
+        !exp.comparisonsError;
+      leaveHomeTo({ name: "question", id: exp.id });
+      if (shouldAutoCompare) {
+        if (exp.zhihuAnswers.length > 0) {
+          void triggerRetryCompare(exp.id);
+        } else if (exp.zhihuAnswersMode === "pending") {
+          pendingAutoCompareIdRef.current = exp.id;
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "无法打开这个问题，请重试。");
     } finally {
@@ -794,11 +871,14 @@ export default function JinshanWorkspace() {
     return <span className={`js-stage-chip is-${st}`}>{label}</span>;
   }
 
+  // D-053 R004 Lockstep Zero-Bounce: stays split during editing, streaming, retry & comparisons (never collapses!)
   const isSplitQuestion =
     view.name === "question" &&
     Boolean(activeExploration) &&
-    Boolean(latestThoughtText(activeExploration!)) &&
-    (activeExploration!.answerComparisons || []).length > 0;
+    (Boolean(latestThoughtText(activeExploration!)) ||
+      savingThought ||
+      retryingComparisons) &&
+    activeExploration!.zhihuAnswers.length > 0;
 
   return (
     <div className="js-root">
@@ -1039,7 +1119,14 @@ export default function JinshanWorkspace() {
                           >
                             <h3 className="js-feed-title">{item.title}</h3>
                             {item.excerpt && (
-                              <p className="js-feed-excerpt">{item.excerpt}</p>
+                              <p className="js-feed-excerpt">
+                                {
+                                  foldAtSentenceBoundary(
+                                    cleanQuestionDetailDisplay(item.excerpt).text,
+                                    108,
+                                  ).preview
+                                }
+                              </p>
                             )}
                             <div className="js-feed-meta js-num">
                               <span>
@@ -1221,7 +1308,14 @@ export default function JinshanWorkspace() {
                           <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
                             <h2 className="js-feed-title">{item.title}</h2>
                             {item.summary && (
-                              <p className="js-feed-excerpt">{item.summary}</p>
+                              <p className="js-feed-excerpt">
+                                {
+                                  foldAtSentenceBoundary(
+                                    cleanQuestionDetailDisplay(item.summary).text,
+                                    108,
+                                  ).preview
+                                }
+                              </p>
                             )}
                             <div
                               className="js-feed-meta"
@@ -1405,20 +1499,7 @@ export default function JinshanWorkspace() {
               }
             }}
             onRetryComparisons={async () => {
-              setRetryingComparisons(true);
-              setError("");
-              try {
-                await runCompareStream({
-                  type: "retry_comparisons",
-                  id: activeExploration.id,
-                });
-              } catch (err) {
-                setError(
-                  err instanceof Error ? err.message : "重试对照失败，请重试。",
-                );
-              } finally {
-                setRetryingComparisons(false);
-              }
+              await triggerRetryCompare(activeExploration.id);
             }}
             onPrepareTry={async (answerUrl) => {
               const targetId = activeExploration.id;
@@ -1632,13 +1713,15 @@ export default function JinshanWorkspace() {
                 setRevealingCommunity(false);
               }
             }}
-            onContinueAsNewMountain={async () => {
+            onContinueAsNewMountain={async (seedThought) => {
               await handleOpenQuestion({
                 questionTitle: view.candidate.title,
                 questionUrl: view.candidate.url,
                 questionSource: "followup",
                 domainHint: "出山延伸",
                 parentId: activeExploration.id,
+                initialThought: seedThought || null,
+                autoCompare: true,
               });
             }}
             onNotify={showToast}

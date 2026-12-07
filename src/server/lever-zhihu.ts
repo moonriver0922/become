@@ -303,15 +303,27 @@ export async function fetchZhihuQuota(options?: {
 }
 
 function cleanSummaryText(raw: string, maxLen = 1200): string {
-  return String(raw || "")
+  const cleaned = String(raw || "")
     .replace(/<\/?em>/gi, "")
+    .replace(/\[\s*(?:图片|视频|音频|语音|动图|表情|链接卡片)\s*\]/g, "")
     .replace(/\r\n/g, "\n")
     .split("\n")
     .map((line) => line.replace(/[ \t]+/g, " ").trim())
     .filter(Boolean)
     .join("\n")
-    .trim()
-    .slice(0, maxLen);
+    .trim();
+  if (cleaned.length <= maxLen) return cleaned;
+  const head = cleaned.slice(0, maxLen);
+  const re = /[。！？?!](?:[”"’'）】》])?/g;
+  let lastEnd = -1;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(head)) !== null) {
+    lastEnd = match.index + match[0].length;
+  }
+  if (lastEnd >= Math.floor(maxLen * 0.65)) {
+    return head.slice(0, lastEnd).trim();
+  }
+  return head.trimEnd();
 }
 
 /**

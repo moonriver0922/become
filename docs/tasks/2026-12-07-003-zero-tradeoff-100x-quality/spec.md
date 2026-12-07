@@ -1,7 +1,7 @@
 # Spec: 「进山 · Become」Zero-Trade-Off 100x Quality Elevation (`D-053`)
 
 - **Task ID**: `2026-12-07-003-zero-tradeoff-100x-quality`
-- **Spec Version**: `v3` (updated `2026-12-07 21:47 HKT` per owner's product direction choice `"好，第一种，质量提升 100 倍，不能有 bug 或者影响手感"` — adds Leap 6: Desktop Split-Screen Synchronized Reading with Sticky Left Thought+Trail & Bidirectional Scroll-Spy + Mobile Sticky Mini Ridge Bar, plus immediate SSE header flush & sanitized stream diagnostics)
+- **Spec Version**: `v4` (updated `2026-12-07 22:10 HKT` per owner's real-trial consistency audit: eliminates Zhihu mid-word truncation & `[图片]` artifacts on question backgrounds/answers/home cards, adds in-place thought editing directly inside the Summit card, locks split-screen geometry so re-comparing after an edit NEVER collapses/bounces back to single-column, and cleans up all leftover single-column directional arrows & inconsistencies)
 - **Branch**: `v5/jinshan-zero-tradeoff-100x` (strictly isolated from `main`, `v3/zhihu-lever`, `v4/jinshan-100x`, `v2/finance-alpha`, `v2/self-complete-ux` at baseline `c7ba8a1`)
 - **Created**: `2026-12-07 20:27 HKT`
 - **Authorization**: Explicit owner instructions on `2026-12-07 20:23 HKT` and `2026-12-07 20:50 HKT` (`"确定有 100 倍吗，我要的是 100 倍"`), preserving `minimax/minimax-m4` strictly.
@@ -143,3 +143,33 @@ During local trial on `v5/jinshan-zero-tradeoff-100x`, the owner identified spat
 ### Additional R003 Acceptance Criteria
 - **AC-8 (Pure Sync Logic & SSE Polish)**: Unit tests verify `resolveReadingFocalAnswerUrl` across normal scroll, gap-between-cards, tall answers, and top-of-page preservation, plus immediate `: connected` SSE flush & `想法已保存` wording.
 - **AC-9 (Live Production Desktop Split + Mobile Sticky Ridge QA)**: Headless Chrome QA on Desktop (`1440×900`, `1280×800`) and Mobile (`390×844`) verifies side-by-side split geometry (left sticky column & right answer column side by side with `0` overlap & `0` overflow), Trail→Answer smooth scroll + `.is-trail-synced` halo, Answer→Trail scroll-spy moving Liu Kanshan cleanly (AND staying paused when `InlineTryBox` is open!), and Mobile Sticky Mini Ridge Bar appearing on scroll & stepping cleanly (`0` console/page errors, `0` horizontal overflow, visually inspected screenshots saved under `evidence/`).
+
+---
+
+## 7. R004 Expansion (`v4` — Judge-Grade Consistency & Zero-Glitch Polish)
+
+Owner's live local trial surfaced three critical consistency gaps plus a request to audit every leftover single-column artifact across the experience:
+
+1. **Zero Ugly Mid-Word Truncation & `[图片]` Cleanup (`cleanQuestionDetailDisplay`, `foldAtSentenceBoundary`)**:
+   - Zhihu Hot List API truncates `detail_text` at ~210 chars mid-word (e.g. `"于12月4…"` / `"手术记录显…"` / `"但由于两名白人男性…"`) and embeds raw `"[图片]"` tokens; previously `.is-clamped` CSS and raw `slice(0, 520) + "……"` also cut Chinese text mid-word.
+   - Export pure deterministic `cleanQuestionDetailDisplay(raw)` and `foldAtSentenceBoundary(raw, maxChars)` in `src/domain/thought-diff.ts`:
+     - Strip raw `[图片]`/`[视频]`/`[音频]` placeholders cleanly.
+     - Trim source-truncated Zhihu excerpts back to the **last complete Chinese sentence boundary** (`。！？` + closing quote) so displayed backgrounds NEVER end mid-word; when source-truncated, pair with an honest `"查看知乎完整背景 ↗"` link to the official Zhihu question.
+     - Remove CSS `.is-clamped` truncation from `QuestionStreamPage.tsx` and apply `cleanQuestionDetailDisplay` across BOTH Question headers AND Home Hot List cards (`JinshanWorkspace.tsx`), and apply `foldAtSentenceBoundary` to long answer cards in `QuestionStreamPage.tsx` and `ChushanChallenge.tsx`.
+     - Upgrade `distillQuestionDetailFast` in `src/server/lever-app.ts` to produce clean complete-sentence openings without awkward mid-text `"…… "` splices.
+2. **In-Place Summit Thought Revision (`MountainTrailStage.tsx`)**:
+   - Users reaching the `"出山"` Summit (both bright and misty) can edit and save their revised thought **directly inside the Summit card** (with `Cmd/Ctrl+Enter` and optional voice input) instead of being bounced back to the top 「我的想法」 card.
+3. **Zero Layout-Bounce Split-Screen Stability (`QuestionStreamPage.tsx`, `JinshanWorkspace.tsx`)**:
+   - Decouple `hasSplitLayout` (`(Boolean(displayedThought) || isStreamingComparisons) && exploration.zhihuAnswers.length > 0`) from `hasActiveTrail` (`Boolean(displayedThought) && committedComparisons.length > 0`), keeping `<nav>`, `<main>`, and `.js-split-stage` in strict lockstep so editing a thought and re-comparing **NEVER collapses the 1280px split layout back to 740px single-column** while streaming!
+4. **Full Single-Column Leftover & Arrow Audit**:
+   - Replace brittle spatial arrows (`展开原回答片段 ↓`, `修改我的想法 ↑`, `去修改我的想法 ↑`, `去修订想法 ↑`, `补充我的想法 ↑`) with layout-consistent wording valid in both Desktop Split-Screen and Mobile Single-Column; ensure `handleFilterByRelationFromTrail` uses exact sticky top-offset scrolling (`76px` desktop / `124px` mobile).
+5. **Seamless Chushan → New Mountain Continuation (`顺着这题继续进山`) & Full Logic-Chain Hardening**:
+   - Carry the user's already-written Chushan answer (`initialThought`) directly into `start_question` when clicking `"顺着这题继续进山"` (and reuse already-revealed `chushanRevealedAnswers[url]` when available instead of spending a duplicate Zhihu API call!), then automatically stream live comparisons via `/api/lever/stream` to pave the Mountain Trail with ZERO re-typing and ZERO extra click!
+   - Support `skipAutoCompare?: boolean` on `fetch_answers` (default `false` for backward compatibility) so client continuation loads answers in ~1.5s and hands off cleanly to live SSE streaming.
+   - Eliminate the post-cancel (`"停止等待"`) dead-end by rendering a calm `"生成观点对照，铺开进山步道"` card whenever `savedThought && answers > 0 && comparisons === 0` even when `comparisonsError === null`.
+   - Abort any in-flight `fetch_answers` request when `runCompareStream` starts (preventing stale response clobber), and guard `InlineTryBox` `1/2/3` shortcuts against duplicate open instances.
+
+### Additional R004 Acceptance Criteria
+- **AC-10 (Clean Truncation, Zero-Bounce, Chushan Continuation & Cancel Recovery)**:
+  - Unit tests verify `cleanQuestionDetailDisplay` removes `[图片]` and trims Zhihu mid-word cutoffs, `foldAtSentenceBoundary` folds long answers cleanly, and `start_question` with `initialThought` + `parentId` preserves the user's Chushan answer in `thoughtRevisions` AND reuses parent `chushanRevealedAnswers` cleanly.
+  - Live Headless Chrome QA verifies: (a) clean complete-sentence question detail with zero `[图片]` or mid-word `…`, (b) clicking `"修改我的想法"` directly on bright Summit opens an inline editor inside the Summit card, (c) triggering re-comparison keeps `.js-split-left` & `.js-split-right` locked side by side with `0` layout bounce, (d) clicking `"顺着这题继续进山"` carries the user's Chushan answer into the new mountain's 「我的想法」 without losing it, and `0` console/page errors & `0` horizontal overflow.

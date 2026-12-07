@@ -145,7 +145,7 @@ export default function DiscrepancyFollowupBox({
                           onOpenThoughtEditor(turn.reflectionQuestion)
                         }
                       >
-                        去修订想法 ↑
+                        去修订想法
                       </button>
                     )}
                   </div>

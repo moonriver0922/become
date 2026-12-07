@@ -12,10 +12,13 @@ import {
   type LeverExploration,
 } from "../src/domain/lever";
 import {
+  cleanQuestionDetailDisplay,
+  foldAtSentenceBoundary,
   formatAllExplorationsMarkdown,
   formatExplorationMarkdown,
   formatReadableZhihuParagraphs,
   highlightVerbatimSpans,
+  stripZhihuMediaPlaceholders,
 } from "../src/domain/thought-diff";
 import {
   ActionInputError,
@@ -1047,5 +1050,278 @@ describe("D-053 Zero-Trade-Off 100x Quality Elevation (v5)", () => {
       }),
       944,
     );
+  });
+
+  it("R004: cleanQuestionDetailDisplay & foldAtSentenceBoundary eliminate mid-word Zhihu Hot List truncations and [图片] artifacts", () => {
+    // 1) Real Zhihu Hot List pattern with [图片] + mid-word cutoff
+    const hotRaw =
+      "据媒体报道，某医院近日因手术流程争议引发讨论。[图片] 院方表示：“我们已成立专项核查组。”手术记录显…";
+    const cleaned = cleanQuestionDetailDisplay(hotRaw);
+    assert.equal(cleaned.truncatedBySource, true);
+    assert.equal(cleaned.text.includes("[图片]"), false);
+    assert.equal(cleaned.text.includes("手术记录显"), false);
+    assert.ok(
+      cleaned.text.endsWith("。”"),
+      `must preserve closing quote cleanly, got: ${cleaned.text}`,
+    );
+
+    // 2) Real Zhihu Hot List cutoff ending mid-date without period in last fragment
+    const dateRaw =
+      "当地时间6日，美以军事打击进入第38天。伊朗总统表示将对任何敌对行动予以坚决回击。伊朗外长将于12月4…";
+    const cleanedDate = cleanQuestionDetailDisplay(dateRaw);
+    assert.equal(cleanedDate.truncatedBySource, true);
+    assert.equal(cleanedDate.text.includes("于12月4"), false);
+    assert.ok(cleanedDate.text.endsWith("坚决回击。"));
+
+    // 3) Single long sentence cut mid-word with commas only -> trims cleanly to last clause + period
+    const singleLong =
+      "多家新能源车企在本季度宣布下调入门车型指导价，同时将智驾基础功能纳入标配，渠道库存周转天…";
+    const cleanedSingle = cleanQuestionDetailDisplay(singleLong);
+    assert.equal(cleanedSingle.truncatedBySource, true);
+    assert.equal(cleanedSingle.text.includes("周转天"), false);
+    assert.ok(cleanedSingle.text.endsWith("。"));
+
+    // 4) Complete description stays untouched with truncatedBySource: false
+    const completeRaw = "为什么越来越多年轻人开始提前还房贷？这背后的现金流考量是什么？";
+    const cleanedComplete = cleanQuestionDetailDisplay(completeRaw);
+    assert.equal(cleanedComplete.truncatedBySource, false);
+    assert.equal(cleanedComplete.text, completeRaw);
+
+    // 5) stripZhihuMediaPlaceholders strips media tags cleanly
+    assert.equal(
+      stripZhihuMediaPlaceholders("开头一句。[图片][视频] 结尾一句。"),
+      "开头一句。 结尾一句。",
+    );
+
+    // 6) foldAtSentenceBoundary folds cleanly at Chinese sentence boundaries without abrupt ……
+    const longAnswer =
+      "第一句先讲利率差为什么不是全部。[图片] 第二句补充家庭流动性安全垫的底线是至少六个月刚性支出。第三句讨论通胀和通缩环境下现金的实际购买力变化。第四句总结不同家庭结构的分层决策框架。";
+    const folded = foldAtSentenceBoundary(longAnswer, 65);
+    assert.equal(folded.folded, true);
+    assert.equal(folded.preview.includes("…"), false);
+    assert.equal(folded.full.includes("[图片]"), false);
+    assert.ok(folded.preview.endsWith("。"));
+  });
+
+  it("R004: Chushan -> 继续进山 preserves user thought, reuses revealed community answers, deduplicates child mountains, and supports skipAutoCompare SSE handoff", async () => {
+    const store = new LeverStore(":memory:");
+    const usage = new Store(":memory:");
+    const env = { OPENAI_API_KEY: "test-key", ZHIHU_ACCESS_SECRET: "test-zhihu" };
+    let compareCalls = 0;
+
+    const gateway = createBaseMockGateway({
+      async compareThought(input) {
+        compareCalls++;
+        return {
+          comparisons: input.answers.map((a) => ({
+            answerUrl: a.url,
+            relation: "adds_premise" as const,
+            angleTag: "现金流边界",
+            answerDigest: "先看流动性底线再比较利率。",
+            line: "补上了家庭应急垫前提。",
+            spotlight: false,
+            tensionQuestion: null,
+            trailCue: "看看这条前提",
+          })),
+          synthesis: {
+            coveredAngles: ["利率差"],
+            missingAngles: ["流动性安全垫"],
+            synthesisLine: "需要把安全垫纳入决策前提。",
+          },
+        };
+      },
+    });
+
+    const childUrl = "https://www.zhihu.com/question/88101";
+    const childUrlFresh = "https://www.zhihu.com/question/88102";
+
+    // Seed parent mountain with a Chushan attempt + revealed community answers for childUrl
+    const startedParent = await leverAction(
+      {
+        type: "start_question",
+        questionTitle: "要不要提前还房贷？",
+        questionUrl: "https://www.zhihu.com/question/88000",
+        questionSource: "zhihu_hot",
+      },
+      store,
+      usage,
+      env,
+      { gateway },
+    );
+    const parentId = startedParent.exploration!.id;
+    store.update(parentId, "local", (cur) => ({
+      ...cur,
+      independentAttempts: [
+        {
+          id: "att-1",
+          questionUrl: childUrl,
+          questionTitle: "大额存单利率跌破2%，普通家庭该怎么配置？",
+          recommendationReason: "检验流动性边界迁移",
+          userAnswer:
+            "我会先按家庭6个月刚性支出锁死应急活期，再把3年不用的钱分层配置国债和稳健红利。",
+          assistedByHint: false,
+          verdict: "applied",
+          feedbackHeadline: "成功把现金流分层框架迁移到了新问题。",
+          whatWorked: "明确区分了应急垫和长期资金。",
+          nextRefinement: "可以补充利率继续下行时的再投资风险。",
+          quotedUserText: ["按家庭6个月刚性支出锁死应急活期"],
+          submittedAt: Date.now(),
+        },
+        {
+          id: "att-2",
+          questionUrl: childUrlFresh,
+          questionTitle: "失业空窗期如何守住家庭现金流？",
+          recommendationReason: "检验极端现金流场景",
+          userAnswer: "先砍掉非刚性消费，把固定月供与家庭底线储备做压力测试。",
+          assistedByHint: false,
+          verdict: "applied",
+          feedbackHeadline: "切中压力测试核心。",
+          whatWorked: "抓住固定月供刚性。",
+          nextRefinement: "可进一步量化月度现金流缺口。",
+          quotedUserText: ["固定月供与家庭底线储备"],
+          submittedAt: Date.now(),
+        },
+      ],
+      chushanRevealedAnswers: {
+        [childUrl]: {
+          questionUrl: childUrl,
+          mode: "live_api",
+          answers: [
+            {
+              url: `${childUrl}/answer/1`,
+              summary: "不要为了多赚0.5%把应急钱锁死在长期产品里。",
+              authorName: "知乎财务顾问",
+            },
+            {
+              url: `${childUrl}/answer/2`,
+              summary: "大额存单之外还可以看储蓄国债和短债基金的阶梯配置。",
+              authorName: "理财经",
+            },
+          ],
+          note: "已从知乎原帖拉取 2 条真实回答。",
+          fetchedAt: Date.now(),
+        },
+      },
+    }));
+
+    // 1) Continue into new mountain WITH polished seed thought + already-revealed answers
+    const polishedThought =
+      "微调版：先锁死6个月刚性生活费，再按1年、3年、5年阶梯配置国债和红利资产。";
+    const child1 = await leverAction(
+      {
+        type: "start_question",
+        questionTitle: "大额存单利率跌破2%，普通家庭该怎么配置？",
+        questionUrl: childUrl,
+        questionSource: "followup",
+        domainHint: "出山延伸",
+        parentId,
+        initialThought: polishedThought,
+      },
+      store,
+      usage,
+      env,
+      { gateway },
+    );
+    assert.equal(child1.exploration!.parentId, parentId);
+    assert.equal((child1.exploration!.thoughtRevisions || []).length, 1);
+    assert.equal(child1.exploration!.thoughtRevisions?.[0]?.text, polishedThought);
+    assert.equal(child1.exploration!.beforeText, polishedThought);
+    assert.equal(child1.exploration!.stage, "action");
+    assert.equal(child1.exploration!.zhihuAnswersMode, "live_api");
+    assert.equal(child1.exploration!.zhihuAnswers.length, 2);
+
+    // 2) Clicking 继续进山 again on the same (parentId, childUrl) reuses the exact child row (no duplicate!)
+    const child1Again = await leverAction(
+      {
+        type: "start_question",
+        questionTitle: "大额存单利率跌破2%，普通家庭该怎么配置？",
+        questionUrl: childUrl,
+        questionSource: "followup",
+        parentId,
+        initialThought: polishedThought,
+      },
+      store,
+      usage,
+      env,
+      { gateway },
+    );
+    assert.equal(child1Again.exploration!.id, child1.exploration!.id);
+    assert.equal(
+      store.list("local").filter((e) => e.questionUrl === childUrl).length,
+      1,
+    );
+
+    // 3) Continue into a fresh Chushan question WITHOUT explicit initialThought & WITHOUT revealed answers:
+    //    server falls back to parent.independentAttempts AND fetch_answers({ skipAutoCompare: true })
+    //    loads answers cleanly without blocking on sync compare!
+    const child2 = await leverAction(
+      {
+        type: "start_question",
+        questionTitle: "失业空窗期如何守住家庭现金流？",
+        questionUrl: childUrlFresh,
+        questionSource: "followup",
+        parentId,
+      },
+      store,
+      usage,
+      env,
+      { gateway },
+    );
+    assert.equal((child2.exploration!.thoughtRevisions || []).length, 1);
+    assert.ok(
+      child2.exploration!.thoughtRevisions?.[0]?.text.includes("固定月供与家庭底线储备"),
+    );
+    assert.equal(child2.exploration!.zhihuAnswersMode, "pending");
+
+    const mockRunner: ZhihuRunner = async (args) => {
+      const cmd = `${args[0]} ${args[1] || ""}`.trim();
+      if (cmd === "question answers") {
+        return JSON.stringify({
+          Code: 0,
+          Data: {
+            Items: [
+              {
+                Url: `${childUrlFresh}/answer/9`,
+                ContentType: "answer",
+                Summary: "先梳理六个月必付账单，提前与银行沟通还款弹性。",
+              },
+            ],
+            Paging: { IsEnd: true, NextOffset: 0 },
+          },
+        });
+      }
+      return JSON.stringify({
+        Code: 0,
+        Data: {
+          Items: [
+            {
+              Title: "失业空窗期如何守住家庭现金流？",
+              Url: `${childUrlFresh}/answer/9`,
+              ContentType: "Answer",
+              ContentText: "先梳理六个月必付账单，提前与银行沟通还款弹性。",
+              AuthorName: "现金流观察",
+              VoteUpCount: 120,
+            },
+          ],
+        },
+      });
+    };
+    const fetched = await leverAction(
+      { type: "fetch_answers", id: child2.exploration!.id, skipAutoCompare: true },
+      store,
+      usage,
+      env,
+      { gateway, zhihuRunner: mockRunner },
+    );
+    assert.equal(fetched.exploration!.zhihuAnswersMode, "live_api");
+    assert.equal(fetched.exploration!.zhihuAnswers.length, 1);
+    assert.equal(
+      compareCalls,
+      0,
+      "skipAutoCompare: true must skip blocking sync compare so client can stream SSE immediately",
+    );
+
+    store.close();
+    usage.close();
   });
 });

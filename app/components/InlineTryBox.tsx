@@ -16,6 +16,7 @@ type Props = {
   followupTurns?: DiscrepancyFollowupTurn[];
   followupBusy?: boolean;
   followupError?: string;
+  enableShortcuts?: boolean;
   onClose: () => void;
   onSubmitPredict: (selectedId: string) => Promise<void>;
   onSubmitRewrite: (rewriteText: string) => Promise<void>;
@@ -62,6 +63,7 @@ export default function InlineTryBox({
   followupTurns = [],
   followupBusy = false,
   followupError = "",
+  enableShortcuts = true,
   onClose,
   onSubmitPredict,
   onSubmitRewrite,
@@ -77,7 +79,14 @@ export default function InlineTryBox({
 
   // D-053 Leap 2: Keyboard shortcuts 1/2/3 to pick option & Enter to commit when not typing
   useEffect(() => {
-    if (!item || item.mode !== "predict_verify" || !item.options || isDone || submitting) {
+    if (
+      !enableShortcuts ||
+      !item ||
+      item.mode !== "predict_verify" ||
+      !item.options ||
+      isDone ||
+      submitting
+    ) {
       return;
     }
     const opts = item.options;
@@ -106,7 +115,7 @@ export default function InlineTryBox({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [item, isDone, submitting, pickedId, onSubmitPredict]);
+  }, [enableShortcuts, item, isDone, submitting, pickedId, onSubmitPredict]);
 
   if (loading && !item) {
     return (
@@ -322,7 +331,7 @@ export default function InlineTryBox({
                 onUpdateMyThought(item.revealedReflectionPrompt || null)
               }
             >
-              去修改我的想法 ↑
+              去修改我的想法
             </button>
             <span className="js-muted" style={{ fontSize: 12.5 }}>
               不会替你代写，保留你自己的原话

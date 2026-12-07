@@ -400,12 +400,8 @@ body {
 .js-feed-excerpt {
   margin: 0;
   font-size: 14.5px;
-  line-height: 1.6;
+  line-height: 1.65;
   color: var(--js-ink-2);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .js-feed-meta {
@@ -1288,6 +1284,11 @@ body {
   flex-wrap: wrap;
   gap: 10px;
   border-left: 3px solid var(--js-amber);
+}
+
+.js-retry-banner.is-calm {
+  border-left-color: var(--js-blue);
+  background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
 }
 
 .js-trail-card {
@@ -2473,13 +2474,6 @@ body {
   font-size: 14.5px;
   line-height: 1.65;
   color: var(--js-ink-2);
-}
-
-.js-q-detail p.is-clamped {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .js-timeline-dot.is-jinshan {
@@ -4437,4 +4431,36 @@ body {
   .js-sticky-ridge-bar {
     animation: none;
   }
+}
+
+/* D-053 R004: Clean Question Detail Footer & In-Place Summit Thought Editor */
+.js-q-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.js-q-detail-body p {
+  margin: 0;
+}
+
+.js-q-detail-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.js-summit-inline-editor {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--js-radius-sm);
+  background: #ffffff;
+  border: 1px solid var(--js-blue-border);
+  box-shadow: 0 4px 14px rgba(0, 102, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: jsFadeSlide 0.16s ease;
 }
