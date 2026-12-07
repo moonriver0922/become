@@ -10,12 +10,16 @@ import {
   type AnswerComparison,
   type LeverExploration,
 } from "../../src/domain/lever";
+import { formatReadableZhihuParagraphs } from "../../src/domain/thought-diff";
+import DiscrepancyFollowupBox from "./DiscrepancyFollowupBox";
 import {
   IconArrowLeft,
+  IconClose,
   IconComment,
   IconCopy,
   IconExternal,
   IconMountain,
+  IconSpark,
   IconUpvote,
 } from "./Icons";
 import InlineTryBox from "./InlineTryBox";
@@ -36,6 +40,10 @@ type Props = {
   loadingMoreAnswers: boolean;
   savingThought: boolean;
   retryingComparisons: boolean;
+  /** D-053 Leap 1: Real-time SSE streamed comparisons arriving while M4 is still running */
+  streamComparisons?: AnswerComparison[];
+  streamStatusLabel?: string | null;
+  onCancelCompare?: () => void;
   preparingTryUrl: string | null;
   submittingTryUrl: string | null;
   askingFollowupUrl: string | null;
@@ -83,6 +91,9 @@ export default function QuestionStreamPage({
   loadingMoreAnswers,
   savingThought,
   retryingComparisons,
+  streamComparisons = [],
+  streamStatusLabel = null,
+  onCancelCompare,
   preparingTryUrl,
   submittingTryUrl,
   askingFollowupUrl,
@@ -122,14 +133,23 @@ export default function QuestionStreamPage({
     answerUrl: string;
     seq: number;
   } | null>(null);
+  const [selectionQuote, setSelectionQuote] = useState<{
+    answerUrl: string;
+    quote: string;
+  } | null>(null);
+  const [followupPrefillByUrl, setFollowupPrefillByUrl] = useState<
+    Record<string, { text: string; seq: number }>
+  >({});
 
   const thoughtCardRef = useRef<HTMLElement | null>(null);
   const trailWrapRef = useRef<HTMLDivElement | null>(null);
+  const streamHeaderRef = useRef<HTMLDivElement | null>(null);
   const thoughtInputRef = useRef<HTMLTextAreaElement | null>(null);
   const chushanRef = useRef<HTMLElement | null>(null);
   const answerRefs = useRef<Map<string, HTMLElement>>(new Map());
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const focusSeqRef = useRef(0);
+  const prefillSeqRef = useRef(0);
 
   // Sync when switching exploration IDs & restore unsaved local draft
   useEffect(() => {
@@ -144,6 +164,8 @@ export default function QuestionStreamPage({
     setReflectionCue(null);
     setAnswerFilter("all");
     setFollowupError("");
+    setSelectionQuote(null);
+    setFollowupPrefillByUrl({});
     try {
       const localDraft = window.localStorage.getItem(draftKey);
       if (localDraft && localDraft !== serverThought) {
@@ -172,7 +194,15 @@ export default function QuestionStreamPage({
   const displayedThought = optimisticThought ?? savedThought;
   const revisions = exploration.thoughtRevisions || [];
   const thoughtVersion = revisions.length;
-  const comparisons = exploration.answerComparisons || [];
+  const committedComparisons = exploration.answerComparisons || [];
+  const isStreamingComparisons = savingThought || retryingComparisons;
+  // Live progressive SSE comparisons light up answer cards immediately while M4 streams
+  const comparisons =
+    committedComparisons.length > 0
+      ? committedComparisons
+      : isStreamingComparisons
+        ? streamComparisons
+        : [];
   const inlineTries = exploration.inlineTries || [];
   const followupsMap = exploration.discrepancyFollowups || {};
   const completedTryCount = inlineTries.filter((t) => Boolean(t.completedAt)).length;
@@ -216,6 +246,30 @@ export default function QuestionStreamPage({
   function focusTrailAnswer(answerUrl: string) {
     setFocusStopRequest({ answerUrl, seq: ++focusSeqRef.current });
     trailWrapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function handleFilterByRelationFromTrail(rel: AnswerComparison["relation"]) {
+    setAnswerFilter(rel);
+    streamHeaderRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function captureAnswerSelection(answerUrl: string, container: HTMLElement | null) {
+    if (!container || typeof window === "undefined") return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) {
+      setSelectionQuote((cur) => (cur?.answerUrl === answerUrl ? null : cur));
+      return;
+    }
+    const text = sel.toString().replace(/\s+/g, " ").trim();
+    if (text.length < 6 || text.length > 96) {
+      setSelectionQuote((cur) => (cur?.answerUrl === answerUrl ? null : cur));
+      return;
+    }
+    const anchorIn = sel.anchorNode ? container.contains(sel.anchorNode) : false;
+    const focusIn = sel.focusNode ? container.contains(sel.focusNode) : false;
+    if (anchorIn && focusIn) {
+      setSelectionQuote({ answerUrl, quote: text });
+    }
   }
 
   function handleDraftChange(val: string) {
@@ -624,19 +678,26 @@ export default function QuestionStreamPage({
         </div>
       )}
 
-      {/* Stepped Loading Progress while Mountain Trail is preparing right after thought save */}
-      {(savingThought || retryingComparisons) && comparisons.length === 0 && (
+      {/* Live Stepped + Streaming Progress while Mountain Trail is preparing right after thought save */}
+      {isStreamingComparisons && committedComparisons.length === 0 && (
         <section className="js-card js-trail-loading" aria-busy="true">
           <ThinkingSteps
             steps={COMPARE_STEPS}
             avatarSrc="/kanshan/walk.gif"
             avatarAlt="刘看山正在整理山路"
+            activeLabel={
+              streamComparisons.length > 0
+                ? `已实时点亮 ${streamComparisons.length} / ${Math.min(7, exploration.zhihuAnswers.length)} 条回答对照，正在收束山路概览…`
+                : streamStatusLabel
+            }
+            onCancel={onCancelCompare}
+            cancelLabel="停止等待"
           />
         </section>
       )}
 
       {/* D-045 / D-048 / D-051 Dual-Track Interactive Animated 「刘看山进山步道」 */}
-      {displayedThought && comparisons.length > 0 && (
+      {displayedThought && committedComparisons.length > 0 && (
         <div ref={trailWrapRef}>
           <MountainTrailStage
             exploration={exploration}
@@ -658,12 +719,14 @@ export default function QuestionStreamPage({
             onTriggerChushan={handleSummitTriggerChushan}
             onPrefetchChushan={onPrefetchChushan}
             onOpenChallenge={onOpenChallenge}
+            onFilterByRelation={handleFilterByRelationFromTrail}
+            onNotify={onNotify}
           />
         </div>
       )}
 
       {/* Authentic Zhihu Answer Stream (Always Freely Readable, Zero Coercion) */}
-      <div className="js-stream-header">
+      <div ref={streamHeaderRef} className="js-stream-header">
         <h2 className="js-num">
           {exploration.questionUrl ? "知乎回答" : "相关知乎回答"}
           {exploration.zhihuAnswers.length > 0 &&
@@ -808,8 +871,12 @@ export default function QuestionStreamPage({
                   </div>
                 </div>
 
-                <div className="js-answer-text">
-                  {visibleBody.split("\n").map((para, pIdx) => (
+                <div
+                  className="js-answer-text"
+                  onMouseUp={(e) => captureAnswerSelection(ans.url, e.currentTarget)}
+                  onKeyUp={(e) => captureAnswerSelection(ans.url, e.currentTarget)}
+                >
+                  {formatReadableZhihuParagraphs(visibleBody).map((para, pIdx) => (
                     <p key={pIdx} className="js-answer-para">
                       {para}
                     </p>
@@ -829,6 +896,59 @@ export default function QuestionStreamPage({
                     </button>
                   )}
                 </div>
+
+                {/* D-053 Leap 3: Active Reading Text-Selection Inquiry Bar (D-046 zero draft injection!) */}
+                {selectionQuote?.answerUrl === ans.url && (
+                  <div className="js-selection-bar" role="region" aria-label="划词追问操作">
+                    <span className="js-selection-quote">
+                      选中：「{selectionQuote.quote.slice(0, 28)}
+                      {selectionQuote.quote.length > 28 ? "…" : ""}」
+                    </span>
+                    <div className="js-row" style={{ gap: 6 }}>
+                      {displayedThought && (
+                        <button
+                          type="button"
+                          className="js-selection-btn is-primary"
+                          onClick={() => {
+                            const q = selectionQuote.quote.slice(0, 56);
+                            setFollowupPrefillByUrl((prev) => ({
+                              ...prev,
+                              [ans.url]: {
+                                text: `关于「${q}」，这在什么条件下才成立？`,
+                                seq: ++prefillSeqRef.current,
+                              },
+                            }));
+                            setSelectionQuote(null);
+                          }}
+                        >
+                          <IconSpark size={12} />
+                          <span>追问这句</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="js-selection-btn"
+                        onClick={() => {
+                          const q = selectionQuote.quote.slice(0, 64);
+                          setSelectionQuote(null);
+                          focusThoughtEditor(
+                            `回应答主原话：「${q}」—— 你怎么看这个前提？`,
+                          );
+                        }}
+                      >
+                        设为思考参考
+                      </button>
+                      <button
+                        type="button"
+                        className="js-nav-clear-btn"
+                        aria-label="关闭划词工具栏"
+                        onClick={() => setSelectionQuote(null)}
+                      >
+                        <IconClose size={12} />
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {ans.commentSnippets && ans.commentSnippets.length > 0 && (
                   <div className="js-comment-box">
@@ -934,6 +1054,34 @@ export default function QuestionStreamPage({
                       }
                     }}
                     onUpdateMyThought={focusThoughtEditor}
+                  />
+                )}
+
+                {/* D-053 Leap 3: Universal Socratic Follow-up on ANY Answer Card in the Stream */}
+                {!isOpen && displayedThought && (
+                  <DiscrepancyFollowupBox
+                    turns={followupsMap[ans.url] || []}
+                    busy={askingFollowupUrl === ans.url}
+                    error={followupError}
+                    angleTag={cmp?.angleTag}
+                    triggerLabel={
+                      cmp?.angleTag
+                        ? `对「${cmp.angleTag}」追问一句`
+                        : "对这条回答追问一句"
+                    }
+                    prefillRequest={followupPrefillByUrl[ans.url] || null}
+                    onAsk={async (q) => {
+                      setFollowupError("");
+                      try {
+                        await onAskFollowup(ans.url, q);
+                      } catch (err) {
+                        setFollowupError(
+                          err instanceof Error ? err.message : "追问暂未完成，请重试。",
+                        );
+                        throw err;
+                      }
+                    }}
+                    onOpenThoughtEditor={focusThoughtEditor}
                   />
                 )}
               </article>

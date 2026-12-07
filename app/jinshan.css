@@ -3681,3 +3681,485 @@ body {
     align-items: flex-start;
   }
 }
+
+/* =====================================================================
+   D-053 R002 — Five Generational 100x Quality Leaps (Zero Trade-Offs)
+   ===================================================================== */
+
+/* Leap 1: Live SSE Cancel Control */
+.js-cancel-stream-btn {
+  font-size: 12.5px;
+  color: var(--js-muted);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--js-border);
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.js-cancel-stream-btn:hover {
+  color: var(--js-danger);
+  border-color: rgba(220, 38, 38, 0.3);
+  background: #fef2f2;
+}
+
+/* Leap 2: Keyboard shortcut badge & Zero-Cost Post-Commit Counterfactual Explorer */
+.js-kbd-mini {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--js-muted);
+  background: #f5f7fa;
+  border: 1px solid var(--js-border);
+  flex-shrink: 0;
+}
+
+.js-counterfactual-drawer {
+  margin-top: 12px;
+  border-radius: var(--js-radius-sm);
+  border: 1px dashed var(--js-blue-border);
+  background: rgba(244, 248, 255, 0.78);
+  padding: 8px 12px;
+}
+
+.js-counterfactual-summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--js-blue);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.js-counterfactual-summary::-webkit-details-marker {
+  display: none;
+}
+
+.js-counterfactual-summary::before {
+  content: "▸";
+  display: inline-block;
+  font-size: 12px;
+  transition: transform 0.18s ease;
+}
+
+.js-counterfactual-drawer[open] .js-counterfactual-summary::before {
+  transform: rotate(90deg);
+}
+
+.js-counterfactual-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(0, 102, 255, 0.1);
+}
+
+.js-counterfactual-item {
+  background: #ffffff;
+  border: 1px solid var(--js-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.js-counterfactual-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.js-counterfactual-opt {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--js-ink-2);
+}
+
+.js-counterfactual-outcome {
+  font-size: 13.5px;
+  color: var(--js-ink);
+  line-height: 1.5;
+}
+
+.js-counterfactual-exp {
+  margin: 0;
+  font-size: 13px;
+  color: var(--js-ink-2);
+  line-height: 1.6;
+}
+
+/* Leap 3: Active Editorial Reading & Text-Selection Inquiry Bar */
+.js-selection-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--js-radius-sm);
+  background: #f0f6ff;
+  border: 1px solid var(--js-blue-border);
+  animation: jsFadeSlide 0.16s ease;
+}
+
+.js-selection-quote {
+  font-size: 12.5px;
+  color: var(--js-ink-2);
+  line-height: 1.45;
+  max-width: 100%;
+}
+
+.js-selection-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--js-border);
+  background: #ffffff;
+  color: var(--js-ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.js-selection-btn:hover {
+  border-color: var(--js-blue);
+  color: var(--js-blue);
+}
+
+.js-selection-btn.is-primary {
+  background: var(--js-blue);
+  border-color: var(--js-blue);
+  color: #ffffff;
+}
+
+.js-selection-btn.is-primary:hover {
+  background: var(--js-blue-hover);
+  color: #ffffff;
+}
+
+/* Leap 4: Directional Liu Kanshan Flip, Waypoint Hover Bar, Interactive Spectrum, Dawn Motes & Lineage Arc Legend */
+.js-trail-walker.is-facing-left img {
+  transform: scaleX(-1);
+}
+
+.js-trail-hover-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(0, 102, 255, 0.16);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+  font-size: 12.5px;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.js-trail-hover-author {
+  font-weight: 600;
+  color: var(--js-ink);
+  flex-shrink: 0;
+}
+
+.js-trail-hover-line {
+  color: var(--js-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.js-spectrum-btn {
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.js-spectrum-btn:hover {
+  transform: translateY(-1px);
+  border-color: currentColor;
+  box-shadow: 0 2px 8px rgba(0, 102, 255, 0.12);
+}
+
+@keyframes jsDawnFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.js-dawn-motes {
+  animation: jsDawnFloat 4.2s ease-in-out infinite;
+}
+
+.js-fp-leg-arc {
+  width: 16px;
+  height: 0;
+  border-top: 2px dashed #d98a1a;
+  display: inline-block;
+}
+
+/* Leap 5: Home Resume Strip & Global Cmd+K Command Palette */
+.js-resume-strip {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border: 1px solid var(--js-blue-border);
+  background: linear-gradient(90deg, #f3f8ff 0%, #ffffff 78%);
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.js-resume-strip:hover {
+  border-color: var(--js-blue);
+  box-shadow: 0 4px 14px rgba(0, 102, 255, 0.08);
+  transform: translateY(-1px);
+}
+
+.js-resume-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--js-blue);
+  background: rgba(0, 102, 255, 0.1);
+  border-radius: 999px;
+  padding: 3px 9px;
+  flex-shrink: 0;
+}
+
+.js-resume-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--js-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.js-resume-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--js-blue);
+  flex-shrink: 0;
+}
+
+.js-cmd-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--js-border);
+  background: #f7f9fc;
+  color: var(--js-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.js-cmd-trigger:hover {
+  border-color: var(--js-blue);
+  color: var(--js-blue);
+  background: var(--js-blue-soft);
+}
+
+.js-cmd-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(15, 23, 42, 0.38);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 24px;
+}
+
+.js-cmd-dialog {
+  width: 100%;
+  max-width: 560px;
+  background: #ffffff;
+  border-radius: 14px;
+  border: 1px solid var(--js-border);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.js-cmd-search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--js-border);
+  color: var(--js-muted);
+}
+
+.js-cmd-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 15px;
+  color: var(--js-ink);
+  font-family: inherit;
+}
+
+.js-cmd-list {
+  max-height: 54vh;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.js-cmd-item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.js-cmd-item.is-active {
+  background: var(--js-blue-soft);
+}
+
+.js-cmd-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #f3f6fb;
+  color: var(--js-blue);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.js-cmd-item.is-active .js-cmd-icon {
+  background: #ffffff;
+}
+
+.js-cmd-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.js-cmd-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--js-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.js-cmd-sub {
+  font-size: 12.5px;
+  color: var(--js-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.js-cmd-empty {
+  margin: 0;
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--js-muted);
+}
+
+.js-cmd-footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--js-border);
+  background: #fafbfd;
+  font-size: 12px;
+  color: var(--js-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js-dawn-motes {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .js-kbd-mini,
+  .js-cmd-trigger {
+    display: none;
+  }
+  .js-resume-strip {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .js-resume-badge {
+    font-size: 11.5px;
+    padding: 2px 7px;
+  }
+  .js-cmd-backdrop {
+    padding: 8vh 12px 16px;
+  }
+}

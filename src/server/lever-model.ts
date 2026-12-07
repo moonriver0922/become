@@ -4,6 +4,7 @@ import { z } from "zod";
 import { zodResponseFormat, zodTextFormat } from "openai/helpers/zod";
 import {
   afterReviewSchema,
+  answerComparisonItemSchema,
   answerComparisonsOutputSchema,
   answerablePickSchema,
   attemptReviewSchema,
@@ -146,6 +147,11 @@ Strict rules (D-051 / D-053):
 - reflectionQuestion: optional 1 short calm question (<= 48 chars, ending with ？) turning the insight back to the user's own judgment, or null.
 - NEVER write a Zhihu answer or ready-made replacement paragraph for the user to copy.`;
 
+export type CompareThoughtStreamCallbacks = {
+  onPhase?: (phase: "thinking" | "comparing", receivedChars: number) => void;
+  onComparison?: (comparison: AnswerComparison) => void;
+};
+
 export interface LeverModelGateway {
   answerDiscrepancyFollowup?(
     input: {
@@ -182,6 +188,18 @@ export interface LeverModelGateway {
       answers: ZhihuAnswerSnippet[];
       maxSpotlights?: number;
     },
+    signal?: AbortSignal,
+  ): Promise<CompareThoughtResult>;
+
+  compareThoughtStream?(
+    input: {
+      questionTitle: string;
+      questionDetail?: string | null;
+      userThought: string;
+      answers: ZhihuAnswerSnippet[];
+      maxSpotlights?: number;
+    },
+    callbacks: CompareThoughtStreamCallbacks,
     signal?: AbortSignal,
   ): Promise<CompareThoughtResult>;
 
@@ -358,6 +376,94 @@ export function extractJsonPayload(raw: string): unknown {
   throw new ProviderOutputError();
 }
 
+/**
+ * D-053 Leap 1: Pure incremental JSON array object extractor for live SSE
+ * streaming from `minimax/minimax-m4` (or OpenAI). Skips `<think>...</think>`
+ * blocks, ignores unclosed `<think>` reasoning prefixes, tracks JSON string /
+ * escape / nested brace depth accurately, and yields each completed object
+ * inside `"<arrayKey>": [ ... ]` as soon as its closing `}` arrives.
+ */
+export function extractStreamedArrayObjects(
+  rawText: string,
+  arrayKey: string,
+): Record<string, unknown>[] {
+  if (!rawText) return [];
+  const withoutBom = rawText.replace(/^\uFEFF/, "");
+  const withoutCompleteThink = withoutBom.replace(/<think>[\s\S]*?<\/think>/gi, "");
+  // Wait while still inside an unclosed <think> reasoning block
+  if (/<think>/i.test(withoutCompleteThink)) return [];
+
+  const escapedKey = arrayKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const keyMatch = new RegExp(`"${escapedKey}"\\s*:\\s*\\[`).exec(
+    withoutCompleteThink,
+  );
+  if (!keyMatch) return [];
+
+  const startIdx = keyMatch.index + keyMatch[0].length;
+  const results: Record<string, unknown>[] = [];
+  let inString = false;
+  let escaped = false;
+  let braceDepth = 0;
+  let arrayDepth = 1;
+  let objStart = -1;
+
+  for (let i = startIdx; i < withoutCompleteThink.length; i++) {
+    const ch = withoutCompleteThink[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+      continue;
+    }
+
+    if (ch === "{") {
+      if (arrayDepth === 1 && braceDepth === 0) {
+        objStart = i;
+      }
+      braceDepth++;
+      continue;
+    }
+
+    if (ch === "}") {
+      if (braceDepth > 0) {
+        braceDepth--;
+        if (arrayDepth === 1 && braceDepth === 0 && objStart >= 0) {
+          const slice = withoutCompleteThink.slice(objStart, i + 1);
+          try {
+            const parsed = extractJsonPayload(slice);
+            const rec = asRecord(parsed);
+            if (rec) results.push(rec);
+          } catch {
+            // Skip malformed partial chunk; full final parse will reconcile
+          }
+          objStart = -1;
+        }
+      }
+      continue;
+    }
+
+    if (braceDepth === 0) {
+      if (ch === "[") {
+        arrayDepth++;
+      } else if (ch === "]") {
+        arrayDepth--;
+        if (arrayDepth <= 0) break;
+      }
+    }
+  }
+
+  return results;
+}
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -423,6 +529,22 @@ export function normalizeOpenRouterPayload(
 ): unknown {
   const obj = asRecord(raw);
   if (!obj) return raw;
+
+  if (stage === "compare_thought_item") {
+    const isSpot = Boolean(obj.spotlight);
+    return {
+      answerUrl: obj.answerUrl,
+      relation: obj.relation,
+      angleTag: trimDisplayString(obj.angleTag, 18),
+      answerDigest: trimDisplayString(obj.answerDigest, 110),
+      line: trimDisplayString(obj.line, 80),
+      spotlight: isSpot,
+      tensionQuestion: isSpot
+        ? trimNullableString(obj.tensionQuestion, 76)
+        : null,
+      trailCue: trimDisplayString(obj.trailCue, 52),
+    };
+  }
 
   if (stage === "compare_thought") {
     const rawCmp = Array.isArray(obj.comparisons) ? obj.comparisons : obj.comparisons;
@@ -794,6 +916,26 @@ async function runLeverStructured<T extends z.ZodType>(
   return schema.parse(response.output_parsed);
 }
 
+function sanitizeCompareThoughtResult(
+  raw: CompareThoughtResult,
+): CompareThoughtResult {
+  return {
+    comparisons: raw.comparisons.map((c) => ({
+      ...c,
+      answerDigest: sanitizeAiProse(c.answerDigest),
+      line: sanitizeAiProse(c.line),
+      trailCue: sanitizeAiProse(c.trailCue),
+      tensionQuestion: c.tensionQuestion
+        ? sanitizeAiProse(c.tensionQuestion)
+        : null,
+    })),
+    synthesis: {
+      ...raw.synthesis,
+      synthesisLine: sanitizeAiProse(raw.synthesis.synthesisLine),
+    },
+  };
+}
+
 export function createOpenAILeverGateway(
   env: Env = process.env,
   fetcher?: typeof fetch,
@@ -850,21 +992,253 @@ Strict rules:
         signal,
         fetcher,
       );
-      return {
-        comparisons: raw.comparisons.map((c) => ({
-          ...c,
-          answerDigest: sanitizeAiProse(c.answerDigest),
-          line: sanitizeAiProse(c.line),
-          trailCue: sanitizeAiProse(c.trailCue),
-          tensionQuestion: c.tensionQuestion
-            ? sanitizeAiProse(c.tensionQuestion)
-            : null,
-        })),
-        synthesis: {
-          ...raw.synthesis,
-          synthesisLine: sanitizeAiProse(raw.synthesis.synthesisLine),
-        },
+      return sanitizeCompareThoughtResult(raw);
+    },
+    async compareThoughtStream(input, callbacks, signal) {
+      const c = modelConfig(env);
+      const deadline = AbortSignal.timeout(c.timeoutMs);
+      const combined = signal ? AbortSignal.any([signal, deadline]) : deadline;
+
+      const allowedUrls = new Set(input.answers.map((a) => a.url.trim()));
+      const emittedUrls = new Set<string>();
+      const maxSpots = Math.max(0, input.maxSpotlights ?? 2);
+      let emittedSpots = 0;
+
+      const emitCompletedItems = (buffer: string) => {
+        const items = extractStreamedArrayObjects(buffer, "comparisons");
+        for (const rawItem of items) {
+          const normalized = normalizeOpenRouterPayload(
+            "compare_thought_item",
+            rawItem,
+          );
+          const parsed = answerComparisonItemSchema.safeParse(normalized);
+          if (!parsed.success) continue;
+          const url = parsed.data.answerUrl.trim();
+          if (!allowedUrls.has(url) || emittedUrls.has(url)) continue;
+          emittedUrls.add(url);
+          const isSpot = parsed.data.spotlight && emittedSpots < maxSpots;
+          if (isSpot) emittedSpots++;
+          const sanitized: AnswerComparison = {
+            ...parsed.data,
+            answerUrl: url,
+            spotlight: isSpot,
+            answerDigest: sanitizeAiProse(parsed.data.answerDigest),
+            line: sanitizeAiProse(parsed.data.line),
+            trailCue: sanitizeAiProse(parsed.data.trailCue),
+            tensionQuestion:
+              isSpot && parsed.data.tensionQuestion
+                ? sanitizeAiProse(parsed.data.tensionQuestion)
+                : null,
+          };
+          callbacks.onComparison?.(sanitized);
+        }
       };
+
+      if (isOpenRouterEnabled(env)) {
+        const baseURL = (
+          env.OPENROUTER_BASE_URL?.trim() || "https://openrouter.ai/api/v1"
+        ).replace(/\/+$/, "");
+        const model = env.OPENROUTER_MODEL?.trim() || DEFAULT_OPENROUTER_MODEL;
+        const siteUrl =
+          env.OPENROUTER_SITE_URL?.trim() || "https://become.jinshan.app";
+        const client = getOpenRouterClient(
+          env.OPENROUTER_API_KEY!.trim(),
+          baseURL,
+          c.timeoutMs,
+          siteUrl,
+          fetcher,
+        );
+
+        const rf = zodResponseFormat(
+          answerComparisonsOutputSchema,
+          "jinshan_compare_thought",
+        );
+        const compactSchemaJson = JSON.stringify(
+          compactJsonSchemaNode(rf.json_schema.schema),
+        );
+        const systemContent = `${LEVER_SYSTEM_POLICY}\n\nSTAGE: compare_thought\n${COMPARE_INSTRUCTION}\n\nReturn ONLY a single valid JSON object strictly matching the required schema (no markdown fences, no commentary).`;
+        const userContent = JSON.stringify(input);
+        const isMiniMaxM4 = /^minimax\/minimax-m4\b/i.test(model);
+        const preferredEffort =
+          env.OPENROUTER_REASONING_EFFORT?.trim() ||
+          (isMiniMaxM4 ? "low" : "minimal");
+
+        const openStream = async (useStrictSchema: boolean, effort: string) => {
+          const schemaHint = useStrictSchema
+            ? ""
+            : `\n\nJSON Schema (strict):\n${compactSchemaJson}`;
+          const body = {
+            model,
+            stream: true,
+            max_tokens: Math.max(c.maxOutputTokens, 4096),
+            temperature: 0.4,
+            reasoning: { effort },
+            provider: { sort: "latency", allow_fallbacks: true },
+            messages: [
+              { role: "system" as const, content: systemContent + schemaHint },
+              { role: "user" as const, content: userContent },
+            ],
+            response_format: useStrictSchema
+              ? rf
+              : ({ type: "json_object" } as const),
+          };
+          return client.chat.completions
+            .create(
+              body as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming,
+              { signal: combined },
+            )
+            .catch((error: unknown) => {
+              if (deadline.aborted && !signal?.aborted) {
+                throw new OpenAI.APIConnectionTimeoutError();
+              }
+              throw error;
+            });
+        };
+
+        let stream;
+        if (isMiniMaxM4) {
+          try {
+            stream = await openStream(false, preferredEffort);
+          } catch (err) {
+            const status = (err as { status?: number })?.status;
+            if ((status === 400 || status === 422) && preferredEffort !== "low") {
+              stream = await openStream(false, "low");
+            } else {
+              throw err;
+            }
+          }
+        } else {
+          try {
+            stream = await openStream(true, preferredEffort);
+          } catch (err) {
+            const status = (err as { status?: number })?.status;
+            if (status === 400 || status === 422) {
+              stream = await openStream(false, "low");
+            } else {
+              throw err;
+            }
+          }
+        }
+
+        let contentBuffer = "";
+        let reasoningChars = 0;
+        let lastPhaseReport = 0;
+        try {
+          for await (const chunk of stream) {
+            const delta = chunk.choices?.[0]?.delta as
+              | {
+                  content?: string | null;
+                  reasoning?: string | null;
+                  reasoning_content?: string | null;
+                }
+              | undefined;
+            if (!delta) continue;
+            const reasoningChunk = delta.reasoning || delta.reasoning_content || "";
+            if (reasoningChunk) {
+              reasoningChars += reasoningChunk.length;
+              const nowMs = Date.now();
+              if (nowMs - lastPhaseReport >= 250) {
+                lastPhaseReport = nowMs;
+                callbacks.onPhase?.("thinking", reasoningChars);
+              }
+            }
+            if (delta.content) {
+              contentBuffer += delta.content;
+              const inThink =
+                /<think>/i.test(contentBuffer) && !/<\/think>/i.test(contentBuffer);
+              const nowMs = Date.now();
+              if (nowMs - lastPhaseReport >= 220) {
+                lastPhaseReport = nowMs;
+                callbacks.onPhase?.(
+                  inThink ? "thinking" : "comparing",
+                  inThink ? contentBuffer.length : contentBuffer.length,
+                );
+              }
+              if (delta.content.includes("}")) {
+                emitCompletedItems(contentBuffer);
+              }
+            }
+          }
+        } catch (error) {
+          if (deadline.aborted && !signal?.aborted) {
+            throw new OpenAI.APIConnectionTimeoutError();
+          }
+          throw error;
+        }
+
+        if (!contentBuffer.trim()) {
+          throw new ProviderOutputError();
+        }
+        emitCompletedItems(contentBuffer);
+        const parsed = extractJsonPayload(contentBuffer);
+        const normalized = normalizeOpenRouterPayload("compare_thought", parsed);
+        const validated = answerComparisonsOutputSchema.parse(normalized);
+        return sanitizeCompareThoughtResult(validated);
+      }
+
+      // OpenAI Responses streaming path
+      const effort = c.effort;
+      const stream = modelClient(env, fetcher).responses.stream(
+        {
+          model: c.model,
+          ...(effort === "auto"
+            ? {}
+            : {
+                reasoning: {
+                  effort: effort as "none" | "low" | "medium" | "high" | "xhigh",
+                },
+              }),
+          store: false,
+          max_output_tokens: c.maxOutputTokens,
+          input: [
+            {
+              role: "system",
+              content: `${LEVER_SYSTEM_POLICY}\n\nSTAGE: compare_thought\n${COMPARE_INSTRUCTION}`,
+            },
+            {
+              role: "user",
+              content: JSON.stringify(input),
+            },
+          ],
+          text: {
+            format: zodTextFormat(
+              answerComparisonsOutputSchema,
+              "jinshan_compare_thought",
+            ),
+          },
+        },
+        { signal: combined },
+      );
+
+      let contentBuffer = "";
+      let lastPhaseReport = 0;
+      stream.on("response.output_text.delta", (ev: { delta?: string }) => {
+        const piece = ev.delta || "";
+        if (!piece) return;
+        contentBuffer += piece;
+        const nowMs = Date.now();
+        if (nowMs - lastPhaseReport >= 220) {
+          lastPhaseReport = nowMs;
+          callbacks.onPhase?.("comparing", contentBuffer.length);
+        }
+        if (piece.includes("}")) {
+          emitCompletedItems(contentBuffer);
+        }
+      });
+
+      const response = await stream.finalResponse().catch((error: unknown) => {
+        if (deadline.aborted && !signal?.aborted) {
+          throw new OpenAI.APIConnectionTimeoutError();
+        }
+        throw error;
+      });
+      if (response.status !== "completed" || !response.output_parsed) {
+        throw new ProviderOutputError();
+      }
+      const validated = answerComparisonsOutputSchema.parse(
+        response.output_parsed,
+      );
+      return sanitizeCompareThoughtResult(validated);
     },
     async designInlineTry(input, signal) {
       const wrapped = z.object({ item: inlineTryDesignSchema }).strict();

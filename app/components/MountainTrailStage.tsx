@@ -13,12 +13,14 @@ import {
   type LeverExploration,
   type ZhihuAnswerSnippet,
 } from "../../src/domain/lever";
+import { downloadThinkingCardPng } from "../../src/client/share-card";
 import DiscrepancyFollowupBox from "./DiscrepancyFollowupBox";
 import {
   IconArrowLeft,
   IconArrowRight,
   IconCheck,
   IconExternal,
+  IconImage,
 } from "./Icons";
 import InlineTryBox from "./InlineTryBox";
 import ThinkingSteps from "./ThinkingSteps";
@@ -70,6 +72,8 @@ type Props = {
   onTriggerChushan: (refresh?: boolean) => Promise<void>;
   onPrefetchChushan?: () => void;
   onOpenChallenge: (candidate: AnswerableCandidate) => void;
+  onFilterByRelation?: (relation: AnswerComparison["relation"]) => void;
+  onNotify?: (message: string) => void;
 };
 
 const CHUSHAN_SEARCH_STEPS = [
@@ -142,6 +146,8 @@ export default function MountainTrailStage({
   onTriggerChushan,
   onPrefetchChushan,
   onOpenChallenge,
+  onFilterByRelation,
+  onNotify,
 }: Props) {
   const comparisons = exploration.answerComparisons || [];
   const inlineTries = exploration.inlineTries || [];
@@ -200,6 +206,11 @@ export default function MountainTrailStage({
   const [activeStopId, setActiveStopId] = useState<string>("start");
   const [visitedIds, setVisitedIds] = useState<string[]>(["start"]);
   const [isWalking, setIsWalking] = useState(false);
+  const [walkDirection, setWalkDirection] = useState<"forward" | "backward">(
+    "forward",
+  );
+  const [hoveredStopId, setHoveredStopId] = useState<string | null>(null);
+  const [savingCard, setSavingCard] = useState(false);
   const [stageTryOpenUrl, setStageTryOpenUrl] = useState<string | null>(null);
   const [localTryError, setLocalTryError] = useState("");
   const [followupError, setFollowupError] = useState("");
@@ -219,8 +230,13 @@ export default function MountainTrailStage({
   // Sync Liu Kanshan position when user clicks "在步道上查看" from an answer card below
   useEffect(() => {
     if (!focusStopRequest) return;
-    const target = stops.find((s) => s.id === focusStopRequest.answerUrl);
-    if (!target) return;
+    const targetIdx = stops.findIndex((s) => s.id === focusStopRequest.answerUrl);
+    if (targetIdx < 0) return;
+    const target = stops[targetIdx];
+    const currentIdx = stops.findIndex((s) => s.id === activeStopId);
+    if (currentIdx >= 0 && targetIdx !== currentIdx) {
+      setWalkDirection(targetIdx < currentIdx ? "backward" : "forward");
+    }
     setActiveStopId(target.id);
     setVisitedIds((prev) => (prev.includes(target.id) ? prev : [...prev, target.id]));
     setIsWalking(true);
@@ -385,7 +401,9 @@ export default function MountainTrailStage({
     const clamped = Math.max(0, Math.min(stops.length - 1, nextIdx));
     const target = stops[clamped];
     if (!target || target.id === activeStop.id) return;
+    setWalkDirection(clamped < stepIdx ? "backward" : "forward");
     setActiveStopId(target.id);
+    setHoveredStopId(null);
     setLocalTryError("");
     setVisitedIds((prev) =>
       prev.includes(target.id) ? prev : [...prev, target.id],
@@ -522,12 +540,28 @@ export default function MountainTrailStage({
 
   const spriteLeftPct = (activeStop.x / 720) * 100;
   const spriteTopPct = (activeStop.y / 224) * 100;
+  const hoveredStop = hoveredStopId
+    ? stops.find((s) => s.id === hoveredStopId) || null
+    : null;
   const firstUnverifiedSpotlightIdx = stops.findIndex(
     (s) =>
       s.kind === "answer" &&
       s.comparison.spotlight &&
       !triedUrls.has(s.answer.url),
   );
+
+  async function handleSaveThinkingCard() {
+    if (savingCard) return;
+    setSavingCard(true);
+    try {
+      await downloadThinkingCardPng(exploration);
+      onNotify?.("已保存 2× 高清进山思考长图");
+    } catch {
+      onNotify?.("生成思考长图暂未完成，请重试");
+    } finally {
+      setSavingCard(false);
+    }
+  }
 
   return (
     <section
@@ -580,6 +614,7 @@ export default function MountainTrailStage({
       {/* Layered Ink-Wash (Shanshui) SVG Landscape + Pointer-Captured Swipe Surface */}
       <div
         className={`js-trail-canvas ${isBrightSummit ? "is-bright" : ""}`}
+        onMouseLeave={() => setHoveredStopId(null)}
         onPointerDown={handleCanvasPointerDown}
         onPointerMove={handleCanvasPointerMove}
         onPointerUp={(e) => finishCanvasGesture(e, false)}
@@ -651,6 +686,17 @@ export default function MountainTrailStage({
             <polygon points="646,48 720,0 720,38" fill="#FFE8A6" />
             <polygon points="646,48 455,48 475,20" fill="#FFE8A6" opacity="0.55" />
           </g>
+
+          {/* Subtle Golden Dawn Dust Motes (bright summit celebration) */}
+          {isBrightSummit && (
+            <g className="js-dawn-motes" aria-hidden="true">
+              <circle cx="584" cy="46" r="2.2" fill="#FFD36B" opacity="0.82" />
+              <circle cx="614" cy="30" r="1.7" fill="#FFF0B8" opacity="0.9" />
+              <circle cx="678" cy="36" r="2" fill="#FFD36B" opacity="0.78" />
+              <circle cx="630" cy="76" r="1.6" fill="#FFE496" opacity="0.72" />
+              <circle cx="688" cy="64" r="1.9" fill="#FFF2BF" opacity="0.8" />
+            </g>
+          )}
 
           {/* Sun Disc */}
           <circle
@@ -753,6 +799,9 @@ export default function MountainTrailStage({
               aria-current={isActive ? "step" : undefined}
               aria-label={`跳到${stop.label}`}
               title={stop.label}
+              onMouseEnter={() => setHoveredStopId(stop.id)}
+              onFocus={() => setHoveredStopId(stop.id)}
+              onBlur={() => setHoveredStopId((cur) => (cur === stop.id ? null : cur))}
               onClick={() => goToStep(idx)}
             >
               <span className="js-trail-dot">
@@ -766,9 +815,16 @@ export default function MountainTrailStage({
           );
         })}
 
-        {/* Animated 4-State Official Liu Kanshan Walking Sprite with Rubber-Band Nudge */}
+        {/* Animated 4-State Official Liu Kanshan Walking Sprite with Directional Flip & Rubber-Band Nudge */}
         <div
-          className={`js-trail-walker ${isWalking ? "is-walking" : ""} ${isBrightSummit ? "is-celebrating" : ""}`}
+          className={[
+            "js-trail-walker",
+            isWalking ? "is-walking" : "",
+            isBrightSummit ? "is-celebrating" : "",
+            walkDirection === "backward" && !isBrightSummit ? "is-facing-left" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
           style={{
             left: `calc(${spriteLeftPct}% + ${dragNudgePx}px)`,
             top: `${spriteTopPct}%`,
@@ -777,6 +833,33 @@ export default function MountainTrailStage({
         >
           <img src={kanshanSprite} alt={kanshanAlt} />
         </div>
+
+        {/* Glassmorphic Waypoint Hover Preview Bar */}
+        {hoveredStop && hoveredStop.id !== activeStop.id && (
+          <div className="js-trail-hover-bar" role="status">
+            {hoveredStop.kind === "answer" ? (
+              <>
+                <span className={`js-compare-badge is-${hoveredStop.comparison.relation}`}>
+                  {relationLabel(hoveredStop.comparison.relation)}
+                </span>
+                <span className="js-trail-hover-author">
+                  {hoveredStop.answer.authorName || "知乎答主"}
+                </span>
+                <span className="js-trail-hover-line">
+                  {hoveredStop.comparison.line}
+                </span>
+              </>
+            ) : hoveredStop.kind === "start" ? (
+              <span className="js-trail-hover-line">回到起点 · 查看全部观点对照概览</span>
+            ) : (
+              <span className="js-trail-hover-line">
+                {honesty.hasGenuineCognitiveShift
+                  ? "出山 · 查看想法演进与相通新问题"
+                  : "出山路口 · 试一处分歧或修订想法后点亮"}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Contextual Story Dock Beneath the Mountain */}
@@ -816,7 +899,7 @@ export default function MountainTrailStage({
                 </div>
               )}
 
-            {/* Cognitive Landscape Breakdown Bar */}
+            {/* Interactive Cognitive Landscape Breakdown Bar */}
             {comparisons.length >= 2 && (
               <div className="js-spectrum-row js-num" aria-label="社区观点分布">
                 <span className="js-vision-label">观点分布</span>
@@ -829,11 +912,23 @@ export default function MountainTrailStage({
                   ] as const
                 )
                   .filter(([key]) => relationCounts[key] > 0)
-                  .map(([key, label]) => (
-                    <span key={key} className={`js-spectrum-chip is-${key}`}>
-                      {label} {relationCounts[key]}
-                    </span>
-                  ))}
+                  .map(([key, label]) =>
+                    onFilterByRelation ? (
+                      <button
+                        key={key}
+                        type="button"
+                        className={`js-spectrum-chip js-spectrum-btn is-${key}`}
+                        title={`只看「${label}」的回答`}
+                        onClick={() => onFilterByRelation(key)}
+                      >
+                        {label} {relationCounts[key]}
+                      </button>
+                    ) : (
+                      <span key={key} className={`js-spectrum-chip is-${key}`}>
+                        {label} {relationCounts[key]}
+                      </span>
+                    ),
+                  )}
               </div>
             )}
 
@@ -1253,6 +1348,15 @@ export default function MountainTrailStage({
                     onClick={() => onOpenThoughtEditor(null)}
                   >
                     修改我的想法 ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="js-btn js-btn-secondary"
+                    disabled={savingCard}
+                    onClick={() => void handleSaveThinkingCard()}
+                  >
+                    <IconImage size={14} />
+                    <span>{savingCard ? "正在生成长图……" : "保存思考长图"}</span>
                   </button>
                   <button
                     type="button"

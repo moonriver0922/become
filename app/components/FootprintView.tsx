@@ -6,6 +6,7 @@ import {
   latestThoughtText,
   type LeverExploration,
 } from "../../src/domain/lever";
+import { downloadThinkingCardPng } from "../../src/client/share-card";
 import {
   formatAllExplorationsMarkdown,
   formatExplorationMarkdown,
@@ -14,6 +15,7 @@ import {
   IconArrowLeft,
   IconCopy,
   IconExternal,
+  IconImage,
   IconSearch,
 } from "./Icons";
 import ThoughtDiffView from "./ThoughtDiffView";
@@ -101,6 +103,7 @@ export default function FootprintView({
   const [stageFilter, setStageFilter] = useState<StageFilter>("all");
   const [keyword, setKeyword] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [savingCardId, setSavingCardId] = useState<string | null>(null);
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
 
   const byId = useMemo(
@@ -117,6 +120,13 @@ export default function FootprintView({
     (n, e) => n + e.independentAttempts.length,
     0,
   );
+  const totalRevisions = explorations.reduce(
+    (n, e) => n + Math.max(0, (e.thoughtRevisions || []).length - 1),
+    0,
+  );
+  const linkedChainCount = explorations.filter(
+    (e) => Boolean(e.parentId && byId.has(e.parentId)),
+  ).length;
 
   const stageCounts = useMemo(() => {
     const counts: Record<MountainStage, number> = {
@@ -172,6 +182,24 @@ export default function FootprintView({
     peaks.find((p) => p.exp.id === hoveredPeakId) || null;
   const trailPathD = buildSmoothCurve(peaks);
 
+  // D-053 Leap 4: Visual cross-mountain parent -> child lineage arcs in the Footprint skyline
+  const lineageArcs = useMemo(() => {
+    const peakById = new Map(peaks.map((p) => [p.exp.id, p]));
+    const arcs: Array<{ key: string; d: string }> = [];
+    for (const pk of peaks) {
+      if (!pk.exp.parentId) continue;
+      const parent = peakById.get(pk.exp.parentId);
+      if (!parent) continue;
+      const midX = Math.round((parent.x + pk.x) / 2);
+      const archY = Math.max(22, Math.min(parent.y, pk.y) - 34);
+      arcs.push({
+        key: `${parent.exp.id}->${pk.exp.id}`,
+        d: `M ${parent.x} ${parent.y} Q ${midX} ${archY} ${pk.x} ${pk.y}`,
+      });
+    }
+    return arcs;
+  }, [peaks]);
+
   function scrollToFootprint(id: string) {
     setStageFilter("all");
     setKeyword("");
@@ -213,6 +241,19 @@ export default function FootprintView({
       }, 2000);
     } catch {
       setCopiedId(null);
+    }
+  }
+
+  async function handleSaveCard(exp: LeverExploration) {
+    if (savingCardId) return;
+    setSavingCardId(exp.id);
+    try {
+      await downloadThinkingCardPng(exp);
+      onNotify?.("已保存 2× 高清进山思考长图");
+    } catch {
+      onNotify?.("生成长图暂未完成，请重试");
+    } finally {
+      setSavingCardId((cur) => (cur === exp.id ? null : cur));
     }
   }
 
@@ -271,6 +312,12 @@ export default function FootprintView({
               <i className="js-fp-leg-dot is-chushan" />
               出山
             </span>
+            {lineageArcs.length > 0 && (
+              <span className="js-fp-leg-item">
+                <i className="js-fp-leg-arc" />
+                出山延伸
+              </span>
+            )}
           </div>
         </div>
 
@@ -353,6 +400,21 @@ export default function FootprintView({
                 opacity="0.85"
               />
             )}
+
+            {/* Cross-Mountain Parent -> Child Lineage Arcs */}
+            {lineageArcs.map((arc) => (
+              <path
+                key={arc.key}
+                d={arc.d}
+                fill="none"
+                stroke="#D98A1A"
+                strokeWidth="2.1"
+                strokeDasharray="4 4"
+                strokeLinecap="round"
+                opacity="0.78"
+                className="js-fp-lineage-arc"
+              />
+            ))}
           </svg>
 
           {/* Interactive Peak Waypoints with Anti-Collision Staggered Labels */}
@@ -421,7 +483,9 @@ export default function FootprintView({
         <div className="js-stat-grid js-num">
           <div className="js-stat-tile">
             <span className="js-stat-num">{withThought}</span>
-            <span className="js-stat-label">份个人想法</span>
+            <span className="js-stat-label">
+              份个人想法{totalRevisions > 0 ? ` · 修订 ${totalRevisions}` : ""}
+            </span>
           </div>
           <div className="js-stat-tile">
             <span className="js-stat-num">{totalTries}</span>
@@ -429,7 +493,9 @@ export default function FootprintView({
           </div>
           <div className="js-stat-tile">
             <span className="js-stat-num">{totalAttempts}</span>
-            <span className="js-stat-label">次出山试答</span>
+            <span className="js-stat-label">
+              次出山试答{linkedChainCount > 0 ? ` · 延伸 ${linkedChainCount}` : ""}
+            </span>
           </div>
         </div>
       </section>
@@ -632,6 +698,17 @@ export default function FootprintView({
                       <IconCopy size={13} />
                       <span>
                         {copiedId === exp.id ? "已复制笔记" : "复制思考笔记"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="js-text-btn"
+                      disabled={savingCardId === exp.id}
+                      onClick={() => void handleSaveCard(exp)}
+                    >
+                      <IconImage size={13} />
+                      <span>
+                        {savingCardId === exp.id ? "生成中…" : "保存长图"}
                       </span>
                     </button>
                     {exp.questionUrl && (

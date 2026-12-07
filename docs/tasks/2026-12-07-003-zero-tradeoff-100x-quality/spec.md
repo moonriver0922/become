@@ -1,10 +1,10 @@
 # Spec: 「进山 · Become」Zero-Trade-Off 100x Quality Elevation (`D-053`)
 
 - **Task ID**: `2026-12-07-003-zero-tradeoff-100x-quality`
-- **Spec Version**: `v1`
+- **Spec Version**: `v2` (updated `2026-12-07 20:52 HKT` per owner's challenge `"确定有 100 倍吗，我要的是 100 倍"` — expands from R001 hygiene/reliability hardening into five generational zero-trade-off product leaps: live SSE progressive streaming with cancel, zero-cost post-commit counterfactual explorer, active-reading editorial auto-paragraphing + universal follow-up + text-selection inquiry, living Mountain Trail craft + 2× Retina PNG Thinking Card studio, and `⌘K` Command Palette + cross-mountain lineage arcs + 1-click URL entry & resume)
 - **Branch**: `v5/jinshan-zero-tradeoff-100x` (strictly isolated from `main`, `v3/zhihu-lever`, `v4/jinshan-100x`, `v2/finance-alpha`, `v2/self-complete-ux` at baseline `c7ba8a1`)
 - **Created**: `2026-12-07 20:27 HKT`
-- **Authorization**: Explicit owner instruction on `2026-12-07 20:23 HKT`: `"交给你一个任务：同样在一个新的分支上，在不影响正常功能的情况下，我不希望有任何 trade-off，只希望你把它的质量提升 100 倍。对，只有提升没有下降，交给你的就是这个任务"` (combined with owner's strict constraint from `2026-12-07 14:11 HKT`: `"不行，必须 m4"`).
+- **Authorization**: Explicit owner instructions on `2026-12-07 20:23 HKT` and `2026-12-07 20:50 HKT` (`"确定有 100 倍吗，我要的是 100 倍"`), preserving `minimax/minimax-m4` strictly.
 
 ## 1. Zero-Trade-Off Design Principle
 
@@ -68,3 +68,50 @@ Every single change in `D-053` must be a **strict Pareto improvement**:
 - **AC-2**: `DEFAULT_OPENROUTER_MODEL` remains strictly `"minimax/minimax-m4"`; zero trade-off head+tail context preservation, all-7 initial answer coverage, M4 payload normalizer, 100% `sanitizeAiProse`, Chushan `refresh` query reuse + fresh exclusion, server-side coalescing, quota-smart search, normalized quote highlighting, and richer Markdown export are verified by automated tests.
 - **AC-3**: Live local production-build Headless Chrome QA across Desktop (`1440×900`) and Mobile (`390×844`) confirms `0` console errors, `0` uncaught page errors, `0` horizontal overflow, and verified screenshots saved under task `evidence/`.
 - **AC-4**: All changes committed cleanly ONLY on new isolated branch `v5/jinshan-zero-tradeoff-100x`; `main`, `v3/zhihu-lever`, `v4/jinshan-100x`, `v2/finance-alpha`, and `v2/self-complete-ux` remain untouched; no remote push or production deploy executed without owner approval.
+
+---
+
+## 5. R002 Expansion (`v2` — Five Generational 100x Product Leaps)
+
+After R001 (`49dc506`), the owner challenged: `"确定有 100 倍吗，我要的是 100 倍"`. R001 hardened reliability and eliminated silent defects, but five generational experience leaps are required to elevate 「进山」 from a solid prototype to an unmistakable flagship cognitive product — still with **ZERO trade-offs** (`minimax/minimax-m4` strictly intact, 100% P0-1/P0-2/P0-3/D-046 invariants intact, zero bloat, zero schema breakage):
+
+### Leap 1 — Real-Time Progressive SSE Streaming & Cancel for `save_thought` / `retry_comparisons`
+- **Problem**: Users currently stare at a static card for 18–25s while `minimax/minimax-m4` builds all 7 answer comparisons with `stream: false`, with no live partial output and no way to cancel an in-flight call.
+- **Zero-trade-off solution**:
+  - Export pure incremental JSON object stream extractor `extractStreamedArrayObjects(rawText, arrayKey)` in `src/server/lever-model.ts` (skips `<think>...</think>` including unclosed prefixes, tracks JSON string/escape/brace depth, parses each completed item inside `"comparisons": [...]` immediately).
+  - Add optional `compareThoughtStream(input, callbacks, signal)` to `LeverModelGateway` and implement it in `createOpenAILeverGateway` for BOTH OpenRouter (`stream: true` on `minimax/minimax-m4`, reading `delta.reasoning` / `<think>` vs `delta.content`) and OpenAI (`responses.stream`), validating & sanitizing each completed comparison item against `allowedUrls` and `answerComparisonItemSchema` in real time, then running the full final schema parse at stream completion so output quality is **100% identical** to non-streaming.
+  - Export `leverCompareThoughtStream` in `src/server/lever-app.ts` and expose `POST /api/lever/stream` (`app/api/lever/stream/route.ts`, `runtime = "nodejs"`, `dynamic = "force-dynamic"`, full `authorizeRequest` parity, `X-Accel-Buffering: no`, `request.signal` propagation).
+  - Persist the user's thought revision atomically FIRST (`thought_saved` event), stream live `phase` and `comparison` events directly into `QuestionStreamPage` & `MountainTrailStage` (so answer comparison badges and trail progress light up live one by one!), and provide an immediate **"停止等待"** cancel button (`AbortController`) that cleanly cancels the upstream M4 call while keeping the saved thought safely persisted.
+
+### Leap 2 — Zero-Cost Post-Commit Counterfactual Explorer (`3x` Cognitive Depth, `0` Extra M4 Tokens, 100% P0-1 Safe)
+- **Problem**: `designInlineTry` already generates tailored `outcome` & `explanation` for ALL 3 prediction options (`privateReveals`), yet after the user commits (`completedAt != null`), 2/3 of M4's carefully generated reasoning is discarded forever.
+- **Zero-trade-off solution**:
+  - Add optional `postCommitReveals?: Record<string, { outcome: string; explanation: string; reflectionPrompt?: string | null }>` to `InlineTryRecord` in `src/domain/lever.ts`.
+  - Update `publicExploration(exp)` so `privateReveals` is ALWAYS stripped, and `postCommitReveals` is exposed **ONLY when `Boolean(item.completedAt)` is true**. Before the user commits, BOTH `privateReveals` and `postCommitReveals` are strictly `undefined` (100% P0-1 spoiler protection!).
+  - Upgrade `InlineTryBox.tsx` with `1`/`2`/`3` option keyboard shortcuts (`Enter` to commit, disabled when focus is inside text inputs) AND a clean collapsed post-commit counterfactual drawer (**"对比看看：如果刚才选了其他判断会怎样？"**) revealing the other options' tailored outcomes & explanations.
+
+### Leap 3 — Active Editorial Reading (`formatReadableZhihuParagraphs`, Universal Answer Follow-Up & Text-Selection Inquiry)
+- **Problem**: `zhihu_search` returns unbroken 1,000–1,800-char text walls without `\n`; `DiscrepancyFollowupBox` is only usable on spotlight stops inside `MountainTrailStage`, not directly on any answer card; selecting a striking sentence inside an answer has no immediate cognitive action.
+- **Zero-trade-off solution**:
+  - Export `formatReadableZhihuParagraphs(raw: string): string[]` in `src/domain/thought-diff.ts`: respects existing newlines and gently breaks unbroken `>240`-char walls at natural Chinese sentence boundaries (`。！？；`) into ~130–220-char paragraphs with **100% exact character preservation** (zero truncation, zero rewriting).
+  - Render Zhihu answer bodies via `formatReadableZhihuParagraphs` in `QuestionStreamPage` and `ChushanChallenge`.
+  - Enable `DiscrepancyFollowupBox` quietly on **every** answer card in `QuestionStreamPage` (bounded `<= 3` turns/answer, collapsed trigger `"对这条回答追问一句"` when unused).
+  - Support live text selection (6–90 chars) inside any answer body: shows a crisp inline selection action pill (**`"追问这句"`** · **`"设为思考参考"`**). `"追问这句"` opens that answer's `DiscrepancyFollowupBox` pre-filled with an editable inquiry prompt; `"设为思考参考"` opens the user's thought editor with a quiet read-only cue (strictly honoring `D-046`: NEVER writes into the user's draft text!).
+
+### Leap 4 — Living Mountain Trail Craft + 2× Retina PNG "进山思考长图" Studio + Cross-Mountain Lineage Arcs
+- **Problem**: Liu Kanshan walks backward facing right; trail nodes lack hover previews; `观点分布` chips aren't clickable filters; Footprint is a flat vertical list without visible parent→child exploration arcs; users cannot export a shareable visual thinking poster for WeChat/social sharing.
+- **Zero-trade-off solution**:
+  - Create zero-dependency Canvas studio `src/client/share-card.ts` (`renderThinkingCardPng`, `downloadThinkingCardPng`, and testable `wrapCjkTextLines`) generating a crisp `1080px`-wide 2× Retina *shanshui* editorial PNG card (header emblem, Zhihu question, Before → After thought diff highlights, tested discrepancy or Chushan insight, calm footer).
+  - Upgrade `MountainTrailStage.tsx`: directional Liu Kanshan flip (`.is-facing-left` when moving backward), glassmorphic waypoint hover/focus tooltip (`relation · author · line`), interactive `观点分布` spectrum filter chips (`onFilterByRelation`), subtle golden dawn SVG dust motes on bright Summit (disabled under `prefers-reduced-motion`), and 1-click **"保存思考长图"** button on bright Summit.
+  - Upgrade `FootprintView.tsx`: render subtle curved parent→child lineage arcs between connected peaks in the Footprint skyline SVG, add 1-click **"保存长图"** on each footprint card, and show compact deterministic cognitive stats (total revisions & cross-mountain chains).
+
+### Leap 5 — Global `⌘K` Command Palette + 1-Click Pasted-URL Direct Entry + "接着爬刚才那座山" Home Resume Strip
+- **Problem**: Navigating across many climbed mountains requires scrolling Footprint; pasting a Zhihu URL into search forces an unnecessary Search -> Card -> Click round-trip; returning users landing on Home have no instant way to continue their unfinished mountain.
+- **Zero-trade-off solution**:
+  - Create `app/components/CommandPalette.tsx` (global `⌘K` / `Ctrl+K` + subtle top-nav trigger button) with instant fuzzy search across climbed mountains + quick actions (`逛知乎热榜`, `逛知乎发现`, `我的足迹`, `随便挑一座山`, `导出全部笔记`), full `↑`/`↓`/`Enter`/`Esc` keyboard navigation, and proper `role="dialog"` accessibility.
+  - In `JinshanWorkspace.tsx`: submitting a valid pasted Zhihu URL in the search bar jumps straight into that Zhihu question via `handleOpenQuestion` in 1 click (with clean fallback if URL parsing fails), and render a calm single-line **"接着爬刚才那座山"** resume banner at the top of Home whenever an in-progress exploration exists (`latestThoughtText(exp)` present and `independentAttempts.length === 0`).
+
+### Additional R002 Acceptance Criteria
+- **AC-5 (Streaming & Cancel)**: `extractStreamedArrayObjects` and `leverCompareThoughtStream` (including live `thought_saved` -> `phase` -> `comparison` -> `done` progression and `AbortSignal` cancellation preserving the saved thought) are verified by automated tests; `/api/lever/stream` passes typecheck, build, and auth enforcement.
+- **AC-6 (P0-1 Counterfactual Safety & Editorial Integrity)**: Automated tests verify `publicExploration` strictly strips both `privateReveals` and `postCommitReveals` before submit, exposes `postCommitReveals` ONLY after `completedAt != null`, `formatReadableZhihuParagraphs` preserves 100% of characters identically, and `wrapCjkTextLines` wraps Chinese/ASCII text accurately.
+- **AC-7 (Live Production Browser Verification)**: Headless Chrome QA against production `next start` on Desktop (`1440×900`) and Mobile (`390×844`) verifies Home resume banner, `⌘K` Command Palette, directional Liu Kanshan & trail hover tooltip, interactive spectrum filter chip, editorial auto-paragraphed answers & universal follow-up, text-selection inquiry pill, post-commit Counterfactual Drawer, Footprint lineage arcs, non-empty `image/png` Blob generation via `renderThinkingCardPng`, `0` console/page errors, `0` horizontal overflow, and visually inspected screenshots saved under `evidence/`.

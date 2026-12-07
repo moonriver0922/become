@@ -6,9 +6,14 @@ import { extractZhihuQuestionUrl } from "../../src/domain/general";
 import {
   latestThoughtText,
   type AnswerableCandidate,
+  type AnswerComparison,
   type LeverExploration,
 } from "../../src/domain/lever";
-import type { LeverStatePayload } from "../../src/server/lever-app";
+import { formatAllExplorationsMarkdown } from "../../src/domain/thought-diff";
+import type {
+  LeverCompareStreamEvent,
+  LeverStatePayload,
+} from "../../src/server/lever-app";
 import type {
   LeverSearchResponse,
   ZhihuDiscoverResponse,
@@ -16,6 +21,7 @@ import type {
   ZhihuQuotaResponse,
 } from "../../src/server/lever-zhihu";
 import ChushanChallenge from "./ChushanChallenge";
+import CommandPalette from "./CommandPalette";
 import FootprintView, { explorationStage } from "./FootprintView";
 import {
   IconArrowLeft,
@@ -23,6 +29,7 @@ import {
   IconClose,
   IconCompass,
   IconLink,
+  IconMountain,
   IconRefresh,
   IconSearch,
 } from "./Icons";
@@ -83,6 +90,9 @@ export default function JinshanWorkspace() {
   const [loadingMoreId, setLoadingMoreId] = useState<string | null>(null);
   const [savingThought, setSavingThought] = useState(false);
   const [retryingComparisons, setRetryingComparisons] = useState(false);
+  const [streamComparisons, setStreamComparisons] = useState<AnswerComparison[]>([]);
+  const [streamStatusLabel, setStreamStatusLabel] = useState<string | null>(null);
+  const [cmdOpen, setCmdOpen] = useState(false);
   const [preparingTryUrl, setPreparingTryUrl] = useState<string | null>(null);
   const [submittingTryUrl, setSubmittingTryUrl] = useState<string | null>(null);
   const [askingFollowupUrl, setAskingFollowupUrl] = useState<string | null>(null);
@@ -108,6 +118,7 @@ export default function JinshanWorkspace() {
   // Scroll restoration, toast timer & race-condition cancellation refs
   const homeScrollRef = useRef<number>(0);
   const answersAbortRef = useRef<AbortController | null>(null);
+  const compareAbortRef = useRef<AbortController | null>(null);
   const searchSeqRef = useRef<number>(0);
   const chushanPromiseRef = useRef<{ id: string; promise: Promise<void> } | null>(null);
   const tryPromiseMapRef = useRef<Map<string, Promise<void>>>(new Map());
@@ -177,6 +188,112 @@ export default function JinshanWorkspace() {
     },
     [],
   );
+
+  // D-053 Leap 1: Real-time SSE progressive streaming consumer with AbortController cancel
+  const runCompareStream = useCallback(
+    async (
+      payload:
+        | { type: "save_thought"; id: string; thoughtText: string }
+        | { type: "retry_comparisons"; id: string },
+    ): Promise<void> => {
+      compareAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      compareAbortRef.current = ctrl;
+      setStreamComparisons([]);
+      setStreamStatusLabel("正在读取你的想法并准备对照知乎回答…");
+
+      try {
+        const res = await fetch("/api/lever/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: ctrl.signal,
+        });
+
+        const contentType = res.headers.get("content-type") || "";
+        if (!res.ok || !res.body || !contentType.includes("text/event-stream")) {
+          // Graceful fallback to standard JSON action endpoint if SSE unavailable
+          await postAction(payload, ctrl.signal);
+          return;
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+        let terminalError: string | null = null;
+
+        const handleEvent = (ev: LeverCompareStreamEvent) => {
+          if (ev.type === "thought_saved") {
+            setState(ev.state);
+            setStreamStatusLabel("想法已保存，正在逐条对照知乎答主观点…");
+          } else if (ev.type === "phase") {
+            setStreamStatusLabel(
+              ev.phase === "thinking"
+                ? "正在梳理你的核心前提与答主分歧…"
+                : "正在实时生成各条回答的观点对照…",
+            );
+          } else if (ev.type === "comparison") {
+            setStreamComparisons((prev) => {
+              if (prev.some((c) => c.answerUrl === ev.comparison.answerUrl)) {
+                return prev;
+              }
+              return [...prev, ev.comparison];
+            });
+          } else if (ev.type === "done") {
+            setState(ev.state);
+          } else if (ev.type === "cancelled") {
+            setState(ev.state);
+          } else if (ev.type === "error") {
+            terminalError = ev.error;
+          }
+        };
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() || "";
+          for (const frame of frames) {
+            const dataLines = frame
+              .split("\n")
+              .filter((line) => line.startsWith("data:"))
+              .map((line) => line.slice(5).trim());
+            if (dataLines.length === 0) continue;
+            try {
+              const parsed = JSON.parse(
+                dataLines.join("\n"),
+              ) as LeverCompareStreamEvent;
+              handleEvent(parsed);
+            } catch {
+              // Ignore malformed heartbeat frames
+            }
+          }
+        }
+
+        if (terminalError) {
+          throw new Error(terminalError);
+        }
+      } catch (err) {
+        if (ctrl.signal.aborted) {
+          showToast("已停止等待，你的想法已妥善保存");
+          return;
+        }
+        throw err;
+      } finally {
+        if (compareAbortRef.current === ctrl) {
+          compareAbortRef.current = null;
+        }
+        setStreamComparisons([]);
+        setStreamStatusLabel(null);
+      }
+    },
+    [postAction, showToast],
+  );
+
+  const cancelCompareStream = useCallback(() => {
+    compareAbortRef.current?.abort();
+  }, []);
 
   // Progressively load real Zhihu answers whenever a question opens in pending state
   useEffect(() => {
@@ -326,6 +443,7 @@ export default function JinshanWorkspace() {
   useEffect(() => {
     if (!state) return;
     const onHashChange = () => {
+      setCmdOpen(false);
       setView(resolveViewFromHash(state, window.location.hash));
     };
     window.addEventListener("hashchange", onHashChange);
@@ -348,9 +466,14 @@ export default function JinshanWorkspace() {
     } catch {}
   }, []);
 
-  // Global keyboard shortcuts: "/" focuses search; "Esc" closes search panel
+  // Global keyboard shortcuts: Cmd/Ctrl+K opens Command Palette; "/" focuses search; "Esc" closes search panel
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const isEditing =
         target instanceof HTMLInputElement ||
@@ -372,6 +495,7 @@ export default function JinshanWorkspace() {
   }, [searchRes]);
 
   function navigateHome() {
+    compareAbortRef.current?.abort();
     setError("");
     const next: ViewState = { name: "home" };
     setView(next);
@@ -382,6 +506,9 @@ export default function JinshanWorkspace() {
   }
 
   function leaveHomeTo(next: ViewState) {
+    if (view.name === "question" && (next.name !== "question" || next.id !== view.id)) {
+      compareAbortRef.current?.abort();
+    }
     if (view.name === "home") {
       homeScrollRef.current = window.scrollY;
     }
@@ -413,6 +540,20 @@ export default function JinshanWorkspace() {
   async function handleSearch() {
     const q = queryInput.trim();
     if (!q) return;
+
+    // D-053 Leap 5: 1-click direct entry whenever the user pastes a valid Zhihu question URL
+    const pastedZhihuUrl = extractZhihuQuestionUrl(q);
+    if (pastedZhihuUrl) {
+      setQueryInput("");
+      setSearchRes(null);
+      await handleOpenQuestion({
+        questionTitle: pastedZhihuUrl,
+        questionUrl: pastedZhihuUrl,
+        questionSource: "zhihu_url",
+      });
+      return;
+    }
+
     const seq = ++searchSeqRef.current;
     setSearchBusy(true);
     setError("");
@@ -506,6 +647,31 @@ export default function JinshanWorkspace() {
     }
   }
 
+  const recentFootprints = useMemo(
+    () =>
+      (state?.explorations || []).filter((e) => Boolean(latestThoughtText(e))),
+    [state?.explorations],
+  );
+  // D-053 Leap 5: Calm single-line "接着爬刚才那座山" resume strip for unfinished mountains
+  const resumeMountain = useMemo(
+    () =>
+      recentFootprints.find((e) => e.independentAttempts.length === 0) || null,
+    [recentFootprints],
+  );
+  const exploredByUrl = useMemo(() => {
+    const map = new Map<string, LeverExploration>();
+    for (const exp of state?.explorations || []) {
+      if (exp.questionUrl && !map.has(exp.questionUrl)) {
+        map.set(exp.questionUrl, exp);
+      }
+    }
+    return map;
+  }, [state?.explorations]);
+  const detectedPastedUrl = useMemo(
+    () => extractZhihuQuestionUrl(queryInput.trim()),
+    [queryInput],
+  );
+
   if (requiresUnlock) {
     return (
       <main className="js-root" style={{ padding: "0 16px" }}>
@@ -550,24 +716,25 @@ export default function JinshanWorkspace() {
     );
   }
 
-  const recentFootprints = (state?.explorations || []).filter((e) =>
-    Boolean(latestThoughtText(e)),
-  );
-
-  const exploredByUrl = useMemo(() => {
-    const map = new Map<string, LeverExploration>();
-    for (const exp of state?.explorations || []) {
-      if (exp.questionUrl && !map.has(exp.questionUrl)) {
-        map.set(exp.questionUrl, exp);
-      }
+  function handleExportAllFromPalette() {
+    const list = state?.explorations || [];
+    if (list.length === 0) return;
+    try {
+      const md = formatAllExplorationsMarkdown(list);
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `jinshan-footprints-${new Date().toISOString().slice(0, 10)}.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`已导出全部 ${list.length} 座山的 Markdown 笔记`);
+    } catch {
+      showToast("导出未完成，请重试");
     }
-    return map;
-  }, [state?.explorations]);
-
-  const detectedPastedUrl = useMemo(
-    () => extractZhihuQuestionUrl(queryInput.trim()),
-    [queryInput],
-  );
+  }
 
   const discoverThemes = state?.discoverThemes || [
     "知乎推荐",
@@ -688,6 +855,15 @@ export default function JinshanWorkspace() {
           <div className="js-nav-actions">
             <button
               type="button"
+              className="js-cmd-trigger"
+              title="快速跳转与命令面板 (⌘K / Ctrl+K)"
+              aria-label="打开命令面板"
+              onClick={() => setCmdOpen(true)}
+            >
+              <span>⌘K</span>
+            </button>
+            <button
+              type="button"
               className={`js-nav-link ${view.name === "footprint" ? "is-active" : ""}`}
               onClick={() => leaveHomeTo({ name: "footprint" })}
             >
@@ -773,6 +949,29 @@ export default function JinshanWorkspace() {
                     去设置
                   </button>
                 </div>
+              )}
+
+              {/* D-053 Leap 5: Calm single-line "接着爬刚才那座山" resume strip */}
+              {resumeMountain && !searchRes && (
+                <button
+                  type="button"
+                  className="js-card js-resume-strip"
+                  onClick={() =>
+                    leaveHomeTo({ name: "question", id: resumeMountain.id })
+                  }
+                >
+                  <span className="js-resume-badge">
+                    <IconMountain size={13} />
+                    <span>接着爬刚才那座山</span>
+                  </span>
+                  <span className="js-resume-title">
+                    {resumeMountain.questionTitle}
+                  </span>
+                  <span className="js-resume-go">
+                    <span>继续</span>
+                    <IconArrowRight size={13} />
+                  </span>
+                </button>
               )}
 
               {/* Live Search Results Panel (when user searched or pasted a Zhihu URL) */}
@@ -1160,6 +1359,9 @@ export default function JinshanWorkspace() {
             loadingMoreAnswers={loadingMoreId === activeExploration.id}
             savingThought={savingThought}
             retryingComparisons={retryingComparisons}
+            streamComparisons={streamComparisons}
+            streamStatusLabel={streamStatusLabel}
+            onCancelCompare={cancelCompareStream}
             preparingTryUrl={preparingTryUrl}
             submittingTryUrl={submittingTryUrl}
             askingFollowupUrl={askingFollowupUrl}
@@ -1182,7 +1384,7 @@ export default function JinshanWorkspace() {
               setSavingThought(true);
               setError("");
               try {
-                await postAction({
+                await runCompareStream({
                   type: "save_thought",
                   id: activeExploration.id,
                   thoughtText,
@@ -1200,7 +1402,7 @@ export default function JinshanWorkspace() {
               setRetryingComparisons(true);
               setError("");
               try {
-                await postAction({
+                await runCompareStream({
                   type: "retry_comparisons",
                   id: activeExploration.id,
                 });
@@ -1726,6 +1928,31 @@ export default function JinshanWorkspace() {
           {toastMsg}
         </div>
       )}
+
+      <CommandPalette
+        open={cmdOpen}
+        explorations={state?.explorations || []}
+        canPickRandom={
+          (hotRes?.items.length || 0) > 0 || (discoverRes?.items.length || 0) > 0
+        }
+        onClose={() => setCmdOpen(false)}
+        onOpenExploration={(id) => leaveHomeTo({ name: "question", id })}
+        onAction={(key) => {
+          if (key === "home_hot") {
+            setHomeTab("hot");
+            navigateHome();
+          } else if (key === "home_discover") {
+            setHomeTab("discover");
+            navigateHome();
+          } else if (key === "footprint") {
+            leaveHomeTo({ name: "footprint" });
+          } else if (key === "random_mountain") {
+            handleRandomMountain();
+          } else if (key === "export_all") {
+            handleExportAllFromPalette();
+          }
+        }}
+      />
     </div>
   );
 }

@@ -8,6 +8,11 @@ type Props = {
   avatarAlt?: string;
   intervalMs?: number;
   compact?: boolean;
+  /** Live real-time status line (e.g. SSE stream progress) overriding static timer step */
+  activeLabel?: string | null;
+  /** Optional cancel button handler (e.g. abort live streaming comparison) */
+  onCancel?: () => void;
+  cancelLabel?: string;
 };
 
 /**
@@ -20,6 +25,9 @@ export default function ThinkingSteps({
   avatarAlt = "刘看山正在整理",
   intervalMs = 3600,
   compact = false,
+  activeLabel = null,
+  onCancel,
+  cancelLabel = "停止等待",
 }: Props) {
   const [stepIndex, setStepIndex] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -58,11 +66,20 @@ export default function ThinkingSteps({
       <div className="js-thinking-body">
         <div className="js-thinking-active">
           <span className="js-thinking-pulse" aria-hidden="true" />
-          <strong>{steps[stepIndex] || steps[0]}</strong>
+          <strong>{activeLabel || steps[stepIndex] || steps[0]}</strong>
           {elapsedSec >= 2 && (
             <span className="js-thinking-elapsed js-num">
               已思考 {elapsedSec}s
             </span>
+          )}
+          {onCancel && (
+            <button
+              type="button"
+              className="js-text-btn js-cancel-stream-btn"
+              onClick={onCancel}
+            >
+              {cancelLabel}
+            </button>
           )}
         </div>
         {steps.length > 1 && (

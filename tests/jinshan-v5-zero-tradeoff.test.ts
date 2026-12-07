@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { wrapCjkTextLines } from "../src/client/share-card";
 import {
+  publicExploration,
   selectTrailAnswers,
   verifyVerbatimQuotes,
   type LeverExploration,
@@ -8,18 +10,22 @@ import {
 import {
   formatAllExplorationsMarkdown,
   formatExplorationMarkdown,
+  formatReadableZhihuParagraphs,
   highlightVerbatimSpans,
 } from "../src/domain/thought-diff";
 import {
   ActionInputError,
   distillQuestionDetailFast,
   leverAction,
+  leverCompareThoughtStream,
   smartHeadTailExcerpt,
+  type LeverCompareStreamEvent,
 } from "../src/server/lever-app";
 import {
   createOpenAILeverGateway,
   DEFAULT_OPENROUTER_MODEL,
   extractJsonPayload,
+  extractStreamedArrayObjects,
   normalizeOpenRouterPayload,
   type LeverModelGateway,
 } from "../src/server/lever-model";
@@ -652,5 +658,312 @@ describe("D-053 Zero-Trade-Off 100x Quality Elevation (v5)", () => {
     const archiveMd = formatAllExplorationsMarkdown([exp]);
     assert.match(archiveMd, /共计探索：1 座山/);
     assert.match(archiveMd, /提前还房贷还是留现金？/);
+  });
+
+  it("Leap 1a: extractStreamedArrayObjects parses chunked M4 comparisons safely past <think>, nested braces in strings, and incomplete tails", () => {
+    // 1) Still inside unclosed <think>: emits nothing yet
+    assert.deepEqual(
+      extractStreamedArrayObjects(
+        '<think>先分析 {"comparisons":[{"answerUrl":"fake"}]} 还在思考...',
+        "comparisons",
+      ),
+      [],
+    );
+
+    // 2) After </think>, 1 complete object (with braces & escaped quotes inside string) + 1 half-streamed object
+    const midStream =
+      `<think>分析完毕</think>{"comparisons":[` +
+      `{"answerUrl":"https://www.zhihu.com/question/1/answer/1","relation":"adds_premise","angleTag":"现金流边界","answerDigest":"作者提到{留足半年现金}和\\"弹性预算\\"的重要性。","line":"补上了安全垫前提。","spotlight":true,"tensionQuestion":"如果只剩1个月生活费呢？","trailCue":"这里漏了关键条件"},` +
+      `{"answerUrl":"https://www.zhihu.com/question/1/answer/2","relation":"supports","angleTag":"利率对比","answerDigest":"正在流式输出中`;
+    const extracted = extractStreamedArrayObjects(midStream, "comparisons");
+    assert.equal(extracted.length, 1);
+    assert.equal(
+      extracted[0].answerUrl,
+      "https://www.zhihu.com/question/1/answer/1",
+    );
+    assert.equal(extracted[0].spotlight, true);
+
+    // 3) Once second object finishes, both objects are extracted cleanly
+    const completeStream =
+      midStream +
+      `完了。","line":"印证了你的判断。","spotlight":false,"tensionQuestion":null,"trailCue":"方向一致"}],"synthesis":{"coveredAngles":["利率"],"missingAngles":["现金流"],"synthesisLine":"整体清楚。"}}`;
+    const extractedAll = extractStreamedArrayObjects(completeStream, "comparisons");
+    assert.equal(extractedAll.length, 2);
+    assert.equal(
+      extractedAll[1].answerUrl,
+      "https://www.zhihu.com/question/1/answer/2",
+    );
+  });
+
+  it("Leap 1b: leverCompareThoughtStream emits thought_saved -> phase -> live comparisons -> done AND handles AbortSignal cancel without losing saved thought", async () => {
+    const store = new LeverStore(":memory:");
+    const usage = new Store(":memory:");
+    const env = {
+      OPENROUTER_API_KEY: "sk-or-test-key",
+      ZHIHU_ACCESS_SECRET: "test-secret",
+    };
+
+    const runner: ZhihuRunner = async (args) => {
+      if (args[0] === "question" && args[1] === "answers") {
+        return JSON.stringify({
+          Code: 0,
+          Data: {
+            Items: [
+              {
+                Url: "https://www.zhihu.com/question/88101/answer/1",
+                ContentType: "answer",
+                Summary: "回答一：优先保留半年应急备用金，避免现金流风险。",
+              },
+              {
+                Url: "https://www.zhihu.com/question/88101/answer/2",
+                ContentType: "answer",
+                Summary: "回答二：长期按揭利差超过1.5%时分批提前还款更划算。",
+              },
+            ],
+            Paging: { IsEnd: true, NextOffset: 0 },
+          },
+        });
+      }
+      return JSON.stringify({ Code: 0, Data: { Items: [] } });
+    };
+
+    const streamingGateway = createBaseMockGateway({
+      async compareThoughtStream(input, callbacks, signal) {
+        callbacks.onPhase?.("thinking", 42);
+        const full = await createBaseMockGateway().compareThought(input, signal);
+        for (const cmp of full.comparisons) {
+          if (signal?.aborted) throw new Error("Aborted");
+          callbacks.onPhase?.("comparing", 120);
+          callbacks.onComparison?.(cmp);
+        }
+        return full;
+      },
+    });
+
+    const started = await leverAction(
+      {
+        type: "start_question",
+        questionUrl: "https://www.zhihu.com/question/88101",
+        questionTitle: "有闲钱该提前还贷还是留着？",
+      },
+      store,
+      usage,
+      env,
+      { gateway: streamingGateway, zhihuRunner: runner },
+    );
+    const id = started.exploration!.id;
+    await leverAction(
+      { type: "fetch_answers", id },
+      store,
+      usage,
+      env,
+      { gateway: streamingGateway, zhihuRunner: runner },
+    );
+
+    const events: LeverCompareStreamEvent[] = [];
+    await leverCompareThoughtStream(
+      {
+        type: "save_thought",
+        id,
+        thoughtText: "我觉得只要房贷利率高于理财收益就应该提前还。",
+      },
+      store,
+      usage,
+      env,
+      (ev) => events.push(ev),
+      { gateway: streamingGateway, zhihuRunner: runner },
+    );
+
+    assert.equal(events[0].type, "thought_saved");
+    const liveCmps = events.filter((e) => e.type === "comparison");
+    assert.equal(liveCmps.length, 2, "must stream each answer comparison progressively");
+    const lastEv = events[events.length - 1];
+    assert.equal(lastEv.type, "done");
+    if (lastEv.type === "done") {
+      assert.equal((lastEv.exploration.answerComparisons || []).length, 2);
+      assert.equal(lastEv.exploration.comparisonsError, null);
+    }
+
+    // Abort mid-stream: saved thought revision stays intact, NO ugly comparisonsError written!
+    const abortCtrl = new AbortController();
+    const cancelGateway = createBaseMockGateway({
+      async compareThoughtStream(_input, callbacks, signal) {
+        callbacks.onPhase?.("thinking", 16);
+        abortCtrl.abort();
+        if (signal?.aborted) {
+          const err = new Error("The operation was aborted");
+          err.name = "AbortError";
+          throw err;
+        }
+        throw new Error("unreachable");
+      },
+    });
+
+    const cancelEvents: LeverCompareStreamEvent[] = [];
+    await leverCompareThoughtStream(
+      {
+        type: "save_thought",
+        id,
+        thoughtText: "修订后的想法：先留足半年应急现金，再决定还多少。",
+      },
+      store,
+      usage,
+      env,
+      (ev) => cancelEvents.push(ev),
+      {
+        gateway: cancelGateway,
+        zhihuRunner: runner,
+        signal: abortCtrl.signal,
+      },
+    );
+
+    assert.equal(cancelEvents[0].type, "thought_saved");
+    const terminal = cancelEvents[cancelEvents.length - 1];
+    assert.equal(terminal.type, "cancelled");
+    const storedAfterCancel = store.get(id, "local");
+    assert.equal(
+      storedAfterCancel?.thoughtRevisions?.at(-1)?.text,
+      "修订后的想法：先留足半年应急现金，再决定还多少。",
+    );
+    assert.equal(storedAfterCancel?.comparisonsError, null);
+  });
+
+  it("Leap 2: publicExploration enforces 100% P0-1 spoiler protection before commit and unlocks postCommitReveals ONLY after commit", async () => {
+    const store = new LeverStore(":memory:");
+    const usage = new Store(":memory:");
+    const env = {
+      OPENROUTER_API_KEY: "sk-or-test-key",
+      ZHIHU_ACCESS_SECRET: "test-secret",
+    };
+    const gateway = createBaseMockGateway();
+    const runner: ZhihuRunner = async (args) => {
+      if (args[0] === "question" && args[1] === "answers") {
+        return JSON.stringify({
+          Code: 0,
+          Data: {
+            Items: [
+              {
+                Url: "https://www.zhihu.com/question/88201/answer/1",
+                ContentType: "answer",
+                Summary:
+                  "先算清楚家庭半年到一年的应急现金缓冲，再拿超出安全垫的闲钱对比房贷利率与理财收益。",
+              },
+            ],
+            Paging: { IsEnd: true, NextOffset: 0 },
+          },
+        });
+      }
+      return JSON.stringify({ Code: 0, Data: { Items: [] } });
+    };
+
+    const started = await leverAction(
+      {
+        type: "start_question",
+        questionUrl: "https://www.zhihu.com/question/88201",
+        questionTitle: "提前还贷要不要留应急金？",
+      },
+      store,
+      usage,
+      env,
+      { gateway, zhihuRunner: runner },
+    );
+    const id = started.exploration!.id;
+    await leverAction({ type: "fetch_answers", id }, store, usage, env, {
+      gateway,
+      zhihuRunner: runner,
+    });
+    await leverAction(
+      { type: "save_thought", id, thoughtText: "利率高于理财就优先还贷。" },
+      store,
+      usage,
+      env,
+      { gateway, zhihuRunner: runner },
+    );
+
+    const ansUrl = "https://www.zhihu.com/question/88201/answer/1";
+    const prepared = await leverAction(
+      { type: "prepare_inline_try", id, answerUrl: ansUrl },
+      store,
+      usage,
+      env,
+      { gateway, zhihuRunner: runner },
+    );
+    const preTry = prepared.exploration!.inlineTries![0];
+    // STRICT P0-1 CHECK BEFORE SUBMIT: zero spoiler leakage!
+    assert.equal(preTry.privateReveals, undefined);
+    assert.equal(preTry.postCommitReveals, undefined);
+    assert.equal(preTry.completedAt ?? null, null);
+
+    // Even if someone inspects publicExploration directly before commit
+    const rawStored = store.get(id, "local")!;
+    assert.ok(rawStored.inlineTries![0].privateReveals?.a);
+    const pubBefore = publicExploration(rawStored);
+    assert.equal(pubBefore.inlineTries![0].privateReveals, undefined);
+    assert.equal(pubBefore.inlineTries![0].postCommitReveals, undefined);
+
+    // AFTER SUBMIT: privateReveals stays stripped, postCommitReveals unlocks all 3 options at 0 extra tokens!
+    const submitted = await leverAction(
+      { type: "submit_inline_try", id, answerUrl: ansUrl, selectedId: "b" },
+      store,
+      usage,
+      env,
+      { gateway, zhihuRunner: runner },
+    );
+    const postTry = submitted.exploration!.inlineTries![0];
+    assert.equal(postTry.privateReveals, undefined);
+    assert.ok(postTry.completedAt);
+    assert.ok(postTry.postCommitReveals);
+    assert.equal(Object.keys(postTry.postCommitReveals!).length, 3);
+    assert.equal(postTry.postCommitReveals!.a.outcome, "省了利息但抗风险垫变薄。");
+    assert.equal(postTry.postCommitReveals!.c.outcome, "值得先盘点家庭刚性支出。");
+  });
+
+  it("Leap 3 & 4: formatReadableZhihuParagraphs breaks long walls with 100% character preservation and wrapCjkTextLines keeps closing punctuation clean", () => {
+    const sentences = [
+      "很多人一提到提前还贷，第一反应就是把房贷利率和余额宝收益率直接相减，算出一个看似清晰的年化利差。",
+      "但这个静态算法默认了两个极其脆弱的前提：第一是你的家庭月收入在未来五年内不会出现明显波动，第二是家里不会突然遇到大额刚性现金支出。",
+      "一旦把失业空窗期、父母突发医疗或者换房过桥周转这些低频高损事件放进模型，你会发现手头留存的现金其实是一份低保费的流动性期权。",
+      "如果你把最后三十万活钱全部砸进银行消掉了按揭，看似每年省下九千元利息，实则在最需要用钱的时候失去了一切议价空间。",
+      "更有意思的是，很多人在经济顺周期里极易低估未来收入的波动幅度，总把当下稳定的奖金和绩效默认成未来十年的常态。",
+      "反过来，如果手头留着足够撑过十二个月的活钱，哪怕真的遇到行业调整或岗位空窗期，你也能从容挑选下一份合适的工作，而不用为了眼前的月供被迫仓促妥协。",
+      "真正稳健的做法是先把半年到一年的家庭刚性开支锁进高流动性池子，超过这条安全垫之外的闲钱，再去和房贷利率做纯粹的数学比较。",
+    ];
+    const unbrokenWall = sentences.join("");
+    assert.ok(unbrokenWall.length > 400);
+
+    const paragraphs = formatReadableZhihuParagraphs(unbrokenWall);
+    assert.ok(
+      paragraphs.length >= 2,
+      `expected unbroken wall (${unbrokenWall.length} chars) to break into readable paragraphs, got ${paragraphs.length}`,
+    );
+    assert.equal(
+      paragraphs.join(""),
+      unbrokenWall,
+      "MUST preserve 100% of every character identically with zero truncation or mutation",
+    );
+
+    // Explicit newlines remain respected
+    const withNewlines = "第一段很短。\n\n第二段也很短。";
+    assert.deepEqual(formatReadableZhihuParagraphs(withNewlines), [
+      "第一段很短。",
+      "第二段也很短。",
+    ]);
+
+    // Leap 4: wrapCjkTextLines wraps mixed Chinese + numbers cleanly without leading forbidden punctuation
+    const wrapped = wrapCjkTextLines(
+      "先留足 6 个月刚性生活费安全垫，再拿超出部分的闲钱比较 3.6% 房贷利率与稳健理财收益。",
+      14,
+    );
+    assert.ok(wrapped.length >= 3);
+    for (const line of wrapped) {
+      assert.equal(
+        /^[，。！？；、：）】」』]/.test(line),
+        false,
+        `line must not begin with closing punctuation: "${line}"`,
+      );
+    }
+    const clamped = wrapCjkTextLines(unbrokenWall, 18, 2);
+    assert.equal(clamped.length, 2);
+    assert.ok(clamped[1].endsWith("…"));
   });
 });

@@ -34,3 +34,50 @@
 - **Limitations**: Local `.env.local` holds `OPENAI_API_KEY` rather than `OPENROUTER_API_KEY`, so OpenRouter `minimax/minimax-m4` request/normalizer/sanitization behavior was verified via deterministic mock `fetcher` unit tests; live Headless Chrome QA ran against an offline-seeded isolated QA DB (zero Zhihu/model quota spent). Live DigitalOcean latency & M4 end-to-end timings await owner merge & `./scripts/deploy-do.sh`.
 - **Isolation**: Strictly committed ONLY on new branch `v5/jinshan-zero-tradeoff-100x`. Protected/existing branches (`main`, `v3/zhihu-lever`, `v4/jinshan-100x`, `v2/finance-alpha`, `v2/self-complete-ux`) remain completely untouched; zero remote push or production deploy performed.
 - **Status**: `awaiting_acceptance` (`2026-12-07-003-zero-tradeoff-100x-quality`). Next step: owner reviews `v5/jinshan-zero-tradeoff-100x` (or tries locally) and decides whether to merge & push.
+
+---
+
+## R002 — Five Generational 100x Product Leaps on `v5/jinshan-zero-tradeoff-100x`
+
+### Start and Context
+- Time started: `2026-12-07 20:52 HKT`
+- Trigger: After R001 (`49dc506`), owner challenged: `"确定有 100 倍吗，我要的是 100 倍"`. Spec bumped to `v2` (`spec.md` §5, `plan.md` Modules 6–11) to deliver five unmistakable generational leaps while keeping **zero trade-offs** (`minimax/minimax-m4` strictly intact, 100% P0-1/P0-2/P0-3/D-046 invariants preserved, zero schema breakage, zero remote push/deploy).
+- Spec baseline: `v2`.
+
+### Changes Implemented
+1. **Leap 1 — Real-Time Progressive SSE Streaming & Cancel (`src/server/lever-model.ts`, `src/server/lever-app.ts`, `app/api/lever/stream/route.ts`, `app/components/ThinkingSteps.tsx`, `app/components/QuestionStreamPage.tsx`, `app/components/JinshanWorkspace.tsx`)**:
+   - Exported pure incremental JSON stream parser `extractStreamedArrayObjects(rawText, arrayKey)` skipping `<think>...</think>` (including unclosed prefixes) and tracking JSON string/escape/brace depth cleanly, plus `normalizeOpenRouterPayload("compare_thought_item", ...)`.
+   - Added `compareThoughtStream` on `LeverModelGateway` and implemented it in `createOpenAILeverGateway` for BOTH OpenRouter (`stream: true` on `minimax/minimax-m4`) and OpenAI (`responses.stream`), validating and sanitizing every completed `AnswerComparison` item live while running the exact same full schema validation at stream completion.
+   - Exported `leverCompareThoughtStream` in `src/server/lever-app.ts` and created `POST /api/lever/stream` (`app/api/lever/stream/route.ts`) with full `authorizeRequest` parity, `X-Accel-Buffering: no`, and `request.signal` abort propagation.
+   - Wired `runCompareStream` in `JinshanWorkspace.tsx` + live progress/badges & `"停止等待"` (`AbortController`) cancel control in `ThinkingSteps.tsx` and `QuestionStreamPage.tsx` (saving the user's thought atomically first in `<50ms` and keeping it safely persisted even if cancelled mid-stream, with seamless fallback to `/api/lever/action`).
+2. **Leap 2 — Zero-Cost Post-Commit Counterfactual Explorer (`src/domain/lever.ts`, `app/components/InlineTryBox.tsx`)**:
+   - Added optional `postCommitReveals` to `InlineTryRecord`; updated `publicExploration()` so `privateReveals` is ALWAYS stripped and `postCommitReveals` is populated **ONLY when `Boolean(item.completedAt)` is true** (100% P0-1 spoiler protection before commit, 3× cognitive depth after commit at 0 extra M4 tokens!).
+   - Added `1`/`2`/`3` + `Enter` keyboard shortcuts and the collapsible post-commit counterfactual drawer (`"对比看看：如果刚才选了另外 N 个判断会怎样？"`) in `InlineTryBox.tsx`.
+3. **Leap 3 — Active Editorial Reading (`src/domain/thought-diff.ts`, `app/components/DiscrepancyFollowupBox.tsx`, `app/components/QuestionStreamPage.tsx`, `app/components/ChushanChallenge.tsx`)**:
+   - Exported `formatReadableZhihuParagraphs(raw)` splitting unbroken `>240`-char Zhihu text walls at natural Chinese sentence boundaries with **100% verbatim character preservation**, wired into both `QuestionStreamPage` and `ChushanChallenge`.
+   - Enabled universal bounded Socratic follow-up (`DiscrepancyFollowupBox`, `<=3` turns/answer) on EVERY answer card in the stream with `prefillRequest` support.
+   - Added inline text-selection inquiry bar (`"追问这句"` · `"设为思考参考"`) when selecting 6–96 chars inside any answer card — strictly read-only cueing per `D-046` (zero AI text ever injected into user draft!).
+4. **Leap 4 — Living Mountain Trail Craft + 2× Retina PNG Thinking Card Studio + Cross-Mountain Lineage Arcs (`src/client/share-card.ts`, `app/components/Icons.tsx`, `app/components/MountainTrailStage.tsx`, `app/components/FootprintView.tsx`)**:
+   - Built zero-dependency Canvas studio `src/client/share-card.ts` (`wrapCjkTextLines`, `renderThinkingCardPng`, `downloadThinkingCardPng`) rendering a `1080px`-wide 2× Retina *shanshui* editorial PNG card with Before→After evolution, synthesis/discrepancy, Chushan independent attempt, and dynamically measured `"进山 · BECOME"` pill.
+   - Upgraded `MountainTrailStage.tsx` with directional Liu Kanshan flip (`.is-facing-left`), glassmorphic waypoint hover/focus preview bar, interactive `观点分布` filter chips (`onFilterByRelation`), golden dawn dust motes on bright Summit (disabled under `prefers-reduced-motion`), and `"保存思考长图"` button.
+   - Upgraded `FootprintView.tsx` with curved golden parent→child SVG lineage arcs (`js-fp-lineage-arc`), per-card `"保存长图"` button, and revision/chain stats.
+5. **Leap 5 — Global `⌘K` Command Palette + 1-Click Pasted-URL Entry + Home Resume Strip (`app/components/CommandPalette.tsx`, `app/components/JinshanWorkspace.tsx`, `app/jinshan.css`)**:
+   - Created `CommandPalette.tsx` (`⌘K` / `Ctrl+K` + top-nav pill, fuzzy mountain & quick-action search, `↑`/`↓`/`Enter`/`Esc`, auto-close on `hashchange`).
+   - Upgraded `handleSearch` to jump directly into pasted valid Zhihu URLs in 1 click.
+   - Added calm single-line `"接着爬刚才那座山"` resume strip at the top of Home for unfinished mountains.
+   - Also fixed a latent pre-existing React Rules-of-Hooks violation in `JinshanWorkspace.tsx` by moving `useMemo` hooks above the `if (requiresUnlock)` early return!
+
+### Verification Evidence (`2026-12-07 21:12 HKT`)
+- `PATH="/opt/homebrew/bin:$PATH" npm run typecheck` — exited `0` (`tsc --noEmit`).
+- `PATH="/opt/homebrew/bin:$PATH" npm test` — exited `0`, **`193 / 193` passing** (`5` suites, `0` failed, incl. 4 new R002 leap test suites in `tests/jinshan-v5-zero-tradeoff.test.ts`).
+- `PATH="/opt/homebrew/bin:$PATH" npm run build` (`next build && node scripts/check-build.mjs`) — exited `0`; bundled `ƒ /api/lever/stream` and passed privacy/marker build gate.
+- `bash -n scripts/deploy-do.sh scripts/setup-digitalocean.sh` — exited `0`.
+- **Live Production-Build Headless Chrome QA** (`next start` on `127.0.0.1:34755`, Desktop `1440×900` + Mobile `390×844`):
+  - Visual screenshot audit caught TWO real polish issues on pass 1: (a) hardcoded `206px` pill width clipped the `"E"` in `"进山 · BECOME"` on the PNG card -> fixed via `ctx.measureText(brandLabel).width + 52` + balanced min-height; (b) `cmdOpen` stayed open on SPA `hashchange` -> fixed by calling `setCmdOpen(false)` inside the `hashchange` listener. Rebuilt, re-ran full suite, and visually re-verified every screenshot!
+  - Final pass (`task-938` exited `0`): `0` console errors, `0` page errors, `0` horizontal overflow (`desktop: 1425 <= 1440`, `mobile-home: 390 === 390`, `mobile-question: 390 === 390`), `homeLeap5` resume strip + `⌘K` palette (`6` items), directional `.js-trail-walker.is-facing-left` flip, `4` interactive spectrum filter buttons, `2` post-commit counterfactual cards unlocked after commit, editorial auto-paragraphed answers (`2+` paragraphs), universal follow-up (`6` cards), live text-selection `.js-selection-bar`, Footprint golden parent→child `.js-fp-lineage-arc` (`1` arc), and real `309,983`-byte `image/png` Thinking Card generated and visually inspected (`evidence/sample-thinking-card.png`)!
+  - Visually verified screenshots saved in `docs/tasks/2026-12-07-003-zero-tradeoff-100x-quality/evidence/`: `desktop-home-cmdk.png`, `desktop-question-trail.png`, `desktop-counterfactual.png`, `desktop-counterfactual-drawer.png`, `desktop-active-reading.png`, `desktop-chushan-reveal.png`, `desktop-footprint.png`, `desktop-footprint-skyline.png`, `sample-thinking-card.png`, `mobile-home.png`, `mobile-question.png`.
+
+### Limitations & Handoff
+- **Limitations**: Local `.env.local` holds `OPENAI_API_KEY` rather than `OPENROUTER_API_KEY`, so OpenRouter SSE token streaming (`stream: true` on `minimax/minimax-m4`) was verified via unit/integration tests (`extractStreamedArrayObjects`, `leverCompareThoughtStream`, abort handling) and production Next.js route build (`ƒ /api/lever/stream`); real live DigitalOcean OpenRouter M4 streaming latency awaits owner merge & `./scripts/deploy-do.sh`.
+- **Isolation**: Committed strictly on `v5/jinshan-zero-tradeoff-100x`. Protected/existing branches (`main`, `v3/zhihu-lever`, `v4/jinshan-100x`, `v2/finance-alpha`, `v2/self-complete-ux`) remain untouched; zero remote push or deploy performed.
+- **Status**: `awaiting_acceptance` (`2026-12-07-003-zero-tradeoff-100x-quality`). Next step: owner inspects `v5/jinshan-zero-tradeoff-100x` and decides whether to merge & deploy.

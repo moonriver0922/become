@@ -10,6 +10,7 @@ import {
   sanitizeAnswerableCandidates,
   sanitizeZhihuAngles,
   verifyVerbatimQuotes,
+  type AnswerComparison,
   type ChushanRevealedEntry,
   type DiscrepancyFollowupTurn,
   type InlineTryRecord,
@@ -1997,4 +1998,292 @@ export async function leverAction(
   }
 
   throw Error("不支持的操作。");
+}
+
+const compareStreamActionSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("save_thought"),
+      id: z.string().min(1),
+      thoughtText: z.string().min(2).max(1600),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("retry_comparisons"),
+      id: z.string().min(1),
+    })
+    .strict(),
+]);
+
+export type LeverCompareStreamEvent =
+  | {
+      type: "thought_saved";
+      exploration: LeverExploration;
+      state: ReturnType<typeof leverState>;
+    }
+  | {
+      type: "phase";
+      phase: "thinking" | "comparing";
+      receivedChars: number;
+    }
+  | {
+      type: "comparison";
+      comparison: AnswerComparison;
+    }
+  | {
+      type: "done";
+      exploration: LeverExploration;
+      state: ReturnType<typeof leverState>;
+    }
+  | {
+      type: "cancelled";
+      exploration: LeverExploration;
+      state: ReturnType<typeof leverState>;
+    }
+  | {
+      type: "error";
+      error: string;
+    };
+
+/**
+ * D-053 Leap 1: Real-time SSE progressive streaming handler for `save_thought`
+ * and `retry_comparisons`. Atomically persists the user's thought FIRST,
+ * streams each validated AnswerComparison live as `minimax/minimax-m4` emits
+ * it, honors AbortSignal cleanly on user cancel, and atomically commits the
+ * full schema-validated result at completion.
+ */
+export async function leverCompareThoughtStream(
+  body: unknown,
+  store: LeverStore,
+  usageStore: Store,
+  env: Env = process.env,
+  onEvent: (event: LeverCompareStreamEvent) => void,
+  deps?: {
+    gateway?: LeverModelGateway;
+    zhihuRunner?: ZhihuRunner;
+    signal?: AbortSignal;
+    now?: () => number;
+  },
+  owner = "local",
+): Promise<void> {
+  const parsed = compareStreamActionSchema.safeParse(body);
+  if (!parsed.success) {
+    throw new ActionInputError("输入尚未完整，请检查后重试。");
+  }
+  const act = parsed.data;
+  const now = deps?.now ?? Date.now;
+  const gateway = deps?.gateway ?? createOpenAILeverGateway(env);
+  const signal = deps?.signal;
+  const zhihuRunner = deps?.zhihuRunner;
+
+  let targetExp: LeverExploration;
+  let thoughtText: string;
+
+  if (act.type === "save_thought") {
+    const exp = store.get(act.id, owner);
+    if (!exp) throw Error("找不到这条问题记录。");
+    const text = act.thoughtText.trim();
+    if (text.length < 2) throw new ActionInputError("请至少写下几个字的想法。");
+    thoughtText = text;
+
+    let fetchedCtx: Awaited<ReturnType<typeof fetchQuestionContext>> | null = null;
+    if (exp.zhihuAnswersMode === "pending") {
+      fetchedCtx = await fetchQuestionContext({
+        questionTitle: exp.questionTitle,
+        questionUrl: exp.questionUrl,
+        env,
+        runner: zhihuRunner,
+      });
+    }
+
+    targetExp = store.update(act.id, owner, (latest) => {
+      const prevRevs = latest.thoughtRevisions || [];
+      const lastRev = prevRevs[prevRevs.length - 1];
+      const changed = lastRev?.text !== text;
+      const nextRevs = changed ? [...prevRevs, { text, at: now() }] : prevRevs;
+
+      const mergedAnswers =
+        fetchedCtx && latest.zhihuAnswers.length === 0
+          ? fetchedCtx.answers
+          : latest.zhihuAnswers;
+      const isPlaceholderTitle =
+        latest.questionTitle.startsWith("http") ||
+        /^知乎问题 #\d+$/.test(latest.questionTitle);
+      const effectiveTitle =
+        fetchedCtx && isPlaceholderTitle && fetchedCtx.questionTitle
+          ? fetchedCtx.questionTitle
+          : latest.questionTitle;
+      const distilledSummary = latest.questionDetailSummary
+        ? latest.questionDetailSummary
+        : distillQuestionDetailFast(latest.questionDetail);
+
+      return {
+        ...latest,
+        questionTitle: effectiveTitle,
+        questionDetailSummary: distilledSummary,
+        relatedQuestionUrl:
+          fetchedCtx?.relatedQuestionUrl ?? latest.relatedQuestionUrl,
+        relatedQuestionTitle:
+          fetchedCtx?.relatedQuestionTitle ?? latest.relatedQuestionTitle,
+        zhihuAnswers: mergedAnswers,
+        zhihuAnswersMode:
+          fetchedCtx && latest.zhihuAnswersMode === "pending"
+            ? fetchedCtx.mode
+            : latest.zhihuAnswersMode,
+        zhihuAnswersNote:
+          fetchedCtx && latest.zhihuAnswersMode === "pending"
+            ? fetchedCtx.note
+            : latest.zhihuAnswersNote,
+        answersNextOffset:
+          fetchedCtx && latest.zhihuAnswersMode === "pending"
+            ? fetchedCtx.nextOffset
+            : latest.answersNextOffset,
+        answersIsEnd:
+          fetchedCtx && latest.zhihuAnswersMode === "pending"
+            ? fetchedCtx.isEnd
+            : latest.answersIsEnd,
+        thoughtRevisions: nextRevs,
+        answerComparisons: changed ? [] : latest.answerComparisons || [],
+        thoughtSynthesis: changed ? null : latest.thoughtSynthesis ?? null,
+        comparisonsError: null,
+        activeInsight: changed ? null : latest.activeInsight ?? null,
+        activeAnswerableQueries: changed
+          ? []
+          : latest.activeAnswerableQueries || [],
+        answerableStatus: changed ? "idle" : latest.answerableStatus,
+        answerableCandidates: changed ? [] : latest.answerableCandidates,
+        answerableNote: changed ? "" : latest.answerableNote,
+        beforeText: prevRevs[0]?.text || text,
+        beforeSubmittedAt: latest.beforeSubmittedAt || now(),
+        afterText: nextRevs.length >= 2 ? text : latest.afterText,
+        afterSubmittedAt: nextRevs.length >= 2 ? now() : latest.afterSubmittedAt,
+        stage: nextRevs.length >= 2 ? "reviewed" : "action",
+        updatedAt: now(),
+      };
+    });
+
+    onEvent({
+      type: "thought_saved",
+      exploration: publicExploration(targetExp),
+      state: leverState(store, usageStore, env, owner),
+    });
+
+    if (targetExp.zhihuAnswers.length === 0 || !hasLeverModelConfigured(env)) {
+      onEvent({
+        type: "done",
+        exploration: publicExploration(targetExp),
+        state: leverState(store, usageStore, env, owner),
+      });
+      return;
+    }
+  } else {
+    const exp = store.get(act.id, owner);
+    if (!exp) throw Error("找不到这条问题记录。");
+    const text = latestThoughtText(exp);
+    if (!text) throw new ActionInputError("请先写下你的想法。");
+    thoughtText = text;
+    targetExp = exp;
+
+    if (targetExp.zhihuAnswers.length === 0 || !hasLeverModelConfigured(env)) {
+      onEvent({
+        type: "done",
+        exploration: publicExploration(targetExp),
+        state: leverState(store, usageStore, env, owner),
+      });
+      return;
+    }
+  }
+
+  try {
+    reserveQuota(usageStore, env);
+    const compareInput = {
+      questionTitle: targetExp.questionTitle,
+      questionDetail: targetExp.questionDetail
+        ? smartHeadTailExcerpt(targetExp.questionDetail, 700)
+        : null,
+      userThought: thoughtText,
+      answers: compactAnswersForCompare(targetExp.zhihuAnswers, 7, 1100),
+      maxSpotlights: 2,
+    };
+
+    const rawResult = gateway.compareThoughtStream
+      ? await gateway.compareThoughtStream(
+          compareInput,
+          {
+            onPhase(phase, receivedChars) {
+              if (!signal?.aborted) {
+                onEvent({ type: "phase", phase, receivedChars });
+              }
+            },
+            onComparison(comparison) {
+              if (!signal?.aborted) {
+                onEvent({ type: "comparison", comparison });
+              }
+            },
+          },
+          signal,
+        )
+      : await gateway.compareThought(compareInput, signal);
+
+    if (signal?.aborted) {
+      const latest = store.get(act.id, owner) ?? targetExp;
+      onEvent({
+        type: "cancelled",
+        exploration: publicExploration(latest),
+        state: leverState(store, usageStore, env, owner),
+      });
+      return;
+    }
+
+    const safeComparisons = sanitizeAnswerComparisons(
+      rawResult.comparisons,
+      targetExp.zhihuAnswers,
+      2,
+    );
+    const saved = store.update(act.id, owner, (latest) => {
+      if (latestThoughtText(latest) !== thoughtText) return latest;
+      return {
+        ...latest,
+        answerComparisons: safeComparisons,
+        thoughtSynthesis: rawResult.synthesis,
+        comparisonsError: null,
+        updatedAt: now(),
+      };
+    });
+    onEvent({
+      type: "done",
+      exploration: publicExploration(saved),
+      state: leverState(store, usageStore, env, owner),
+    });
+  } catch (err) {
+    if (signal?.aborted) {
+      const latest = store.get(act.id, owner) ?? targetExp;
+      onEvent({
+        type: "cancelled",
+        exploration: publicExploration(latest),
+        state: leverState(store, usageStore, env, owner),
+      });
+      return;
+    }
+    const reason = friendlyProviderFailure(err);
+    const saved = store.update(act.id, owner, (latest) => {
+      if (latestThoughtText(latest) !== thoughtText) return latest;
+      return {
+        ...latest,
+        answerComparisons: [],
+        thoughtSynthesis: null,
+        comparisonsError:
+          act.type === "save_thought" && !reason.includes("已保存")
+            ? `想法已保存，${reason}`
+            : reason,
+        updatedAt: now(),
+      };
+    });
+    onEvent({
+      type: "done",
+      exploration: publicExploration(saved),
+      state: leverState(store, usageStore, env, owner),
+    });
+  }
 }

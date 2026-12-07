@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   MAX_FOLLOWUPS_PER_ANSWER,
   type DiscrepancyFollowupTurn,
@@ -13,6 +13,8 @@ type Props = {
   busy: boolean;
   error: string;
   angleTag?: string;
+  triggerLabel?: string;
+  prefillRequest?: { text: string; seq: number } | null;
   onAsk: (question: string) => Promise<void>;
   onOpenThoughtEditor?: (cue?: string | null) => void;
 };
@@ -38,12 +40,29 @@ export default function DiscrepancyFollowupBox({
   busy,
   error,
   angleTag,
+  triggerLabel,
+  prefillRequest = null,
   onAsk,
   onOpenThoughtEditor,
 }: Props) {
   const [open, setOpen] = useState(turns.length > 0);
   const [input, setInput] = useState("");
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const remaining = Math.max(0, MAX_FOLLOWUPS_PER_ANSWER - turns.length);
+
+  // D-053 Leap 3: Allow text-selection inquiry pill to open & prefill editable follow-up prompt
+  useEffect(() => {
+    if (!prefillRequest || !prefillRequest.text.trim()) return;
+    setOpen(true);
+    setInput(prefillRequest.text.trim().slice(0, 200));
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      const len = el.value.length;
+      el.setSelectionRange(len, len);
+    });
+  }, [prefillRequest]);
 
   async function submit(raw: string) {
     const q = raw.trim();
@@ -66,7 +85,10 @@ export default function DiscrepancyFollowupBox({
           onClick={() => setOpen(true)}
         >
           <IconComment size={13} />
-          <span>对{angleTag ? `「${angleTag}」` : "这处分歧"}追问一句</span>
+          <span>
+            {triggerLabel ||
+              `对${angleTag ? `「${angleTag}」` : "这处分歧"}追问一句`}
+          </span>
         </button>
       </div>
     );
@@ -159,6 +181,7 @@ export default function DiscrepancyFollowupBox({
           )}
           <div className="js-followup-input-row">
             <input
+              ref={inputRef}
               type="text"
               className="js-input js-followup-input"
               value={input}

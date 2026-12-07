@@ -191,3 +191,13 @@ export function IconMountain({ size = 15, ...rest }: IconProps) {
     </svg>
   );
 }
+
+export function IconImage({ size = 14, ...rest }: IconProps) {
+  return (
+    <svg {...base(size)} {...rest}>
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <circle cx="8.5" cy="9.5" r="1.5" />
+      <path d="m21 15-4.5-4.5L7 20" />
+    </svg>
+  );
+}

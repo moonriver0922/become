@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   DiscrepancyFollowupTurn,
   InlineTryRecord,
@@ -73,6 +73,41 @@ export default function InlineTryBox({
   );
   const [rewrite, setRewrite] = useState(item?.userRewrite || "");
 
+  const isDone = Boolean(item?.completedAt);
+
+  // D-053 Leap 2: Keyboard shortcuts 1/2/3 to pick option & Enter to commit when not typing
+  useEffect(() => {
+    if (!item || item.mode !== "predict_verify" || !item.options || isDone || submitting) {
+      return;
+    }
+    const opts = item.options;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      if (e.key === "1" || e.key === "2" || e.key === "3") {
+        const idx = Number(e.key) - 1;
+        if (opts[idx]) {
+          e.preventDefault();
+          setPickedId(opts[idx].id);
+        }
+      } else if (e.key === "Enter" && pickedId) {
+        e.preventDefault();
+        pulseHaptic();
+        void onSubmitPredict(pickedId);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [item, isDone, submitting, pickedId, onSubmitPredict]);
+
   if (loading && !item) {
     return (
       <div className="js-try-box" aria-live="polite">
@@ -88,7 +123,22 @@ export default function InlineTryBox({
 
   if (!item) return null;
 
-  const isDone = Boolean(item.completedAt);
+  const counterfactualEntries =
+    isDone &&
+    item.mode === "predict_verify" &&
+    item.options &&
+    item.postCommitReveals
+      ? item.options
+          .filter(
+            (opt) =>
+              opt.id !== item.userSelectedId &&
+              Boolean(item.postCommitReveals?.[opt.id]),
+          )
+          .map((opt) => ({
+            option: opt,
+            reveal: item.postCommitReveals![opt.id],
+          }))
+      : [];
 
   return (
     <div className="js-try-box" aria-live="polite">
@@ -136,7 +186,7 @@ export default function InlineTryBox({
       {item.mode === "predict_verify" && item.options && (
         <>
           <div className="js-try-options" role="radiogroup" aria-label="选出你的预判">
-            {item.options.map((opt) => {
+            {item.options.map((opt, idx) => {
               const active = (isDone ? item.userSelectedId : pickedId) === opt.id;
               const meta = stanceMeta(opt.stance);
               return (
@@ -156,6 +206,11 @@ export default function InlineTryBox({
                       <span className={`js-stance-chip ${meta.tone}`}>
                         {meta.tag}
                       </span>
+                    )}
+                    {!isDone && (
+                      <kbd className="js-kbd-mini" aria-hidden="true">
+                        {idx + 1}
+                      </kbd>
                     )}
                   </span>
                 </button>
@@ -273,6 +328,36 @@ export default function InlineTryBox({
               不会替你代写，保留你自己的原话
             </span>
           </div>
+
+          {/* D-053 Leap 2: Zero-Cost Post-Commit Counterfactual Explorer (100% P0-1 gated!) */}
+          {counterfactualEntries.length > 0 && (
+            <details className="js-counterfactual-drawer">
+              <summary className="js-counterfactual-summary">
+                对比看看：如果刚才选了另外 {counterfactualEntries.length} 个判断会怎样？
+              </summary>
+              <div className="js-counterfactual-list">
+                {counterfactualEntries.map(({ option, reveal }) => {
+                  const meta = stanceMeta(option.stance);
+                  return (
+                    <div key={option.id} className="js-counterfactual-item">
+                      <div className="js-counterfactual-item-head">
+                        <span className="js-counterfactual-opt">{option.label}</span>
+                        {meta && (
+                          <span className={`js-stance-chip ${meta.tone}`}>
+                            {meta.tag}
+                          </span>
+                        )}
+                      </div>
+                      <strong className="js-counterfactual-outcome">
+                        {reveal.outcome}
+                      </strong>
+                      <p className="js-counterfactual-exp">{reveal.explanation}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </details>
+          )}
 
           {onAskFollowup && (
             <DiscrepancyFollowupBox

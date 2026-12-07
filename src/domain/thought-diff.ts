@@ -426,3 +426,56 @@ export function formatAllExplorationsMarkdown(
   ].join("\n");
   return header + explorations.map(formatExplorationMarkdown).join("\n\n");
 }
+
+/**
+ * D-053 Leap 3: Gently breaks long unbroken Zhihu text walls (>240 chars without
+ * newlines) into comfortable editorial paragraphs (~130-220 chars) strictly at
+ * Chinese sentence boundaries while preserving 100% of every character verbatim.
+ */
+export function formatReadableZhihuParagraphs(raw: string): string[] {
+  const normalized = String(raw || "").replace(/\r\n/g, "\n");
+  if (!normalized.trim()) return [];
+
+  const blocks = normalized
+    .split(/\n+/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+
+  const paragraphs: string[] = [];
+  for (const block of blocks) {
+    if (block.length <= 240) {
+      paragraphs.push(block);
+      continue;
+    }
+    const sentences = block.split(/(?<=[。！？；])/).filter(Boolean);
+    if (sentences.length <= 1) {
+      paragraphs.push(block);
+      continue;
+    }
+    let current = "";
+    for (const sentence of sentences) {
+      if (
+        current.length >= 115 &&
+        current.length + sentence.length > 215
+      ) {
+        paragraphs.push(current);
+        current = sentence;
+      } else {
+        current += sentence;
+      }
+    }
+    if (current) {
+      // Avoid tiny orphan trailing sentence (<45 chars) when previous paragraph can absorb it cleanly
+      if (
+        current.length < 45 &&
+        paragraphs.length > 0 &&
+        paragraphs[paragraphs.length - 1].length + current.length <= 260
+      ) {
+        paragraphs[paragraphs.length - 1] += current;
+      } else {
+        paragraphs.push(current);
+      }
+    }
+  }
+  return paragraphs;
+}

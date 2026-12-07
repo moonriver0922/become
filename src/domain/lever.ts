@@ -322,6 +322,15 @@ export type InlineTryRecord = {
     string,
     { outcome: string; explanation: string; reflectionPrompt?: string | null }
   >;
+  /**
+   * D-053 Leap 2 (P0-1 safe): populated ONLY by publicExploration() AFTER
+   * `completedAt` is set so users can inspect counterfactual outcomes for the
+   * other options at zero extra M4 cost without ever leaking before commit.
+   */
+  postCommitReveals?: Record<
+    string,
+    { outcome: string; explanation: string; reflectionPrompt?: string | null }
+  >;
   originalSnippet?: string;
   placeholder?: string;
   boundaryNote?: string | null;
@@ -601,14 +610,29 @@ export function sanitizeAnswerableCandidates(
 
 /**
  * Strips server-only unrevealed inline prediction outcomes (P0-1) before
- * sending explorations to the client.
+ * sending explorations to the client. Only AFTER `completedAt` is set does it
+ * surface `postCommitReveals` for zero-cost counterfactual inspection.
  */
 export function publicExploration(exp: LeverExploration): LeverExploration {
   if (!exp.inlineTries || exp.inlineTries.length === 0) return exp;
   return {
     ...exp,
     inlineTries: exp.inlineTries.map((item) => {
-      const { privateReveals: _hidden, ...rest } = item;
+      const {
+        privateReveals,
+        postCommitReveals: _ignored,
+        ...rest
+      } = item;
+      if (
+        item.completedAt &&
+        privateReveals &&
+        Object.keys(privateReveals).length > 0
+      ) {
+        return {
+          ...rest,
+          postCommitReveals: privateReveals,
+        };
+      }
       return rest;
     }),
   };

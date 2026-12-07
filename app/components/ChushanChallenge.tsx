@@ -7,7 +7,10 @@ import {
   type ChushanRevealedEntry,
   type IndependentAttempt,
 } from "../../src/domain/lever";
-import { highlightVerbatimSpans } from "../../src/domain/thought-diff";
+import {
+  formatReadableZhihuParagraphs,
+  highlightVerbatimSpans,
+} from "../../src/domain/thought-diff";
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -490,11 +493,17 @@ export default function ChushanChallenge({
                         <IconExternal size={13} />
                       </a>
                     </div>
-                    <p className="js-reveal-body">
-                      {ans.summary.length > 360 && !expandedRevealUrls[ans.url]
-                        ? `${ans.summary.slice(0, 360)}……`
-                        : ans.summary}
-                    </p>
+                    <div className="js-reveal-body">
+                      {formatReadableZhihuParagraphs(
+                        ans.summary.length > 360 && !expandedRevealUrls[ans.url]
+                          ? `${ans.summary.slice(0, 360)}……`
+                          : ans.summary,
+                      ).map((para, pIdx) => (
+                        <p key={pIdx} className="js-answer-para">
+                          {para}
+                        </p>
+                      ))}
+                    </div>
                     {ans.summary.length > 360 && (
                       <button
                         type="button"

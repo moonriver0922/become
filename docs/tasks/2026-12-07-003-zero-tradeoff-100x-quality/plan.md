@@ -1,7 +1,7 @@
 # Plan: 「进山 · Become」Zero-Trade-Off 100x Quality Elevation (`D-053`)
 
 - **Task ID**: `2026-12-07-003-zero-tradeoff-100x-quality`
-- **Spec Baseline**: `v1`
+- **Spec Baseline**: `v2` (R001 foundation + R002 Five 100x Generational Leaps)
 - **Branch**: `v5/jinshan-zero-tradeoff-100x`
 
 ## Execution Steps
@@ -26,3 +26,29 @@
    - Closed all 8 audited frontend defects and added staggered anti-collision trail labels (`.is-label-above:not(.is-active)`), spotlight `← 上一步`, live elapsed-seconds `ThinkingSteps`, expandable revealed community answers + comments, multi-revision timeline, 1-click all-footprint `.md` export, 2-step safe delete, bottom/summit Chushan lens chip + `"换一批"`, and mobile search parity.
 5. **[Completed] Module 5 — Automated Verification & Live Headless Chrome QA**:
    - Added `tests/jinshan-v5-zero-tradeoff.test.ts`, passed `npm run typecheck`, `npm test` (`189/189`), `npm run build` (`check-build.mjs`), `bash -n`, and live Headless Chrome desktop (`1440×900`) & mobile (`390×844`) visual QA with 6 verified screenshots under `evidence/`.
+
+## R002 Execution Steps (`v2` — Five Generational 100x Leaps)
+
+6. **[Completed] Module 6 (Leap 1) — Real-Time SSE Streaming & Cancel (`src/server/lever-model.ts`, `src/server/lever-app.ts`, `app/api/lever/stream/route.ts`, `app/components/JinshanWorkspace.tsx`, `app/components/QuestionStreamPage.tsx`, `app/components/ThinkingSteps.tsx`)**:
+   - Implemented `extractStreamedArrayObjects`, `normalizeOpenRouterPayload("compare_thought_item", ...)`, and `compareThoughtStream` on `LeverModelGateway` (OpenRouter `stream: true` on `minimax/minimax-m4` + OpenAI `responses.stream`).
+   - Implemented `leverCompareThoughtStream` in `src/server/lever-app.ts` and `POST /api/lever/stream` SSE route in `app/api/lever/stream/route.ts` with `authorizeRequest`, `X-Accel-Buffering: no`, and `request.signal` abort propagation.
+   - Wired SSE stream consumption + `AbortController` cancel (`"停止等待"`) + live progressive comparison badges/trail updates in `JinshanWorkspace.tsx` and `QuestionStreamPage.tsx`.
+7. **[Completed] Module 7 (Leap 2) — Zero-Cost Post-Commit Counterfactual Explorer (`src/domain/lever.ts`, `app/components/InlineTryBox.tsx`)**:
+   - Added `postCommitReveals` to `InlineTryRecord` and enforced strict P0-1 gating in `publicExploration` (strip `privateReveals` always; expose `postCommitReveals` ONLY when `Boolean(item.completedAt)`).
+   - Added `1`/`2`/`3` + `Enter` shortcuts and post-commit counterfactual `<details>` drawer in `InlineTryBox.tsx`.
+8. **[Completed] Module 8 (Leap 3) — Active Editorial Reading (`src/domain/thought-diff.ts`, `app/components/DiscrepancyFollowupBox.tsx`, `app/components/QuestionStreamPage.tsx`, `app/components/ChushanChallenge.tsx`)**:
+   - Exported `formatReadableZhihuParagraphs` with 100% character preservation and rendered Zhihu answer bodies through it.
+   - Enabled `DiscrepancyFollowupBox` on every answer card in `QuestionStreamPage` with `prefillRequest` support.
+   - Added inline text-selection inquiry pill (`"追问这句"` · `"设为思考参考"`) inside answer cards strictly respecting `D-046` (zero draft injection).
+9. **[Completed] Module 9 (Leap 4) — Living Trail Craft, 2× Retina PNG Thinking Card Studio & Lineage Arcs (`src/client/share-card.ts`, `app/components/MountainTrailStage.tsx`, `app/components/FootprintView.tsx`)**:
+   - Created `src/client/share-card.ts` (`wrapCjkTextLines`, `renderThinkingCardPng`, `downloadThinkingCardPng`, dynamically measured brand pill).
+   - Upgraded `MountainTrailStage.tsx` with directional Liu Kanshan `.is-facing-left`, waypoint hover/focus tooltip, interactive `观点分布` filter chips, golden dawn dust motes on bright Summit, and `"保存思考长图"` button.
+   - Upgraded `FootprintView.tsx` with parent→child SVG lineage arcs, per-card `"保存长图"` button, and compact cognitive chain stats.
+10. **[Completed] Module 10 (Leap 5) — `⌘K` Command Palette, 1-Click Pasted-URL Entry & Home Resume Strip (`app/components/CommandPalette.tsx`, `app/components/JinshanWorkspace.tsx`, `app/jinshan.css`)**:
+    - Created `app/components/CommandPalette.tsx` and wired global `⌘K` / `Ctrl+K` + top-nav trigger button + auto-close on `hashchange` (+ fixed pre-existing React Rules-of-Hooks `useMemo` ordering before `requiresUnlock`).
+    - Upgraded `handleSearch` to jump directly into pasted valid Zhihu URLs in 1 click.
+    - Added calm single-line `"接着爬刚才那座山"` resume strip at the top of Home when an unfinished exploration exists.
+    - Added cohesive Zhihu blue-white CSS in `app/jinshan.css` respecting `prefers-reduced-motion` and zero overflow on desktop & `390px` mobile.
+11. **[Completed] Module 11 — R002 Tests, Build Gate, Live Headless Chrome QA & Record Closure**:
+    - Expanded `tests/jinshan-v5-zero-tradeoff.test.ts` (`193/193` passing), verified `npm run typecheck`, `npm run build` (`check-build.mjs`), `bash -n`.
+    - Ran extended live production-build Headless Chrome QA across Desktop (`1440×900`) & Mobile (`390×844`) verifying all 5 leaps, 309KB `image/png` Thinking Card generation, `0` console/page errors, `0` overflow, and visually inspected all captured PNGs under `evidence/`.
